@@ -8,6 +8,7 @@ import { GlassFill, Text, Toque } from '../ui';
 import { MOV, reduzirUI } from '../../lib/motion';
 import type { EstadoConexao } from '../../lib/conexao/maquina';
 import type { Descricao } from '../../lib/estadoPc';
+import { fraseDoAcordar, type ResultadoAcordar } from '../../lib/acordarPc';
 
 /**
  * O estado da conexão com o PC, no lugar da antiga faixa vermelha (26/10, pedido do dono).
@@ -20,9 +21,11 @@ import type { Descricao } from '../../lib/estadoPc';
  */
 export function IndicadorConexao({
   estado, queued, scanning, scanProgress, hasTunnel, motivo, bloqueadoAte, ultimoContato,
-  onTentar, onProcurar, onLerQr, caminho = 'casa', temPonte = false,
+  onTentar, onProcurar, onLerQr, caminho = 'casa', temPonte = false, onAbrirPc,
 }: {
   estado: EstadoConexao;
+  /** 29/11: "Abrir ELYSIUM no PC" — chama o despertador do PC (ponte e rede de casa). */
+  onAbrirPc?: () => Promise<ResultadoAcordar>;
   /** 27/11: por onde está falando com o PC agora (a pílula de "voltou" diz). */
   caminho?: 'casa' | 'ponte';
   /** 27/11: a ponte do Cloudflare está configurada — o cartão de offline não fala mais do Tailscale. */
@@ -58,6 +61,9 @@ export function IndicadorConexao({
 
   // O cartão volta a aparecer se o estado piorar depois de recolhido.
   useEffect(() => { if (!serio) setRecolhido(false); }, [serio]);
+  // 29/11: tocar no "Reconectando ao PC…" abre o cartão (com o "Abrir ELYSIUM no PC").
+  const [forcarCartao, setForcarCartao] = useState(false);
+  useEffect(() => { if (estado === 'conectado') setForcarCartao(false); }, [estado]);
   // A pílula só ganha texto se a reconexão passar de 2 s.
   useEffect(() => {
     setMostrarTexto(false);
@@ -67,14 +73,15 @@ export function IndicadorConexao({
   }, [estado]);
 
   if (scanning) return <Pilula texto={`Procurando o PC na rede… ${scanProgress}%`} />;
-  if (serio && !recolhido) {
+  if ((serio && !recolhido) || (forcarCartao && estado !== 'conectado')) {
     return (
       <CartaoConexao estado={estado} motivo={motivo} hasTunnel={hasTunnel} temPonte={temPonte} queued={queued} bloqueadoAte={bloqueadoAte}
-        ultimoContato={ultimoContato} onTentar={onTentar} onProcurar={onProcurar} onLerQr={onLerQr} onRecolher={() => setRecolhido(true)} />
+        ultimoContato={ultimoContato} onTentar={onTentar} onProcurar={onProcurar} onLerQr={onLerQr} onAbrirPc={onAbrirPc}
+        onRecolher={() => { setRecolhido(true); setForcarCartao(false); }} />
     );
   }
   if (serio) return <Pilula texto={queued > 0 ? `Offline · ${queued} na fila` : 'Offline'} icone="wifi-off" onPress={() => setRecolhido(false)} />;
-  if (estado === 'reconectando' || estado === 'procurando') return <Pilula texto={mostrarTexto ? 'Reconectando ao PC…' : null} />;
+  if (estado === 'reconectando' || estado === 'procurando') return <Pilula texto={mostrarTexto ? 'Reconectando ao PC…' : null} onPress={mostrarTexto ? () => setForcarCartao(true) : undefined} />;
   if (queued > 0) return <Pilula texto={`Reenviando ${queued} comando${queued > 1 ? 's' : ''}…`} icone="upload-cloud" />;
   if (voltou) return <Pilula texto={textoDoCaminho(caminho)} icone="check" />;
   return null;
@@ -126,13 +133,32 @@ function Pilula({ texto, icone, onPress }: { texto: string | null; icone?: keyof
 }
 
 function CartaoConexao({
-  estado, motivo, hasTunnel, temPonte, queued, bloqueadoAte, ultimoContato, onTentar, onProcurar, onLerQr, onRecolher,
+  estado, motivo, hasTunnel, temPonte, queued, bloqueadoAte, ultimoContato, onTentar, onProcurar, onLerQr, onRecolher, onAbrirPc,
 }: {
   estado: EstadoConexao; motivo: Descricao | null; hasTunnel: boolean | null; temPonte: boolean; queued: number; bloqueadoAte: number | null;
   ultimoContato: number | null; onTentar: () => void; onProcurar: () => void; onLerQr: () => void; onRecolher: () => void;
+  onAbrirPc?: () => Promise<ResultadoAcordar>;
 }) {
   const { palette, tokens } = useTheme();
   const [agora, setAgora] = useState(Date.now());
+  // 29/11: o que aconteceu com o "Abrir ELYSIUM no PC" (fica no lugar do detalhe).
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [abrindo, setAbrindo] = useState(false);
+  const tentativas = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => { tentativas.current.forEach(clearTimeout); }, []);
+  async function abrirPc() {
+    if (!onAbrirPc || abrindo) return;
+    setAbrindo(true);
+    setAviso('Chamando o PC…');
+    const r = await onAbrirPc().catch((): ResultadoAcordar => 'sem-rede');
+    setAviso(fraseDoAcordar(r));
+    setAbrindo(false);
+    // O ELYSIUM leva uns segundos para abrir: tenta reconectar algumas vezes enquanto isso.
+    if (r === 'acordando' || r === 'ja-ligado') {
+      tentativas.current.forEach(clearTimeout);
+      tentativas.current = (r === 'ja-ligado' ? [0, 4000] : [5000, 10000, 16000, 25000, 40000]).map((ms) => setTimeout(onTentar, ms));
+    }
+  }
   useEffect(() => {
     if (estado !== 'bloqueado') return;
     const t = setInterval(() => setAgora(Date.now()), 1000);
@@ -154,12 +180,15 @@ function CartaoConexao({
     icone = 'pause-circle'; titulo = 'O PC pausou este celular';
     detalhe = `Foram tentativas demais. Volta sozinho em ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.`;
   } else if (sabido) { icone = 'power'; titulo = sabido.titulo; detalhe = sabido.detalhe || detalhe; }
+  if (estado === 'reconectando' || estado === 'procurando') { icone = 'refresh-cw'; titulo = 'Tentando falar com o PC'; }
+  if (aviso) detalhe = aviso;
   const visto = ultimoContato ? `Último contato ${haQuanto(ultimoContato)}.` : null;
 
   const botoes: { rotulo: string; acao: () => void; principal?: boolean }[] = [];
   if (estado === 'token') botoes.push({ rotulo: 'Ler QR', acao: onLerQr, principal: true });
   else if (estado !== 'bloqueado') {
-    botoes.push({ rotulo: 'Tentar agora', acao: onTentar, principal: true });
+    if (onAbrirPc) botoes.push({ rotulo: abrindo ? 'Chamando…' : 'Abrir ELYSIUM no PC', acao: () => { void abrirPc(); }, principal: true });
+    botoes.push({ rotulo: 'Tentar agora', acao: onTentar, principal: !onAbrirPc });
     if (hasTunnel && !temPonte) botoes.push({ rotulo: 'Abrir Tailscale', acao: abrirTailscale });
     else botoes.push({ rotulo: 'Procurar na rede', acao: onProcurar });
   }

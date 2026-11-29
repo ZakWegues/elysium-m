@@ -25,6 +25,7 @@ import { AlturaAvisosContext, FolgaDaBarraContext } from './src/lib/folgaBarra';
 import { AjustesProvider, AppBackground, BarraBlurProvider, BlurTargetProvider, GlassModal, SobreposicaoContext, TopoFlutuante } from './src/components/ui';
 import { CamadaEstouros, registrarToque } from './src/components/Estouros';
 import { IndicadorConexao } from './src/components/conexao/IndicadorConexao';
+import { acordarPc } from './src/lib/acordarPc';
 import { IP_DA_PONTE, ponteUtil } from './src/lib/ponte';
 import { useConnection } from './src/lib/useConnection';
 import { enderecoMudou } from './src/lib/notificacoesLidas';
@@ -663,6 +664,7 @@ function AppInner() {
         onLerQr={() => setAdicionandoPc(true)}
         caminho={pairing?.activeIp === IP_DA_PONTE ? 'ponte' : 'casa'}
         temPonte={!!pairing && ponteUtil(pairing)}
+        onAbrirPc={pairing ? () => acordarPc(pairing) : undefined}
       />
       <AvisoOta pendente={ota.pendente} />
       </View>
