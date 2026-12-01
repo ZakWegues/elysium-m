@@ -60,6 +60,8 @@ class MusicaWidget : AppWidgetProvider() {
       val am = AppWidgetManager.getInstance(c)
       val ids = am.getAppWidgetIds(ComponentName(c, MusicaWidget::class.java))
       if (ids.isEmpty()) return
+      // A escuta de notificações caiu (o Android derruba às vezes): pede para religar.
+      if (Escuta.atual == null) runCatching { android.service.notification.NotificationListenerService.requestRebind(ComponentName(c, Escuta::class.java)) }
       val agora = Midia.faixa(c)?.let { Tocando(it.titulo, it.artista, it.app, it.tocando, it.arte, "celular", it.pacote) } ?: doPc(c)
       for (id in ids) runCatching { am.updateAppWidget(id, desenhar(c, am.getAppWidgetOptions(id), agora)) }
     }
@@ -74,7 +76,11 @@ class MusicaWidget : AppWidgetProvider() {
       val altDp = op.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 60).coerceIn(40, 140)
       val cores = coresDaCapa(t?.arte?.let(Midia::corDominante))
       val rv = RemoteViews(c.packageName, R.layout.elysium_musica)
-      rv.setImageViewBitmap(R.id.em_fundo, fundo((largDp * d).toInt().coerceAtMost(1100), (altDp * d).toInt().coerceAtMost(420), 24 * d, cores))
+      // 02/12 (o dono: "muitas vezes não reconhece a música"): o fundo no tamanho real do widget
+      // largo passava de 1 MB e o Android recusava a atualização inteira, calado. Agora o degradê vai
+      // pequeno (até 360 px de largura, mesma proporção) e a tela estica — degradê não perde nada.
+      val escala = minOf(1f, 360f / (largDp * d))
+      rv.setImageViewBitmap(R.id.em_fundo, fundo((largDp * d * escala).toInt(), (altDp * d * escala).toInt(), 24 * d * escala, cores))
 
       if (t?.arte != null) rv.setImageViewBitmap(R.id.em_capa, arredondada(t.arte, (46 * d).toInt(), 12 * d))
       else { rv.setImageViewResource(R.id.em_capa, R.drawable.elysium_m_nota); rv.setInt(R.id.em_capa, "setBackgroundResource", R.drawable.elysium_circulo_fraco) }
@@ -109,10 +115,9 @@ class MusicaWidget : AppWidgetProvider() {
       return rv
     }
 
-    private fun abrir(c: Context, t: Tocando?): PendingIntent {
-      // Do celular: abre o app que toca. Do PC (ou nada): o ELYSIUM.
-      val i = t?.pacote?.let { c.packageManager.getLaunchIntentForPackage(it) }
-        ?: Intent(Intent.ACTION_VIEW, Uri.parse(if (t?.fonte == "pc") "elysium://pc" else "elysium://hoje")).setPackage(c.packageName)
+    private fun abrir(c: Context, @Suppress("UNUSED_PARAMETER") t: Tocando?): PendingIntent {
+      // 02/12 (o dono): o widget abre o player de música do ELYSIUM (o do celular ou o do PC).
+      val i = Intent(Intent.ACTION_VIEW, Uri.parse("elysium://musica")).setPackage(c.packageName)
       return PendingIntent.getActivity(c, 10, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 

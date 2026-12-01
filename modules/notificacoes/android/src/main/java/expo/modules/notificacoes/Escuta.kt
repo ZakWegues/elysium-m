@@ -20,8 +20,18 @@ class Escuta : NotificationListenerService() {
 
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
     val s = sbn ?: return
+    // 02/12: notificação de player (play, pausa, troca de faixa) redesenha o widget de música —
+    // reforço para quando o aviso da sessão de mídia não chega.
+    if (deMidia(s)) Midia.avisarWidget(this)
     runCatching { tratar(s) }
   }
+
+  override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+    if (sbn != null && deMidia(sbn)) Midia.avisarWidget(this)
+  }
+
+  private fun deMidia(s: StatusBarNotification): Boolean =
+    s.packageName != packageName && (s.notification?.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true || s.notification?.category == Notification.CATEGORY_TRANSPORT)
 
   private fun tratar(s: StatusBarNotification) {
     if (s.packageName == packageName || s.isOngoing) return

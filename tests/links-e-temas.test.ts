@@ -15,6 +15,9 @@ describe("deep links dos widgets (bloco 73)", () => {
     expect(destinoDaUrl("elysium://chat/")).toBe("chat");
     expect(destinoDaUrl("elysium://pc")).toBe("pc");
     expect(destinoDaUrl("elysium://rotinas")).toBe("rotinas");
+    // 02/12: o widget de música abre o player; o de clima, a página de clima.
+    expect(destinoDaUrl("elysium://musica")).toBe("musica");
+    expect(destinoDaUrl("elysium://clima")).toBe("clima");
     // Bloco 90: o widget de Clima abre a Início.
     expect(destinoDaUrl("elysium://inicio")).toBe("inicio");
   });

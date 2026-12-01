@@ -98,7 +98,7 @@ internal object Midia {
 
   private var pendente = false
   /** 01/12: o widget é nativo (MusicaWidget) — redesenha direto, sem acordar o JS. */
-  private fun avisarWidget(c: Context) {
+  fun avisarWidget(c: Context) {
     if (pendente) return
     pendente = true
     principal.postDelayed({ pendente = false; MusicaWidget.atualizar(c) }, 500)

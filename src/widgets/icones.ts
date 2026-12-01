@@ -6,6 +6,11 @@
 
 const svg = (corpo: string, tam = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${tam}" height="${tam}" viewBox="0 0 24 24">${corpo}</svg>`;
 
+/** 02/12: a seta "›" dos widgets que abrem uma página do app (o mesmo cartão com seta da Hoje). */
+export function iconeSeta(cor: string): string {
+  return svg(`<path d="M9.5 6.5 15 12l-5.5 5.5" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`);
+}
+
 export type CondicaoTempo = 'sol' | 'noite' | 'nublado' | 'chuva' | 'tempestade' | 'neve' | 'neblina';
 
 /** O ícone do dashboard (sun, cloud, droplet, zap…) + a descrição + a hora viram uma condição. Pura. */

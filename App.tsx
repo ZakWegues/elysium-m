@@ -12,6 +12,7 @@ import RotinasScreen from './src/screens/RotinasScreen';
 import HojeScreen from './src/screens/HojeScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import SpotifyPlayer from './src/screens/SpotifyPlayer';
+import ClimaScreen from './src/screens/ClimaScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import ConversationsScreen from './src/screens/ConversationsScreen';
 import OnboardingScreen, { CHAVE_ONBOARDING } from './src/screens/OnboardingScreen';
@@ -180,6 +181,8 @@ function AppInner() {
     return () => tirar?.();
   }, []);
   const [playerOpen, setPlayerOpen] = useState(false);
+  // 02/12: a página de clima (Hoje e o widget de clima abrem).
+  const [climaAberto, setClimaAberto] = useState(false);
   /** 12/11: a tela que o PC mandou, aberta por cima de qualquer aba. */
   const [telaMandada, setTelaMandada] = useState<string | null>(null);
   useEffect(() => aoAbrirTelaMandada(setTelaMandada), []);
@@ -512,6 +515,9 @@ function AppInner() {
       void urlDoWidget(url).then((nosso) => { if (nosso) setPedidoVoz(prev => ({ n: (prev?.n ?? 0) + 1, texto: '' })); });
     }
     else if (destino === 'inicio') setScreen('home');
+    // 02/12: cada widget abre a sua página — música no player, clima na página de clima.
+    else if (destino === 'musica') setPlayerOpen(true);
+    else if (destino === 'clima') setClimaAberto(true);
   }, []));
 
   // 31/10: Voltar do Android — Conversas volta ao Chat, as outras abas voltam à Início e só da
@@ -618,7 +624,7 @@ function AppInner() {
           </AbaViva>
         )}
         {montadas.has('control') && <AbaViva ativa={screen === 'control'}><ControlScreen pairing={pairing} onUnpair={handleUnpair} pedidoTrackpad={pedidoTrackpad} /></AbaViva>}
-        {montadas.has('hoje') && <AbaViva ativa={screen === 'hoje'}><HojeScreen pairing={pairing} pedidoTarefas={pedidoTarefas} onAbrirRotinas={() => setRotinasAbertas(true)} onResponder={(pergunta) => { setFalaDaEly(pergunta); setModoChat('ia'); setScreen('chat'); }} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} /></AbaViva>}
+        {montadas.has('hoje') && <AbaViva ativa={screen === 'hoje'}><HojeScreen pairing={pairing} pedidoTarefas={pedidoTarefas} onAbrirRotinas={() => setRotinasAbertas(true)} onResponder={(pergunta) => { setFalaDaEly(pergunta); setModoChat('ia'); setScreen('chat'); }} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} onAbrirPlayer={() => setPlayerOpen(true)} onAbrirClima={() => setClimaAberto(true)} /></AbaViva>}
         {screen === 'conversations' && (
           <AbaViva ativa>
             <ConversationsScreen
@@ -703,6 +709,7 @@ function AppInner() {
       <StatusBar style="light" />
 
       <SpotifyPlayer pairing={pairing} visible={playerOpen} onClose={() => setPlayerOpen(false)} />
+      <ClimaScreen pairing={pairing} visible={climaAberto} onClose={() => setClimaAberto(false)} />
       {telaMandada && pairing ? <TelaMandada pairing={pairing} id={telaMandada} onFechar={() => setTelaMandada(null)} /> : null}
 
       {/* Boas-vindas, uma vez, depois do primeiro pareamento. Por cima de tudo. */}

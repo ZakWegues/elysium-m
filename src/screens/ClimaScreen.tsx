@@ -1,0 +1,335 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, {
+  cancelAnimation, Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient as SvgGradiente, Path, Stop, SvgXml } from 'react-native-svg';
+import Feather from '@expo/vector-icons/Feather';
+import { Text } from '../components/ui';
+import { callRpc, type Clima } from '../lib/rpc';
+import type { Pairing } from '../lib/pairing';
+import { condicaoDoTempo, iconeTempo, visualDoTempo, type CondicaoTempo } from '../widgets/icones';
+
+/**
+ * 02/12 — a página de clima do celular. O dono: "uma página de clima completa; clico no clima da
+ * Hoje (ou no widget) e abre, com animaçãozinha, na mesma vibe do player de música; e sempre
+ * levando em conta o clima atual — tema e cor diferentes a depender do tempo".
+ *
+ * O fundo é o degradê da condição (gelado, calor, sol, noite, nublado, chuva, tempestade, neve,
+ * neblina) com uma animação leve por cima (chuva caindo, sol, estrelas, nuvens, neve) que PARA
+ * depois de 20 s sem toque (bateria) e com "reduzir movimento". Por baixo: agora, as próximas 24 h
+ * num gráfico com a chance de chuva, os próximos dias e os detalhes.
+ */
+
+const OCIOSO_MS = 20_000;
+
+export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pairing; visible: boolean; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [c, setC] = useState<Clima | null>(null);
+  const [erro, setErro] = useState(false);
+  const [vivo, setVivo] = useState(true);
+  const ocioso = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    setErro(false);
+    callRpc(pairing, 'weather.now', {}, { timeoutMs: 12000 })
+      .then((r) => { if (r && typeof r.temperatura === 'number') setC(r); else setErro(true); })
+      .catch(() => setErro(true));
+  }, [visible, pairing]);
+
+  // O fundo anima enquanto ele mexe; 20 s parado, para.
+  const mexeu = () => {
+    setVivo(true);
+    if (ocioso.current) clearTimeout(ocioso.current);
+    ocioso.current = setTimeout(() => setVivo(false), OCIOSO_MS);
+  };
+  useEffect(() => { if (visible) mexeu(); return () => { if (ocioso.current) clearTimeout(ocioso.current); }; }, [visible]);
+
+  const cond: CondicaoTempo = c ? condicaoDoTempo(c.icone, c.descricao, new Date().getHours()) : 'nublado';
+  const v = visualDoTempo(cond, c?.temperatura ?? 20);
+  const claro = v.texto !== '#FFFFFF';
+  const vidro = claro ? 'rgba(255,255,255,0.38)' : 'rgba(255,255,255,0.12)';
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1 }} onTouchStart={mexeu}>
+        <LinearGradient colors={[v.de, v.para]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
+        {c && <FundoDoTempo cond={cond} ativo={visible && vivo} cor={v.texto} />}
+
+        <View style={[styles.cabeca, { paddingTop: insets.top + 8 }]}>
+          <Feather name="map-pin" size={15} color={v.suave} />
+          <Text variant="label" color={v.texto} style={{ flex: 1 }} numberOfLines={1}>{c?.cidade ?? 'Clima'}</Text>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Fechar a previsão">
+            <Feather name="chevron-down" size={28} color={v.texto} />
+          </Pressable>
+        </View>
+
+        {!c ? (
+          <View style={styles.centro}>
+            {erro ? <Text variant="body" color={v.texto}>Não consegui o tempo agora. Confira o PC.</Text> : <ActivityIndicator color={v.texto} />}
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 32, gap: 16 }} showsVerticalScrollIndicator={false}>
+            <Animated.View entering={FadeInDown.duration(380)} style={styles.agora}>
+              <SvgXml xml={iconeTempo(cond, v.texto, 96)} width={84} height={84} />
+              <Text variant="display" color={v.texto} style={styles.graus}>{Math.round(c.temperatura)}°</Text>
+              <Text variant="heading" color={v.texto}>{c.descricao.charAt(0).toUpperCase() + c.descricao.slice(1)}</Text>
+              <Text variant="body" color={v.suave}>
+                máx {Math.round(c.max)}° · mín {Math.round(c.min)}°{typeof c.sensacao === 'number' ? ` · sensação ${Math.round(c.sensacao)}°` : ''}
+              </Text>
+            </Animated.View>
+
+            <Animated.View entering={FadeInDown.duration(380).delay(80)} style={[styles.cartao, { backgroundColor: vidro }]}>
+              <Text variant="label" color={v.suave}>Próximas horas</Text>
+              <Grafico horas={c.dia24 ?? c.horas ?? []} texto={v.texto} suave={v.suave} />
+            </Animated.View>
+
+            {(c.dias?.length ?? 0) > 0 && (
+              <Animated.View entering={FadeInDown.duration(380).delay(160)} style={[styles.cartao, { backgroundColor: vidro }]}>
+                <Text variant="label" color={v.suave}>Próximos dias</Text>
+                <Dias c={c} texto={v.texto} suave={v.suave} />
+              </Animated.View>
+            )}
+
+            <Animated.View entering={FadeInDown.duration(380).delay(240)} style={styles.grade}>
+              {typeof c.umidade === 'number' && <Detalhe icone="droplet" rotulo="Umidade" valor={`${Math.round(c.umidade)}%`} fundo={vidro} texto={v.texto} suave={v.suave} />}
+              {typeof c.ventoKmh === 'number' && <Detalhe icone="wind" rotulo="Vento" valor={`${Math.round(c.ventoKmh)} km/h`} fundo={vidro} texto={v.texto} suave={v.suave} />}
+              {c.nascer && <Detalhe icone="sunrise" rotulo="Nascer do sol" valor={c.nascer} fundo={vidro} texto={v.texto} suave={v.suave} />}
+              {c.porDoSol && <Detalhe icone="sunset" rotulo="Pôr do sol" valor={c.porDoSol} fundo={vidro} texto={v.texto} suave={v.suave} />}
+            </Animated.View>
+          </ScrollView>
+        )}
+      </View>
+    </Modal>
+  );
+}
+
+// ── as próximas horas ───────────────────────────────────────────────────────────
+
+const COL = 52;
+const ALT = 92;
+
+function Grafico({ horas, texto, suave }: { horas: NonNullable<Clima['dia24']>; texto: string; suave: string }) {
+  const pts = useMemo(() => {
+    if (!horas.length) return [];
+    const ts = horas.map((h) => h.temp);
+    const lo = Math.min(...ts) - 1, hi = Math.max(...ts) + 1;
+    return horas.map((h, i) => ({ x: i * COL + COL / 2, y: 22 + (1 - (h.temp - lo) / (hi - lo || 1)) * (ALT - 40) }));
+  }, [horas]);
+  if (!horas.length) return <Text variant="caption" color={suave}>Sem previsão por hora.</Text>;
+  // Curva suave: cada trecho com controles no meio do caminho.
+  let linha = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], mx = (a.x + b.x) / 2;
+    linha += ` C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}`;
+  }
+  const area = `${linha} L ${pts[pts.length - 1].x} ${ALT} L ${pts[0].x} ${ALT} Z`;
+  const largura = horas.length * COL;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <View style={{ width: largura }}>
+        <View style={{ height: ALT }}>
+          <Svg width={largura} height={ALT}>
+            <Defs>
+              <SvgGradiente id="area" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={texto} stopOpacity={0.32} />
+                <Stop offset="1" stopColor={texto} stopOpacity={0} />
+              </SvgGradiente>
+            </Defs>
+            <Path d={area} fill="url(#area)" />
+            <Path d={linha} stroke={texto} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+          </Svg>
+          {pts.map((p, i) => (
+            <Text key={i} variant="caption" color={texto} style={[styles.tempPonto, { left: p.x - COL / 2, top: p.y - 20 }]}>{Math.round(horas[i].temp)}°</Text>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row' }}>
+          {horas.map((h, i) => {
+            const prob = h.chuvaProb ?? (h.chuva ? 60 : 0);
+            return (
+              <View key={i} style={{ width: COL, alignItems: 'center', gap: 4 }}>
+                <SvgXml xml={iconeTempo(condicaoDoTempo(h.icone, h.chuva ? 'chuva' : '', h.hora), texto)} width={20} height={20} />
+                <View style={styles.trilhaChuva}>
+                  <View style={[styles.barraChuva, { height: `${Math.max(4, prob)}%`, backgroundColor: prob >= 30 ? '#7CC6FF' : `${texto}55` }]} />
+                </View>
+                <Text variant="caption" color={prob >= 30 ? texto : suave} style={{ fontSize: 10 }}>{prob ? `${Math.round(prob)}%` : ' '}</Text>
+                <Text variant="caption" color={suave} style={{ fontSize: 11 }}>{String(h.hora).padStart(2, '0')}h</Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
+// ── os próximos dias ────────────────────────────────────────────────────────────
+
+function nomeDoDia(data: string, i: number): string {
+  if (i === 0) return 'Amanhã';
+  const [a, m, d] = data.split('-').map(Number);
+  const s = new Date(a, m - 1, d).toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function Dias({ c, texto, suave }: { c: Clima; texto: string; suave: string }) {
+  const dias = c.dias ?? [];
+  const lo = Math.min(c.min, ...dias.map((d) => d.min));
+  const hi = Math.max(c.max, ...dias.map((d) => d.max));
+  const esc = (t: number) => ((t - lo) / (hi - lo || 1)) * 100;
+  return (
+    <View style={{ gap: 10 }}>
+      {dias.map((d, i) => (
+        <View key={d.data} style={styles.dia}>
+          <Text variant="body" color={texto} style={{ width: 84 }} numberOfLines={1}>{nomeDoDia(d.data, i)}</Text>
+          <SvgXml xml={iconeTempo(condicaoDoTempo(d.icone, '', 12), texto)} width={22} height={22} />
+          <Text variant="caption" color={(d.chuvaProb ?? 0) >= 30 ? '#BFE6FF' : suave} style={{ width: 36, textAlign: 'right' }}>
+            {(d.chuvaProb ?? 0) >= 10 ? `${Math.round(d.chuvaProb!)}%` : ''}
+          </Text>
+          <Text variant="caption" color={suave} style={{ width: 30, textAlign: 'right' }}>{Math.round(d.min)}°</Text>
+          <View style={[styles.faixa, { backgroundColor: `${texto}22` }]}>
+            <LinearGradient colors={['#7CC6FF', '#FFB347']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+              style={[styles.faixaCheia, { left: `${esc(d.min)}%`, width: `${Math.max(6, esc(d.max) - esc(d.min))}%` }]} />
+          </View>
+          <Text variant="label" color={texto} style={{ width: 30 }}>{Math.round(d.max)}°</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Detalhe({ icone, rotulo, valor, fundo, texto, suave }: { icone: keyof typeof Feather.glyphMap; rotulo: string; valor: string; fundo: string; texto: string; suave: string }) {
+  return (
+    <View style={[styles.detalhe, { backgroundColor: fundo }]}>
+      <View style={styles.linha}><Feather name={icone} size={14} color={suave} /><Text variant="caption" color={suave}>{rotulo}</Text></View>
+      <Text variant="heading" color={texto}>{valor}</Text>
+    </View>
+  );
+}
+
+// ── o fundo animado ─────────────────────────────────────────────────────────────
+
+/** Um número "aleatório" fixo por índice (o desenho não pula a cada render). */
+const sorte = (i: number, s: number) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
+
+function FundoDoTempo({ cond, ativo, cor }: { cond: CondicaoTempo; ativo: boolean; cor: string }) {
+  const { width, height } = useWindowDimensions();
+  const chuva = cond === 'chuva' || cond === 'tempestade';
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {chuva && Array.from({ length: cond === 'tempestade' ? 26 : 20 }, (_, i) => (
+        <Queda key={i} i={i} ativo={ativo} altura={height} x={sorte(i, 1) * width} dur={700 + sorte(i, 2) * 500} estilo={[styles.gota, { backgroundColor: `${cor}66` }]} />
+      ))}
+      {cond === 'neve' && Array.from({ length: 18 }, (_, i) => (
+        <Queda key={i} i={i} ativo={ativo} altura={height} x={sorte(i, 1) * width} dur={5000 + sorte(i, 2) * 4000} balanca estilo={[styles.floco, { backgroundColor: cor === '#FFFFFF' ? '#FFFFFFCC' : '#FFFFFF' }]} />
+      ))}
+      {cond === 'noite' && Array.from({ length: 26 }, (_, i) => (
+        <Estrela key={i} i={i} ativo={ativo} x={sorte(i, 3) * width} y={sorte(i, 4) * height * 0.6} />
+      ))}
+      {cond === 'sol' && <Sol ativo={ativo} largura={width} />}
+      {(cond === 'nublado' || cond === 'neblina' || chuva) && [0, 1, 2].map((i) => (
+        <Nuvem key={i} i={i} ativo={ativo} largura={width} y={60 + i * 110 + sorte(i, 5) * 40} cor={cor} />
+      ))}
+      {cond === 'tempestade' && <Relampago ativo={ativo} />}
+    </View>
+  );
+}
+
+function useRepete(ativo: boolean, v: SharedValue<number>, inicio: (v: SharedValue<number>) => void) {
+  useEffect(() => {
+    if (!ativo) { cancelAnimation(v); return; }
+    inicio(v);
+    return () => cancelAnimation(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ativo]);
+}
+
+function Queda({ i, ativo, altura, x, dur, estilo, balanca }: { i: number; ativo: boolean; altura: number; x: number; dur: number; estilo: object; balanca?: boolean }) {
+  const t = useSharedValue(sorte(i, 6));
+  useRepete(ativo, t, (v) => {
+    v.value = withSequence(
+      withTiming(1, { duration: dur * (1 - v.value), easing: Easing.linear, reduceMotion: ReduceMotion.System }),
+      withRepeat(withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: dur, easing: Easing.linear, reduceMotion: ReduceMotion.System })), -1, false),
+    );
+  });
+  const s = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: x + (balanca ? Math.sin(t.value * Math.PI * 4 + i) * 10 : -t.value * 40) },
+      { translateY: -40 + t.value * (altura + 80) },
+      { rotate: balanca ? '0deg' : '14deg' },
+    ],
+  }));
+  return <Animated.View style={[estilo, s]} />;
+}
+
+function Estrela({ i, ativo, x, y }: { i: number; ativo: boolean; x: number; y: number }) {
+  const o = useSharedValue(0.3 + sorte(i, 7) * 0.5);
+  useRepete(ativo, o, (v) => { v.value = withDelay(sorte(i, 8) * 2000, withRepeat(withTiming(0.15, { duration: 1400 + sorte(i, 9) * 1800, reduceMotion: ReduceMotion.System }), -1, true)); });
+  const tam = 1.5 + sorte(i, 10) * 2;
+  const s = useAnimatedStyle(() => ({ opacity: o.value }));
+  return <Animated.View style={[{ position: 'absolute', left: x, top: y, width: tam, height: tam, borderRadius: tam, backgroundColor: '#fff' }, s]} />;
+}
+
+function Sol({ ativo, largura }: { ativo: boolean; largura: number }) {
+  const g = useSharedValue(0);
+  const p = useSharedValue(0);
+  useRepete(ativo, g, (v) => { v.value = withRepeat(withTiming(360, { duration: 60_000, easing: Easing.linear, reduceMotion: ReduceMotion.System }), -1, false); });
+  useRepete(ativo, p, (v) => { v.value = withRepeat(withTiming(1, { duration: 3200, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.System }), -1, true); });
+  const raios = useAnimatedStyle(() => ({ transform: [{ rotate: `${g.value}deg` }] }));
+  const brilho = useAnimatedStyle(() => ({ opacity: 0.35 + p.value * 0.25, transform: [{ scale: 1 + p.value * 0.08 }] }));
+  const lado = 300;
+  return (
+    <View style={{ position: 'absolute', top: -110, left: largura - 190, width: lado, height: lado }}>
+      <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: lado / 2, backgroundColor: '#FFE89A' }, brilho]} />
+      <Animated.View style={[StyleSheet.absoluteFill, raios]}>
+        <SvgXml xml={iconeTempo('sol', '#FFF6D0', 24)} width={lado} height={lado} opacity={0.35} />
+      </Animated.View>
+    </View>
+  );
+}
+
+function Nuvem({ i, ativo, largura, y, cor }: { i: number; ativo: boolean; largura: number; y: number; cor: string }) {
+  const t = useSharedValue(sorte(i, 11));
+  useRepete(ativo, t, (v) => { v.value = withRepeat(withTiming(v.value > 0.5 ? 0 : 1, { duration: 22_000 + i * 6000, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.System }), -1, true); });
+  const lado = 220 + i * 40;
+  const s = useAnimatedStyle(() => ({ transform: [{ translateX: -lado * 0.4 + t.value * (largura - lado * 0.2) }] }));
+  return (
+    <Animated.View style={[{ position: 'absolute', top: y, width: lado, height: lado * 0.6, opacity: 0.12 + i * 0.03 }, s]}>
+      <SvgXml xml={iconeTempo('nublado', cor === '#FFFFFF' ? '#FFFFFF' : '#FFFFFF')} width={lado} height={lado * 0.6} />
+    </Animated.View>
+  );
+}
+
+function Relampago({ ativo }: { ativo: boolean }) {
+  const o = useSharedValue(0);
+  useRepete(ativo, o, (v) => {
+    v.value = withRepeat(withSequence(
+      withTiming(0, { duration: 5200 }), withTiming(0.28, { duration: 70 }), withTiming(0, { duration: 120 }), withTiming(0.18, { duration: 60 }), withTiming(0, { duration: 260 }),
+    ), -1, false);
+  });
+  const s = useAnimatedStyle(() => ({ opacity: o.value }));
+  return <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff' }, s]} />;
+}
+
+const styles = StyleSheet.create({
+  cabeca: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingBottom: 8 },
+  centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  agora: { alignItems: 'center', paddingVertical: 12, gap: 2 },
+  graus: { fontSize: 84, lineHeight: 92, fontWeight: '200' },
+  cartao: { borderRadius: 24, padding: 16, gap: 12 },
+  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  detalhe: { flexGrow: 1, flexBasis: '45%', borderRadius: 20, padding: 14, gap: 6 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tempPonto: { position: 'absolute', width: COL, textAlign: 'center', fontSize: 12, fontWeight: '600' },
+  trilhaChuva: { width: 6, height: 26, borderRadius: 3, justifyContent: 'flex-end', overflow: 'hidden' },
+  barraChuva: { width: 6, borderRadius: 3 },
+  dia: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  faixa: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
+  faixaCheia: { position: 'absolute', top: 0, bottom: 0, borderRadius: 3 },
+  gota: { position: 'absolute', width: 1.6, height: 22, borderRadius: 1 },
+  floco: { position: 'absolute', width: 6, height: 6, borderRadius: 3 },
+});

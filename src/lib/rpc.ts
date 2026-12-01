@@ -445,6 +445,14 @@ export type Clima = {
   sensacao?: number;
   horas?: { hora: number; temp: number; icone: string; chuva: boolean }[];
   amanha?: { max: number; min: number; icone: string };
+  umidade?: number;
+  ventoKmh?: number;
+  /** Os próximos dias (até 6), data local "AAAA-MM-DD". */
+  dias?: { data: string; max: number; min: number; icone: string; chuvaProb?: number }[];
+  /** 02/12 (PC 2.72.0+): as próximas 24 horas com a chance de chuva (%). */
+  dia24?: { hora: number; temp: number; icone: string; chuva: boolean; chuvaProb?: number }[];
+  nascer?: string;
+  porDoSol?: string;
 };
 
 /** Uma versão publicada como release no GitHub e guardada pelo PC (bloco 95). */

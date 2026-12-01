@@ -7,6 +7,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { coresDaCapa } from '../widgets/icones';
+import { useMidiaDoCelular, type MidiaCel } from '../lib/midiaCelular';
 import { Pairing } from '../lib/pairing';
 import { callRpc, NowPlaying } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
@@ -37,6 +38,42 @@ function CapaViva({ uri, tocando, raio, sombra }: { uri: string; tocando: boolea
     <Animated.View style={[{ width: '100%', aspectRatio: 1, borderRadius: raio, shadowColor: sombra, shadowOpacity: 0.6, shadowRadius: 24, elevation: 18 }, estilo]}>
       <Image source={{ uri }} style={{ width: '100%', height: '100%', borderRadius: raio }} />
     </Animated.View>
+  );
+}
+
+/**
+ * 02/12 (o dono: "o widget de música vai para o player dentro do ELYSIUM"): a música que toca NO
+ * CELULAR (Spotify, YouTube Music… do aparelho) aparece aqui também, com a capa, a cor e os
+ * controles do próprio player do celular. Sem barra de tempo: o Android não dá a posição para todos.
+ */
+function PainelCelular({ cel, controlar, destaque, raio }: { cel: MidiaCel; controlar: (op: 'play' | 'skip' | 'previous') => void; destaque: string; raio: number }) {
+  const { palette, tokens } = useTheme();
+  return (
+    <View style={{ flex: 1, paddingHorizontal: tokens.spacing.xl, justifyContent: 'center', gap: tokens.spacing.xl }}>
+      {cel.arte ? (
+        <CapaViva uri={cel.arte} tocando={cel.tocando} raio={raio} sombra={destaque} />
+      ) : (
+        <View style={[styles.artFallback, { backgroundColor: palette.primarySoft, borderRadius: raio }]}>
+          <Feather name="music" size={56} color={palette.primary} />
+        </View>
+      )}
+      <View style={{ gap: 2 }}>
+        <Text variant="heading" numberOfLines={2}>{cel.titulo}</Text>
+        <Text variant="body" color={palette.textMuted} numberOfLines={1}>{cel.artista}</Text>
+        <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{cel.app} · neste celular</Text>
+      </View>
+      <View style={[styles.controls, { justifyContent: 'center', gap: 44 }]}>
+        <Pressable accessibilityLabel="Faixa anterior" accessibilityRole="button" onPress={() => controlar('previous')} hitSlop={10}>
+          <Feather name="skip-back" size={28} color={palette.text} />
+        </Pressable>
+        <Pressable onPress={() => controlar('play')} accessibilityRole="button" accessibilityLabel={cel.tocando ? 'Pausar' : 'Tocar'} style={[styles.playBtn, { backgroundColor: destaque }]}>
+          <Feather name={cel.tocando ? 'pause' : 'play'} size={26} color="#fff" />
+        </Pressable>
+        <Pressable accessibilityLabel="Próxima faixa" accessibilityRole="button" onPress={() => controlar('skip')} hitSlop={10}>
+          <Feather name="skip-forward" size={28} color={palette.text} />
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -183,6 +220,9 @@ export default function SpotifyPlayer({
   const { connected, now, error, poll, send, setNow } = useSpotify(pairing, visible);
   const [connecting, setConnecting] = useState(false);
   const [folha, setFolha] = useState(false);
+  // 02/12: a música do celular manda quando toca (ou quando o PC não toca nada).
+  const { cel, controlar } = useMidiaDoCelular(visible);
+  const doCelular = !!cel && (cel.tocando || !now?.isPlaying);
 
   const seekWidth = useRef(0);
 
@@ -221,7 +261,8 @@ export default function SpotifyPlayer({
 
   const progressPct = now?.durationMs ? (now.progressMs / now.durationMs) * 100 : 0;
   // 01/12: a cor da capa pinta o fundo e os destaques (PC 2.71.0+; antes, o verde de sempre).
-  const cores = now?.cor ? coresDaCapa(now.cor) : null;
+  const corDaVez = doCelular ? cel?.cor : now?.cor;
+  const cores = corDaVez ? coresDaCapa(corDaVez) : null;
   const destaque = cores?.de ?? SPOTIFY_GREEN;
 
   return (
@@ -246,7 +287,7 @@ export default function SpotifyPlayer({
         )}
         <View style={[styles.header, { paddingHorizontal: tokens.spacing.lg }]}>
           <Feather name="music" size={18} color={cores?.acento ?? SPOTIFY_GREEN} />
-          <Text variant="label" style={{ flex: 1 }}>Spotify</Text>
+          <Text variant="label" style={{ flex: 1 }}>{doCelular ? cel!.app : 'Spotify'}</Text>
           <Pressable accessibilityLabel="Sugestões e meus gostos" accessibilityRole="button" onPress={() => setFolha(true)} hitSlop={10} style={{ marginRight: 14 }}>
             <Feather name="compass" size={22} color={palette.textMuted} />
           </Pressable>
@@ -255,7 +296,9 @@ export default function SpotifyPlayer({
           </Pressable>
         </View>
 
-        {connected === null ? (
+        {doCelular ? (
+          <PainelCelular cel={cel!} controlar={controlar} destaque={destaque} raio={tokens.radii.lg} />
+        ) : connected === null ? (
           <View style={styles.center}><ActivityIndicator color={palette.primary} /></View>
         ) : connected === false ? (
           <View style={styles.center}>

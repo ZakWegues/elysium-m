@@ -3,7 +3,7 @@ import { FlexWidget, SvgWidget, TextWidget, type ColorProp } from 'react-native-
 import { svgDaEsfera } from '../lib/esferaLogica';
 import type { Palette } from '../theme/palettes';
 import { corComAlfa, pct, type Tamanho } from './medidas';
-import { condicaoDoTempo, iconeTempo, visualDoTempo } from './icones';
+import { condicaoDoTempo, iconeSeta, iconeTempo, visualDoTempo } from './icones';
 
 /**
  * Os widgets do Android, reformulados (14/11): de 15 para 8, cada um mudando o que mostra com o
@@ -47,12 +47,16 @@ function BotaoEly({ p, chave, tam = 26 }: { p: Palette; chave: string; tam?: num
 }
 
 /** Linha de cima: título, um texto à direita e o botão da Ely. */
+/** 02/12: a seta que diz "toque e abre a página". */
+const Seta = ({ cor, tam = 16 }: { cor: string; tam?: number }) => <SvgWidget svg={iconeSeta(cor)} style={{ width: tam, height: tam }} />;
+
 function Topo({ p, titulo, direita, chave, uri }: { p: Palette; titulo: string; direita?: string; chave: string; uri?: string }) {
   return (
     <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent', flexGap: 6 }}>
       <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flex: 1, flexGap: 6 }} {...(uri ? { clickAction: 'OPEN_URI', clickActionData: { uri } } : {})}>
         <Titulo p={p} texto={titulo} />
         {direita ? <TextWidget text={direita} style={{ fontSize: 11, color: c(p.textMuted) }} maxLines={1} truncate="END" /> : null}
+        {uri ? <Seta cor={p.textMuted} tam={14} /> : null}
       </FlexWidget>
       <BotaoEly p={p} chave={chave} />
     </FlexWidget>
@@ -206,9 +210,12 @@ export function WidgetPc({ p, t, d, chave }: { p: Palette; t: Tamanho; d: DadosP
   // 2×1: status e os números em uma linha.
   if (t.colunas <= 3 && t.linhas === 1) {
     return (
-      <FlexWidget style={{ ...cartao(p), flexDirection: 'column', justifyContent: 'center', paddingHorizontal: 12, flexGap: 2 }} clickAction="OPEN_URI" clickActionData={{ uri: 'elysium://pc' }} accessibilityLabel="Estado do PC">
-        {d.online ? status : <ForaDoAr p={p} curto />}
-        <TextWidget text={d.online ? `CPU ${d.cpu ?? '—'}% · RAM ${d.ram ?? '—'}%` : `visto ${d.quando}`} style={{ fontSize: 11, color: c(p.textMuted) }} maxLines={1} />
+      <FlexWidget style={{ ...cartao(p), flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, flexGap: 6 }} clickAction="OPEN_URI" clickActionData={{ uri: 'elysium://pc' }} accessibilityLabel="Estado do PC">
+        <FlexWidget style={{ flex: 1, flexDirection: 'column', flexGap: 2 }}>
+          {d.online ? status : <ForaDoAr p={p} curto />}
+          <TextWidget text={d.online ? `CPU ${d.cpu ?? '—'}% · RAM ${d.ram ?? '—'}%` : `visto ${d.quando}`} style={{ fontSize: 11, color: c(p.textMuted) }} maxLines={1} />
+        </FlexWidget>
+        <Seta cor={p.textMuted} />
       </FlexWidget>
     );
   }
@@ -220,7 +227,7 @@ export function WidgetPc({ p, t, d, chave }: { p: Palette; t: Tamanho; d: DadosP
           {d.online ? status : <ForaDoAr p={p} curto />}
           <TextWidget text={d.aviso ?? (d.online ? `CPU ${d.cpu ?? '—'}% · RAM ${d.ram ?? '—'}%` : `visto ${d.quando}`)} style={{ fontSize: 11, color: c(p.textMuted) }} maxLines={1} truncate="END" />
         </FlexWidget>
-        {d.online ? acoes : null}
+        {d.online ? acoes : <Seta cor={p.textMuted} />}
       </FlexWidget>
     );
   }
@@ -256,7 +263,8 @@ export type ClimaWidget = { online: boolean; cidade?: string; temperatura?: numb
  * 2 colunas = ícone, temperatura e máx/mín; 3 = mais as próximas 2 horas; 4+ = a descrição e 3 horas.
  */
 export function WidgetClima({ p, t, cl }: { p: Palette; t: Tamanho; cl: ClimaWidget; chave: string }) {
-  const abrir = { clickAction: 'OPEN_URI', clickActionData: { uri: 'elysium://hoje' } };
+  // 02/12: abre a página de clima do app.
+  const abrir = { clickAction: 'OPEN_URI', clickActionData: { uri: 'elysium://clima' } };
   if (!cl.online || cl.temperatura === undefined) {
     return (
       <FlexWidget style={{ ...cartao(p), flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, flexGap: 10 }} {...abrir}>
@@ -296,6 +304,7 @@ export function WidgetClima({ p, t, cl }: { p: Palette; t: Tamanho; cl: ClimaWid
           </FlexWidget>
         );
       })}
+      <Seta cor={v.suave} tam={estreita ? 14 : 16} />
     </FlexWidget>
   );
 }
@@ -331,6 +340,7 @@ export function WidgetHoje({ p, t, h, chave }: { p: Palette; t: Tamanho; h: Hoje
           <TextWidget text={h.saudacao ?? 'Hoje'} style={{ fontSize: 13, fontWeight: 'bold', color: c(p.text) }} maxLines={1} truncate="END" />
           <TextWidget text={t.colunas >= 4 ? (h.proximo ? `${resumo} · ${h.proximo}` : resumo) : resumo} style={{ fontSize: 11, color: c(p.textMuted) }} maxLines={1} truncate="END" />
         </FlexWidget>
+        <FlexWidget {...abrir}><Seta cor={p.textMuted} /></FlexWidget>
         {t.colunas >= 4 ? <BotaoEly p={p} chave={chave} tam={30} /> : null}
       </FlexWidget>
     );
