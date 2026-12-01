@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlexWidget, SvgWidget, TextWidget, type ColorProp } from 'react-native-android-widget';
+import { FlexWidget, ImageWidget, SvgWidget, TextWidget, type ColorProp } from 'react-native-android-widget';
 import { svgDaEsfera } from '../lib/esferaLogica';
 import type { Palette } from '../theme/palettes';
 import { corComAlfa, pct, type Tamanho } from './medidas';
@@ -304,85 +304,75 @@ export function WidgetClima({ p, t, cl, chave }: { p: Palette; t: Tamanho; cl: C
 }
 
 // ── 4. Música ────────────────────────────────────────────────────────────────────────────
-export type MusicaWidget = { online: boolean; tocando?: boolean; faixa?: string; artista?: string; aviso?: string };
+export type MusicaWidget = {
+  online: boolean; tocando?: boolean; faixa?: string; artista?: string; aviso?: string;
+  /** 01/12: de onde vem — o celular (primeiro) ou o PC. */
+  fonte?: 'celular' | 'pc';
+  app?: string;
+  /** A capa (data URI) e a cor que manda nela. */
+  arte?: string; cor?: string;
+};
 
-export function WidgetMusica({ p, t, m, chave }: { p: Palette; t: Tamanho; m: MusicaWidget; chave: string }) {
-  const botao = (op: string, txt: string, rot: string, principal = false) => (
-    <FlexWidget key={op} style={{ width: principal ? 44 : 36, height: principal ? 44 : 36, borderRadius: principal ? 22 : 18, backgroundColor: c(principal ? p.primary : p.primarySoft), alignItems: 'center', justifyContent: 'center' }}
-      clickAction="MIDIA" clickActionData={{ op }} accessibilityLabel={rot}>
-      <TextWidget text={txt} style={{ fontSize: principal ? 17 : 14, color: c(principal ? p.onPrimary : p.primary) }} />
-    </FlexWidget>
-  );
-  const faixa = m.aviso ?? (m.faixa || (m.online ? 'Nada tocando' : 'PC desligado'));
-  const texto = (
-    <FlexWidget style={{ flex: 1, flexDirection: 'column' }} clickAction="OPEN_URI" clickActionData={{ uri: 'elysium://pc' }}>
-      <TextWidget text={faixa} style={{ fontSize: 13, fontWeight: 'bold', color: c(p.text) }} maxLines={1} truncate="END" />
-      {m.artista ? <TextWidget text={m.artista} style={{ fontSize: 11, color: c(p.textMuted) }} maxLines={1} truncate="END" /> : null}
-    </FlexWidget>
-  );
-  const play = botao('play', m.tocando ? '⏸' : '▶', 'Tocar ou pausar', true);
-  // 2×1: faixa + play.
-  if (t.colunas <= 3 && t.linhas === 1) {
-    return <FlexWidget style={{ ...cartao(p), flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, flexGap: 8 }}>{texto}{m.online ? play : null}</FlexWidget>;
-  }
-  const controles = m.online ? <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 8 }}>{botao('previous', '⏮', 'Anterior')}{play}{botao('skip', '⏭', 'Próxima')}</FlexWidget> : null;
-  if (t.linhas === 1) {
-    return <FlexWidget style={{ ...cartao(p), flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, flexGap: 8 }}>{texto}{controles}</FlexWidget>;
-  }
-  return (
-    <FlexWidget style={{ ...cartao(p), flexDirection: 'column', padding: pad(t), flexGap: 10 }}>
-      <Topo p={p} titulo="Tocando" chave={chave} />
-      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent' }}>{texto}</FlexWidget>
-      {controles}
-    </FlexWidget>
-  );
+/** Mistura a cor com o preto (0 = preto, 1 = a cor). Pura. */
+export function escurecer(hex: string, quanto: number): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return '#14141A';
+  const n = parseInt(m[1], 16);
+  const canal = (v: number) => Math.round(v * quanto).toString(16).padStart(2, '0');
+  return `#${canal((n >> 16) & 255)}${canal((n >> 8) & 255)}${canal(n & 255)}`.toUpperCase();
 }
 
-// ── 5. Tempo (ex-Foco; juntou Timers) ────────────────────────────────────────────────────
-export type TempoWidget = { online: boolean; focoAtivo: boolean; focoMin?: number; distracoes?: number; timers: { nome: string; fimEm: string }[]; aviso?: string };
-
-export function WidgetTempo({ p, t, d, chave }: { p: Palette; t: Tamanho; d: TempoWidget; chave: string }) {
-  const linha = !d.online ? 'PC desligado'
-    : d.focoAtivo ? `Foco · faltam ${d.focoMin ?? 0} min`
-    : d.timers[0] ? `${d.timers[0].nome || 'Timer'} até ${d.timers[0].fimEm}` : 'Foco e timers';
-  const sub = d.aviso ?? (!d.online ? '' : d.focoAtivo ? (d.distracoes ? `${d.distracoes} distração(ões)` : 'sem distrações') : d.timers.length > 1 ? `+${d.timers.length - 1} timer${d.timers.length > 2 ? 's' : ''}` : 'toque para começar');
-  const parar = <Pilula p={p} texto="Parar" acao="FOCO" dados={{ acao: 'parar' }} perigo rotulo="Parar o foco" />;
-  const foco = (m: number, forte = false) => <Pilula key={`f${m}`} p={p} texto={`Foco ${m}`} acao="FOCO" dados={{ acao: String(m) }} forte={forte} rotulo={`Foco de ${m} minutos`} />;
-  const timer = (m: number) => <Pilula key={`t${m}`} p={p} texto={`${m}′`} acao="TIMER" dados={{ minutos: String(m) }} rotulo={`Timer de ${m} minutos`} />;
-  const texto = (
-    <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
-      <TextWidget text={linha} style={{ fontSize: 13, fontWeight: 'bold', color: c(p.text) }} maxLines={1} truncate="END" />
-      {sub ? <TextWidget text={sub} style={{ fontSize: 10, color: c(p.textMuted) }} maxLines={1} truncate="END" /> : null}
+/**
+ * 01/12 — o widget de música (2×1 por padrão): capa, faixa e artista, e o play; o fundo é um degradê
+ * da cor da capa (muda a cada música). Toca o que está no CELULAR; sem nada nele, o que toca no PC.
+ * Mais largo, ganha anterior/próxima; mais alto, a capa cresce.
+ */
+export function WidgetMusica({ p, t, m }: { p: Palette; t: Tamanho; m: MusicaWidget; chave: string }) {
+  const base = m.cor ?? p.primary;
+  const fundo = { from: c(escurecer(base, 0.42)), to: c(escurecer(base, 0.16)), orientation: 'TL_BR' as const };
+  const borda = c(corComAlfa(/^#[0-9a-f]{6}$/i.test(base) ? base : p.primary, 0.55));
+  const fonte = m.fonte ?? 'pc';
+  const botao = (op: string, txt: string, rot: string, principal = false) => (
+    <FlexWidget key={op} style={{ width: principal ? 38 : 30, height: principal ? 38 : 30, borderRadius: principal ? 19 : 15, backgroundColor: c(principal ? '#FFFFFFEE' : '#FFFFFF22'), alignItems: 'center', justifyContent: 'center' }}
+      clickAction="MIDIA" clickActionData={{ op, fonte }} accessibilityLabel={rot}>
+      <TextWidget text={txt} style={{ fontSize: principal ? 15 : 12, color: c(principal ? escurecer(base, 0.35) : '#FFFFFF') }} />
     </FlexWidget>
   );
-  // 2×1: o estado e um botão.
-  if (t.colunas <= 3 && t.linhas === 1) {
-    return <FlexWidget style={{ ...cartao(p), flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, flexGap: 6 }}>{texto}{d.online ? (d.focoAtivo ? parar : foco(25, true)) : null}</FlexWidget>;
-  }
-  // 4×1: estado + botões de foco e timer.
-  if (t.linhas === 1) {
+  const grande = t.linhas >= 2;
+  const tamArte = grande ? 88 : 46;
+  const capa = m.arte
+    ? <ImageWidget image={m.arte as `data:image${string}`} imageWidth={tamArte} imageHeight={tamArte} radius={grande ? 18 : 12} />
+    : (
+      <FlexWidget style={{ width: tamArte, height: tamArte, borderRadius: grande ? 18 : 12, backgroundColor: c('#FFFFFF1F'), alignItems: 'center', justifyContent: 'center' }}>
+        <TextWidget text="♪" style={{ fontSize: grande ? 34 : 20, color: c('#FFFFFFCC') }} />
+      </FlexWidget>
+    );
+  const faixa = m.aviso ?? (m.faixa || (m.online ? 'Nada tocando' : 'Nada tocando agora'));
+  const sub = m.faixa ? [m.artista, fonte === 'pc' ? 'no PC' : null].filter(Boolean).join(' · ') : (fonte === 'pc' && !m.online ? 'PC desligado' : 'toque play em algum app');
+  const texto = (
+    <FlexWidget style={{ flex: 1, flexDirection: 'column', justifyContent: 'center' }} {...(fonte === 'pc' ? { clickAction: 'OPEN_URI', clickActionData: { uri: 'elysium://pc' } } : {})}>
+      <TextWidget text={faixa} style={{ fontSize: grande ? 15 : 13, fontWeight: 'bold', color: c('#FFFFFF') }} maxLines={grande ? 2 : 1} truncate="END" />
+      {sub ? <TextWidget text={sub} style={{ fontSize: 11, color: c('#FFFFFFB3') }} maxLines={1} truncate="END" /> : null}
+    </FlexWidget>
+  );
+  const tem = !!m.faixa || (fonte === 'pc' && m.online);
+  const play = tem ? botao('play', m.tocando ? '⏸' : '▶', 'Tocar ou pausar', true) : null;
+  const extras = t.colunas >= 3 && tem ? [botao('previous', '⏮', 'Anterior'), play, botao('skip', '⏭', 'Próxima')] : [play];
+  const cartaoMusica = { height: 'match_parent' as const, width: 'match_parent' as const, backgroundGradient: fundo, borderColor: borda, borderWidth: 1, borderRadius: 24 };
+  if (grande) {
     return (
-      <FlexWidget style={{ ...cartao(p), flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, flexGap: 6 }}>
-        {texto}
-        {d.online ? (d.focoAtivo ? parar : [foco(25, true), timer(5), timer(10)]) : null}
+      <FlexWidget style={{ ...cartaoMusica, flexDirection: 'row', alignItems: 'center', padding: 12, flexGap: 12 }}>
+        {capa}
+        <FlexWidget style={{ flex: 1, flexDirection: 'column', flexGap: 8 }}>
+          {texto}
+          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 8 }}>{extras}</FlexWidget>
+        </FlexWidget>
       </FlexWidget>
     );
   }
-  // 4×2: topo, estado, timers correndo, botões de foco e de timer.
   return (
-    <FlexWidget style={{ ...cartao(p), flexDirection: 'column', padding: pad(t), flexGap: 8 }}>
-      <Topo p={p} titulo="Tempo" chave={chave} />
-      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent' }}>{texto}</FlexWidget>
-      {d.timers.slice(0, t.linhas >= 3 ? 3 : 1).map((x, i) => (
-        <TextWidget key={i} text={`⏱ ${x.nome || 'Timer'} até ${x.fimEm}`} style={{ fontSize: 12, color: c(p.text) }} maxLines={1} truncate="END" />
-      ))}
-      <FlexWidget style={{ flex: 1 }} />
-      {d.online ? (
-        <FlexWidget style={{ flexDirection: 'row', flexGap: 6 }}>
-          {d.focoAtivo ? parar : [foco(25, true), foco(50)]}
-          {t.colunas >= 4 ? [timer(5), timer(10)] : null}
-        </FlexWidget>
-      ) : null}
+    <FlexWidget style={{ ...cartaoMusica, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, flexGap: 8 }}>
+      {capa}{texto}{extras}
     </FlexWidget>
   );
 }
@@ -392,6 +382,8 @@ export type HojeWidget = {
   online: boolean; quando: string;
   saudacao?: string; frase?: string; temp?: string; proximo?: string;
   tarefas: { id: string; texto: string; quando?: string; atrasada?: boolean }[]; totalTarefas: number;
+  /** 01/12: o próximo item de um plano ("🎬 Filme de hoje: …"). */
+  plano?: string;
   habitos: { id: string; nome: string; feito: boolean; sequencia: number }[];
   aviso?: string;
 };
@@ -437,6 +429,7 @@ export function WidgetHoje({ p, t, h, chave }: { p: Palette; t: Tamanho; h: Hoje
         </FlexWidget>
       ))}
       {!h.tarefas.length && h.proximo ? <TextWidget text={`🔔 ${h.proximo}`} style={{ fontSize: 12, color: c(p.text) }} maxLines={1} truncate="END" /> : null}
+      {h.plano ? <TextWidget text={h.plano} style={{ fontSize: 12, color: c(p.primary) }} maxLines={1} truncate="END" /> : null}
       {h.habitos.length && t.colunas >= 3 ? (
         <FlexWidget style={{ flexDirection: 'row', flexGap: 6, width: 'match_parent' }}>
           {h.habitos.slice(0, t.colunas >= 4 ? 4 : 2).map((x) => (
@@ -448,67 +441,6 @@ export function WidgetHoje({ p, t, h, chave }: { p: Palette; t: Tamanho; h: Hoje
         </FlexWidget>
       ) : null}
       <Aviso p={p} texto={h.aviso} />
-    </FlexWidget>
-  );
-}
-
-// ── 7. Listas ────────────────────────────────────────────────────────────────────────────
-export type ListasWidget = { online: boolean; listaId?: string; nome?: string; itens: { id: string; texto: string }[]; aviso?: string };
-
-export function WidgetListas({ p, t, l, chave }: { p: Palette; t: Tamanho; l: ListasWidget; chave: string }) {
-  const abrir = { clickAction: 'OPEN_URI', clickActionData: { uri: 'elysium://inicio' } };
-  const pend = l.online ? `${l.itens.length} pendente${l.itens.length === 1 ? '' : 's'}` : 'PC desligado';
-  if (t.linhas === 1) {
-    return (
-      <FlexWidget style={{ ...cartao(p), flexDirection: 'column', justifyContent: 'center', paddingHorizontal: 12 }} {...abrir}>
-        <TextWidget text={l.nome ?? 'Listas'} style={{ fontSize: 13, fontWeight: 'bold', color: c(p.text) }} maxLines={1} truncate="END" />
-        <TextWidget text={t.colunas >= 4 && l.itens.length ? l.itens.slice(0, 3).map((x) => x.texto).join(' · ') : pend} style={{ fontSize: 11, color: c(p.textMuted) }} maxLines={1} truncate="END" />
-      </FlexWidget>
-    );
-  }
-  return (
-    <FlexWidget style={{ ...cartao(p), flexDirection: 'column', padding: pad(t), flexGap: 3 }}>
-      <Topo p={p} titulo={l.nome ?? 'Listas'} direita={pend} chave={chave} uri="elysium://inicio" />
-      {l.online && !l.itens.length ? <TextWidget text="Nada pendente. Diga “põe leite na lista”." style={{ fontSize: 11, color: c(p.textMuted) }} maxLines={2} /> : null}
-      {l.itens.slice(0, t.linhas >= 3 ? 6 : 3).map((x) => (
-        <FlexWidget key={x.id} style={{ flexDirection: 'row', alignItems: 'center', flexGap: 8, width: 'match_parent', paddingVertical: 3 }}
-          clickAction="ITEM" clickActionData={{ lista: l.listaId ?? '', item: x.id }} accessibilityLabel={`Marcar ${x.texto}`}>
-          <FlexWidget style={{ width: 16, height: 16, borderRadius: 5, borderWidth: 1.5, borderColor: c(p.primary) }} />
-          <TextWidget text={x.texto} style={{ fontSize: 13, color: c(p.text) }} maxLines={1} truncate="END" />
-        </FlexWidget>
-      ))}
-      <Aviso p={p} texto={l.aviso} />
-    </FlexWidget>
-  );
-}
-
-// ── 8. Rotinas ───────────────────────────────────────────────────────────────────────────
-export type RotinasWidget = { online: boolean; proxima?: { nome: string; quando: string }; ultima?: { nome: string; resultado: string; quando: string }; total: number; quando: string };
-
-export function WidgetRotinas({ p, t, r, chave }: { p: Palette; t: Tamanho; r: RotinasWidget; chave: string }) {
-  const abrir = { clickAction: 'OPEN_URI', clickActionData: { uri: 'elysium://rotinas' } };
-  const prox = r.proxima ? `${r.proxima.nome} · ${r.proxima.quando}` : r.online ? 'Nenhuma rotina por hora' : 'PC desligado';
-  if (t.linhas === 1) {
-    return (
-      <FlexWidget style={{ ...cartao(p), flexDirection: 'column', justifyContent: 'center', paddingHorizontal: 12 }} {...abrir} accessibilityLabel="Rotinas">
-        <TextWidget text={t.colunas >= 4 ? 'Próxima rotina' : 'Rotina'} style={{ fontSize: 10, color: c(p.textMuted) }} />
-        <TextWidget text={prox} style={{ fontSize: 13, fontWeight: 'bold', color: c(r.proxima ? p.primary : p.textMuted) }} maxLines={1} truncate="END" />
-      </FlexWidget>
-    );
-  }
-  return (
-    <FlexWidget style={{ ...cartao(p), flexDirection: 'column', padding: pad(t), flexGap: 6 }}>
-      <Topo p={p} titulo="Rotinas" direita={r.online ? `${r.total} ativa${r.total === 1 ? '' : 's'}` : undefined} chave={chave} uri="elysium://rotinas" />
-      <FlexWidget style={{ flexDirection: 'column', width: 'match_parent' }} {...abrir}>
-        <TextWidget text="PRÓXIMA" style={{ fontSize: 9, color: c(p.textMuted), letterSpacing: 0.5 }} />
-        <TextWidget text={prox} style={{ fontSize: 13, color: c(r.proxima ? p.primary : p.textMuted), fontWeight: '600' }} maxLines={1} truncate="END" />
-      </FlexWidget>
-      {r.ultima ? (
-        <FlexWidget style={{ flexDirection: 'column', width: 'match_parent' }} {...abrir}>
-          <TextWidget text={`ÚLTIMA · ${r.ultima.nome} · ${r.ultima.quando}`} style={{ fontSize: 9, color: c(p.textMuted), letterSpacing: 0.5 }} maxLines={1} truncate="END" />
-          <TextWidget text={r.ultima.resultado} style={{ fontSize: 11, color: c(p.text) }} maxLines={t.linhas >= 3 ? 4 : 2} truncate="END" />
-        </FlexWidget>
-      ) : null}
     </FlexWidget>
   );
 }

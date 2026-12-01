@@ -21,6 +21,9 @@ TaskManager.defineTask(TAREFA_ENTREGAS, async () => {
   try {
     const { novas } = await sincronizarNotificacoes();
     console.log('[segundo-plano] sincronizado, novas:', novas);
+    // 01/12 (o dono: "os widgets não atualizam"): na mesma acordada, os widgets se redesenham.
+    const { atualizarWidgetEstado } = await import('../widgets/handler');
+    await atualizarWidgetEstado().catch(() => {});
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch (err) {
     console.warn('[segundo-plano] falhou', err);

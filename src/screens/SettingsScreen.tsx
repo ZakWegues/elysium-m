@@ -28,6 +28,7 @@ import { trocarModo, useModo } from '../lib/modo';
 import { ligarBrilhoSegueAparelho, useBrilhoSegueAparelho } from '../lib/brilhoAparelho';
 import { mudarBolota, useAjusteDaBolota } from '../lib/bolotaAjuste';
 import { ligarBarraVidro, useBarraVidro } from '../lib/barraVidro';
+import { ligarBolha, TEM_BOLHA, useBolha } from '../lib/bolhaFlutuante';
 import { ligarEconomia, useEconomia } from '../lib/ritmo';
 import { BARRA_VIDRO } from '../components/BarraVidro';
 import { SecaoNotificacoes } from './ajustes/SecaoNotificacoes';
@@ -463,6 +464,7 @@ function SecaoAparencia() {
   const segue = useBrilhoSegueAparelho();
   const bolota = useAjusteDaBolota();
   const barraDeVidro = useBarraVidro();
+  const bolha = useBolha();
   const economia = useEconomia();
   return (
     <View style={{ gap: tokens.spacing.lg }}>
@@ -570,6 +572,21 @@ function SecaoAparencia() {
             </Text>
           </View>
           <VidroSwitch value={barraDeVidro} onValueChange={ligarBarraVidro} accessibilityLabel="Barra com liquid glass" />
+        </View>
+      ) : null}
+
+      {TEM_BOLHA ? (
+        <View style={[styles.familiaBtn, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
+          <Feather name="circle" size={17} color={bolha.ligada ? palette.primary : palette.textMuted} />
+          <View style={{ flex: 1 }}>
+            <Text variant="body">Ely flutuante</Text>
+            <Text variant="caption" color={palette.textMuted}>
+              {bolha.ligada && !bolha.permissao
+                ? 'Falta permitir "exibir sobre outros apps".'
+                : 'Por cima de qualquer app, no canto inferior esquerdo. Arraste o canto; toque para falar, segure para escrever.'}
+            </Text>
+          </View>
+          <VidroSwitch value={bolha.ligada} onValueChange={(v) => { ligarBolha(v); }} accessibilityLabel="Ely flutuante por cima dos apps" />
         </View>
       ) : null}
 

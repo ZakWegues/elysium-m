@@ -14,9 +14,9 @@ import org.json.JSONObject
  * o serviço. Aviso fixo, mídia, resumo de grupo e o que for segredo nem entram.
  */
 class Escuta : NotificationListenerService() {
-  override fun onListenerConnected() { atual = this; Guarda.enviar(this) }
-  override fun onListenerDisconnected() { if (atual === this) atual = null }
-  override fun onDestroy() { if (atual === this) atual = null; super.onDestroy() }
+  override fun onListenerConnected() { atual = this; Guarda.enviar(this); Midia.ligar(this) }
+  override fun onListenerDisconnected() { if (atual === this) atual = null; Midia.desligar(this) }
+  override fun onDestroy() { if (atual === this) atual = null; Midia.desligar(this); super.onDestroy() }
 
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
     val s = sbn ?: return

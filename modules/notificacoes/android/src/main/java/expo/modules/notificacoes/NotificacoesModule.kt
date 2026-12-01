@@ -60,5 +60,10 @@ class NotificacoesModule : Module() {
     Function("enviarAgora") { Guarda.enviar(contexto) }
 
     Function("responder") { chave: String, texto: String -> Escuta.atual?.responder(chave, texto.take(1000)) ?: false }
+
+    /** 01/12: o que toca no celular (widget de música). Sem o acesso às notificações: null. */
+    Function("tocandoAgora") { Midia.ler(contexto) }
+
+    Function("controlarMidia") { op: String -> Midia.controlar(contexto, op) }
   }
 }

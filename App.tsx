@@ -27,6 +27,7 @@ import { CamadaEstouros, registrarToque } from './src/components/Estouros';
 import { IndicadorConexao } from './src/components/conexao/IndicadorConexao';
 import { acordarPc } from './src/lib/acordarPc';
 import { registrarPushSozinho } from './src/lib/pushNotifications';
+import { configurarBolha, coresDaBolha, retomarBolha, TEM_BOLHA } from './src/lib/bolhaFlutuante';
 import { diagTela } from './src/lib/telaDiag';
 import { IP_DA_PONTE, ponteUtil } from './src/lib/ponte';
 import { useConnection } from './src/lib/useConnection';
@@ -203,6 +204,16 @@ function AppInner() {
   // Fase 20: o widget Falar só liga o microfone com a chave. Widget posto antes dela (ou
   // depois de uma atualização só de JS) ainda tem o link sem chave: redesenha ao abrir.
   useEffect(() => { void atualizarWidgetsEstaticos(); }, []);
+  // 01/12: a Ely flutuante — o nativo recebe os endereços do PC, o token e as cores do tema; ao voltar
+  // ao app (depois de dar a permissão, ou se o Android derrubou o serviço) ela sobe de novo.
+  const paletaBolha = palette;
+  useEffect(() => {
+    if (!pairing || !TEM_BOLHA) return;
+    configurarBolha(pairing, coresDaBolha(paletaBolha));
+    retomarBolha();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') retomarBolha(); });
+    return () => sub.remove();
+  }, [pairing, paletaBolha]);
   // 01/12: o push se registra sozinho ao ter um PC (antes só pelo botão dos Ajustes).
   const pushTentado = useRef(false);
   useEffect(() => {
