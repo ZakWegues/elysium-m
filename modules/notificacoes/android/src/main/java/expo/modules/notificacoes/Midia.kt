@@ -23,9 +23,12 @@ internal object Midia {
   private var ouvindo: MediaSessionManager.OnActiveSessionsChangedListener? = null
   private val callbacks = mutableMapOf<MediaController, MediaController.Callback>()
 
+  /** 02/12 (o dono: "quero apenas músicas, foque no Spotify"): só as sessões do Spotify contam. */
+  val SPOTIFY = setOf("com.spotify.music", "com.spotify.lite")
+
   private fun sessoes(c: Context): List<MediaController> = runCatching {
     val msm = c.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-    msm.getActiveSessions(ComponentName(c, Escuta::class.java))
+    msm.getActiveSessions(ComponentName(c, Escuta::class.java)).filter { it.packageName in SPOTIFY }
   }.getOrDefault(emptyList())
 
   /** A sessão que importa: a que está tocando; senão a mais recente. */
@@ -43,10 +46,21 @@ internal object Midia {
     val titulo = md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
     if (titulo.isBlank()) return null
     val artista = md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
-    val arte = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-    val app = runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(mc.packageName, 0)).toString() }.getOrDefault(mc.packageName)
-    return Faixa(titulo.take(120), artista.take(120), app, mc.packageName, mc.playbackState?.state == PlaybackState.STATE_PLAYING, arte)
+    val bruta = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+    return Faixa(titulo.take(120), artista.take(120), "Spotify", mc.packageName, mc.playbackState?.state == PlaybackState.STATE_PLAYING, bruta?.let(::legivel))
   }
+
+  /**
+   * 02/12 (o dono: "às vezes funciona, às vezes não"): o Android às vezes entrega a capa como bitmap
+   * de GPU (Config.HARDWARE) — ler pixel, desenhar no Canvas ou comprimir quebra, e a faixa inteira
+   * sumia (o widget ficava em "Nada tocando", o player pulava de tela). Aqui vira um bitmap comum e
+   * pequeno (até 300 px), uma vez só.
+   */
+  private fun legivel(b: Bitmap): Bitmap? = runCatching {
+    val comum = if (android.os.Build.VERSION.SDK_INT >= 26 && b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
+    val lado = maxOf(comum.width, comum.height)
+    if (lado > 300) Bitmap.createScaledBitmap(comum, comum.width * 300 / lado, comum.height * 300 / lado, true) else comum
+  }.getOrNull()
 
   fun ler(c: Context): Map<String, Any?>? {
     val f = faixa(c) ?: return null

@@ -220,9 +220,11 @@ export default function SpotifyPlayer({
   const { connected, now, error, poll, send, setNow } = useSpotify(pairing, visible);
   const [connecting, setConnecting] = useState(false);
   const [folha, setFolha] = useState(false);
-  // 02/12: a música do celular manda quando toca (ou quando o PC não toca nada).
+  // 02/12 (o dono: "às vezes funciona, às vezes não; foque no Spotify"): a tela completa da conta
+  // Spotify (pelo PC) manda sempre que existe; a leitura do celular só entra sem ela (PC fora,
+  // Spotify não conectado) — antes as duas se revezavam e a tela pulava.
   const { cel, controlar } = useMidiaDoCelular(visible);
-  const doCelular = !!cel && (cel.tocando || !now?.isPlaying);
+  const doCelular = !!cel && !now;
 
   const seekWidth = useRef(0);
 

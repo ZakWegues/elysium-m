@@ -31,7 +31,7 @@ class Escuta : NotificationListenerService() {
   }
 
   private fun deMidia(s: StatusBarNotification): Boolean =
-    s.packageName != packageName && (s.notification?.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true || s.notification?.category == Notification.CATEGORY_TRANSPORT)
+    s.packageName in Midia.SPOTIFY && (s.notification?.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true || s.notification?.category == Notification.CATEGORY_TRANSPORT)
 
   private fun tratar(s: StatusBarNotification) {
     if (s.packageName == packageName || s.isOngoing) return
