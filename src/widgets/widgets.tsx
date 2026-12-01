@@ -1,9 +1,9 @@
 import React from 'react';
-import { FlexWidget, ImageWidget, SvgWidget, TextWidget, type ColorProp } from 'react-native-android-widget';
+import { FlexWidget, SvgWidget, TextWidget, type ColorProp } from 'react-native-android-widget';
 import { svgDaEsfera } from '../lib/esferaLogica';
 import type { Palette } from '../theme/palettes';
 import { corComAlfa, pct, type Tamanho } from './medidas';
-import { condicaoDoTempo, coresDaCapa, iconeMidia, iconeNota, iconeTempo, visualDoTempo } from './icones';
+import { condicaoDoTempo, iconeTempo, visualDoTempo } from './icones';
 
 /**
  * Os widgets do Android, reformulados (14/11): de 15 para 8, cada um mudando o que mostra com o
@@ -251,8 +251,9 @@ export function emojiDoClima(icone: string): string {
 export type ClimaWidget = { online: boolean; cidade?: string; temperatura?: number; descricao?: string; icone?: string; max?: number; min?: number; horas?: { hora: number; temp: number; icone: string; chuva?: boolean }[]; quando: string };
 
 /**
- * 01/12 — o widget de tempo (4×1): o visual muda com o tempo (gelado, calor, sol, nublado, chuva,
- * tempestade, noite), com ícones de verdade, a temperatura grande, máx/mín e as próximas 3 horas.
+ * 01/12 — o widget de tempo: o visual muda com o tempo (gelado, calor, sol, nublado, chuva,
+ * tempestade, noite), com ícones de verdade. Redimensionável na horizontal (pedido do dono):
+ * 2 colunas = ícone, temperatura e máx/mín; 3 = mais as próximas 2 horas; 4+ = a descrição e 3 horas.
  */
 export function WidgetClima({ p, t, cl }: { p: Palette; t: Tamanho; cl: ClimaWidget; chave: string }) {
   const abrir = { clickAction: 'OPEN_URI', clickActionData: { uri: 'elysium://hoje' } };
@@ -268,19 +269,24 @@ export function WidgetClima({ p, t, cl }: { p: Palette; t: Tamanho; cl: ClimaWid
   const cond = condicaoDoTempo(cl.icone ?? '', cl.descricao ?? '', hora);
   const v = visualDoTempo(cond, cl.temperatura);
   const fundo = { height: 'match_parent' as const, width: 'match_parent' as const, backgroundGradient: { from: c(v.de), to: c(v.para), orientation: 'TL_BR' as const }, borderRadius: 24 };
-  const horas = (cl.horas ?? []).slice(0, 3);
-  const larga = t.colunas >= 3;
+  const nHoras = t.colunas >= 4 ? 3 : t.colunas === 3 ? 2 : 0;
+  const horas = (cl.horas ?? []).slice(0, nHoras);
+  const estreita = t.colunas <= 2;
+  const maxMin = `${Math.round(cl.max ?? cl.temperatura)}° / ${Math.round(cl.min ?? cl.temperatura)}°`;
   return (
-    <FlexWidget style={{ ...fundo, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, flexGap: 10 }} {...abrir}>
-      <SvgWidget svg={iconeTempo(cond, v.texto, 48)} style={{ width: 38, height: 38 }} />
-      <FlexWidget style={{ flexDirection: 'column' }}>
-        <TextWidget text={`${Math.round(cl.temperatura)}°`} style={{ fontSize: 26, fontWeight: 'bold', color: c(v.texto) }} />
+    <FlexWidget style={{ ...fundo, flexDirection: 'row', alignItems: 'center', paddingHorizontal: estreita ? 10 : 14, flexGap: estreita ? 8 : 10 }} {...abrir}>
+      <SvgWidget svg={iconeTempo(cond, v.texto, 48)} style={{ width: estreita ? 30 : 38, height: estreita ? 30 : 38 }} />
+      <FlexWidget style={{ flexDirection: 'column', ...(estreita ? { flex: 1 } : {}) }}>
+        <TextWidget text={`${Math.round(cl.temperatura)}°`} style={{ fontSize: estreita ? 22 : 26, fontWeight: 'bold', color: c(v.texto) }} />
+        {estreita ? <TextWidget text={maxMin} style={{ fontSize: 10, color: c(v.suave) }} maxLines={1} /> : null}
       </FlexWidget>
-      <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
-        <TextWidget text={cl.descricao ?? ''} style={{ fontSize: 12, fontWeight: '600', color: c(v.texto) }} maxLines={1} truncate="END" />
-        <TextWidget text={`${Math.round(cl.max ?? cl.temperatura)}° / ${Math.round(cl.min ?? cl.temperatura)}°`} style={{ fontSize: 11, color: c(v.suave) }} maxLines={1} />
-      </FlexWidget>
-      {larga ? horas.map((h) => {
+      {estreita ? null : (
+        <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
+          {t.colunas >= 4 ? <TextWidget text={cl.descricao ?? ''} style={{ fontSize: 12, fontWeight: '600', color: c(v.texto) }} maxLines={1} truncate="END" /> : null}
+          <TextWidget text={maxMin} style={{ fontSize: 11, color: c(v.suave) }} maxLines={1} />
+        </FlexWidget>
+      )}
+      {horas.map((h) => {
         const ch = condicaoDoTempo(h.icone, h.chuva ? 'chuva' : '', h.hora);
         return (
           <FlexWidget key={String(h.hora)} style={{ flexDirection: 'column', alignItems: 'center', paddingHorizontal: 4 }}>
@@ -289,57 +295,7 @@ export function WidgetClima({ p, t, cl }: { p: Palette; t: Tamanho; cl: ClimaWid
             <TextWidget text={`${Math.round(h.temp)}°`} style={{ fontSize: 12, fontWeight: 'bold', color: c(v.texto) }} />
           </FlexWidget>
         );
-      }) : null}
-    </FlexWidget>
-  );
-}
-
-// ── 4. Música ────────────────────────────────────────────────────────────────────────────
-export type MusicaWidget = {
-  online: boolean; tocando?: boolean; faixa?: string; artista?: string; aviso?: string;
-  /** 01/12: de onde vem — o celular (primeiro) ou o PC. */
-  fonte?: 'celular' | 'pc';
-  app?: string;
-  /** A capa (data URI) e a cor que manda nela. */
-  arte?: string; cor?: string;
-};
-
-/**
- * 01/12 (2ª versão, pedido do dono: "mais cor da música e ícones de verdade, não emoji torto") — o
- * widget de música 2×1: o fundo é a cor da capa ACESA (saturada) indo para um tom escuro do mesmo
- * matiz; capa arredondada, faixa e artista, e os botões em SVG centrados (play/pausa num círculo
- * claro). Mais largo: anterior e próxima. Toca o que está no celular; sem nada nele, o do PC.
- */
-export function WidgetMusica({ p, t, m }: { p: Palette; t: Tamanho; m: MusicaWidget; chave: string }) {
-  const cores = coresDaCapa(m.cor ?? (m.fonte === 'pc' ? p.primary : undefined));
-  const fonte = m.fonte ?? 'pc';
-  const tem = !!m.faixa || (fonte === 'pc' && m.online);
-  const botao = (op: string, tipo: 'play' | 'pause' | 'prev' | 'next', rot: string, principal = false) => (
-    <FlexWidget key={op} style={{ width: principal ? 40 : 32, height: principal ? 40 : 32, borderRadius: principal ? 20 : 16, backgroundColor: c(principal ? '#FFFFFF' : '#FFFFFF26'), alignItems: 'center', justifyContent: 'center' }}
-      clickAction="MIDIA" clickActionData={{ op, fonte }} accessibilityLabel={rot}>
-      <SvgWidget svg={iconeMidia(tipo, principal ? cores.para : '#FFFFFF')} style={{ width: principal ? 20 : 16, height: principal ? 20 : 16 }} />
-    </FlexWidget>
-  );
-  const capa = m.arte
-    ? <ImageWidget image={m.arte as `data:image${string}`} imageWidth={46} imageHeight={46} radius={12} />
-    : (
-      <FlexWidget style={{ width: 46, height: 46, borderRadius: 12, backgroundColor: c('#FFFFFF24'), alignItems: 'center', justifyContent: 'center' }}>
-        <SvgWidget svg={iconeNota('#FFFFFFE6')} style={{ width: 22, height: 22 }} />
-      </FlexWidget>
-    );
-  const faixa = m.aviso ?? (m.faixa || 'Nada tocando');
-  const sub = m.faixa ? [m.artista, fonte === 'pc' ? 'no PC' : null].filter(Boolean).join(' · ') : (fonte === 'pc' && !m.online ? 'PC desligado' : 'dê play em algum app');
-  const texto = (
-    <FlexWidget style={{ flex: 1, flexDirection: 'column', justifyContent: 'center' }} {...(fonte === 'pc' ? { clickAction: 'OPEN_URI', clickActionData: { uri: 'elysium://pc' } } : {})}>
-      <TextWidget text={faixa} style={{ fontSize: 13, fontWeight: 'bold', color: c('#FFFFFF') }} maxLines={1} truncate="END" />
-      <TextWidget text={sub} style={{ fontSize: 11, color: c("#FFFFFFB8") }} maxLines={1} truncate="END" />
-    </FlexWidget>
-  );
-  const play = tem ? botao('play', m.tocando ? 'pause' : 'play', m.tocando ? 'Pausar' : 'Tocar', true) : null;
-  const botoes = t.colunas >= 3 && tem ? [botao('previous', 'prev', 'Anterior'), play, botao('skip', 'next', 'Próxima')] : [play];
-  return (
-    <FlexWidget style={{ height: 'match_parent', width: 'match_parent', backgroundGradient: { from: c(cores.de), to: c(cores.para), orientation: 'TL_BR' }, borderRadius: 24, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, flexGap: 8 }}>
-      {capa}{texto}{botoes}
+      })}
     </FlexWidget>
   );
 }

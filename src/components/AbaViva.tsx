@@ -28,9 +28,15 @@ export function useAVista(): boolean {
 export function AbaViva({ ativa, children }: { ativa: boolean; children: ReactNode }) {
   // 23/11: aba dentro de aba (IA e PC no Chat): só está à vista se a de fora também estiver.
   const pai = useContext(AbaAtivaContext);
+  // 01/12 (o dono: "trocar de aba engasga"): cada troca redesenha o App, e as props das abas são
+  // funções novas a cada vez — então TODAS as abas montadas se redesenhavam, inclusive as
+  // escondidas. Escondida, a aba fica com o último conteúdo (o mesmo objeto): o React pula a
+  // árvore inteira dela. Ao voltar, recebe as props atuais.
+  const guardado = useRef(children);
+  if (ativa) guardado.current = children;
   return (
     <View style={[StyleSheet.absoluteFill, !ativa && styles.escondida]} pointerEvents={ativa ? 'auto' : 'none'}>
-      <AbaAtivaContext.Provider value={ativa && pai}>{children}</AbaAtivaContext.Provider>
+      <AbaAtivaContext.Provider value={ativa && pai}>{ativa ? children : guardado.current}</AbaAtivaContext.Provider>
     </View>
   );
 }

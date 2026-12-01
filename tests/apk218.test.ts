@@ -34,7 +34,7 @@ describe('Hoje mais cheia (01/12)', async () => {
 });
 
 describe('widgets novos (01/12)', async () => {
-  const { condicaoDoTempo, coresDaCapa, iconeMidia, visualDoTempo } = await import('../src/widgets/icones');
+  const { condicaoDoTempo, coresDaCapa, visualDoTempo } = await import('../src/widgets/icones');
   it('o tempo vira uma condição e um visual (gelado manda)', () => {
     expect(condicaoDoTempo('sun', 'Céu limpo', 14)).toBe('sol');
     expect(condicaoDoTempo('sun', 'Céu limpo', 21)).toBe('noite');
@@ -50,8 +50,5 @@ describe('widgets novos (01/12)', async () => {
     expect(c.de).not.toBe(c.para);
     expect(coresDaCapa(undefined).de).toBe('#5B3FD6');
     expect(coresDaCapa('#808080').de).toMatch(/^#[0-9A-F]{6}$/);
-  });
-  it('os ícones de mídia são SVG de verdade', () => {
-    for (const t of ['play', 'pause', 'prev', 'next'] as const) expect(iconeMidia(t, '#fff')).toMatch(/^<svg [^>]*viewBox="0 0 24 24">.*<\/svg>$/);
   });
 });

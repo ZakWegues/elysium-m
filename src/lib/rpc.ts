@@ -271,6 +271,8 @@ export type NowPlaying = {
   artist: string;
   album: string;
   albumArt: string | null;
+  /** 01/12 (PC 2.71.0+): a cor que manda na capa, #RRGGBB. */
+  cor?: string | null;
   progressMs: number;
   durationMs: number;
   device: string | null;

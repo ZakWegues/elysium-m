@@ -6,20 +6,6 @@
 
 const svg = (corpo: string, tam = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${tam}" height="${tam}" viewBox="0 0 24 24">${corpo}</svg>`;
 
-export function iconeMidia(tipo: 'play' | 'pause' | 'prev' | 'next', cor: string): string {
-  switch (tipo) {
-    // O triângulo do play desloca 1 px à direita: o centro "visual" de um triângulo fica à esquerda do geométrico.
-    case 'play': return svg(`<path d="M8.5 5.6v12.8a1 1 0 0 0 1.53.85l10.1-6.4a1 1 0 0 0 0-1.7l-10.1-6.4A1 1 0 0 0 8.5 5.6z" fill="${cor}"/>`);
-    case 'pause': return svg(`<rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="${cor}"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="${cor}"/>`);
-    case 'prev': return svg(`<rect x="5" y="5.5" width="2.6" height="13" rx="1.1" fill="${cor}"/><path d="M19 6.6v10.8a1 1 0 0 1-1.55.83L9.4 12.83a1 1 0 0 1 0-1.66l8.05-5.4A1 1 0 0 1 19 6.6z" fill="${cor}"/>`);
-    case 'next': return svg(`<rect x="16.4" y="5.5" width="2.6" height="13" rx="1.1" fill="${cor}"/><path d="M5 6.6v10.8a1 1 0 0 0 1.55.83l8.05-5.4a1 1 0 0 0 0-1.66L6.55 5.77A1 1 0 0 0 5 6.6z" fill="${cor}"/>`);
-  }
-}
-
-export function iconeNota(cor: string): string {
-  return svg(`<path d="M9 17.5V6.2l10-2v11.3" fill="none" stroke="${cor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.8" cy="17.6" r="2.4" fill="${cor}"/><circle cx="16.8" cy="15.6" r="2.4" fill="${cor}"/>`);
-}
-
 export type CondicaoTempo = 'sol' | 'noite' | 'nublado' | 'chuva' | 'tempestade' | 'neve' | 'neblina';
 
 /** O ícone do dashboard (sun, cloud, droplet, zap…) + a descrição + a hora viram uma condição. Pura. */
@@ -62,7 +48,7 @@ export function visualDoTempo(c: CondicaoTempo, temp: number): { de: string; par
   }
 }
 
-/** A cor da capa "acesa" para o widget de música: satura e ajusta o brilho para o fundo. Pura. */
+/** A cor da capa "acesa" (o player do celular; o widget nativo faz a mesma conta): satura e ajusta o brilho. Pura. */
 export function coresDaCapa(hex: string | undefined): { de: string; para: string; acento: string } {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
   if (!m) return { de: '#5B3FD6', para: '#1A1240', acento: '#B9A6FF' };

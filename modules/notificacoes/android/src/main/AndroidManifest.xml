@@ -10,5 +10,17 @@
         <action android:name="android.service.notification.NotificationListenerService" />
       </intent-filter>
     </service>
+    <!-- 01/12: o widget de música nativo (o título anda quando não cabe), ver MusicaWidget.kt. -->
+    <receiver
+      android:name="expo.modules.notificacoes.MusicaWidget"
+      android:label="@string/elysium_musica_nome"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/elysium_musica_info" />
+    </receiver>
   </application>
 </manifest>

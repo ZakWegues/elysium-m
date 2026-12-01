@@ -18,5 +18,15 @@
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="Assistente flutuante por cima dos apps" />
     </service>
+    <!-- Transparente, só enquanto a Ely ouve (o microfone só libera com o app "em cima"). -->
+    <activity
+      android:name="expo.modules.bolha.VozAtividade"
+      android:exported="false"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar"
+      android:taskAffinity="expo.modules.bolha.voz"
+      android:launchMode="singleTask"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|uiMode" />
   </application>
 </manifest>

@@ -4,6 +4,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { coresDaCapa } from '../widgets/icones';
 import { Pairing } from '../lib/pairing';
 import { callRpc, NowPlaying } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
@@ -17,6 +20,25 @@ const SPOTIFY_GREEN = '#1db954';
 
 /** De quanto em quanto tempo perguntamos ao PC o que está tocando. */
 const POLL_MS = 5000;
+
+/**
+ * 01/12 (o dono: "o player colorido junto à música, com animaçãozinha"): a capa respira devagar
+ * enquanto toca (só transform, na thread de UI; pausada, para).
+ */
+function CapaViva({ uri, tocando, raio, sombra }: { uri: string; tocando: boolean; raio: number; sombra: string }) {
+  const e = useSharedValue(1);
+  useEffect(() => {
+    if (!tocando) { cancelAnimation(e); e.value = withTiming(1, { duration: 400 }); return; }
+    e.value = withRepeat(withTiming(1.035, { duration: 2600, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.System }), -1, true);
+    return () => cancelAnimation(e);
+  }, [tocando, e]);
+  const estilo = useAnimatedStyle(() => ({ transform: [{ scale: e.value }] }));
+  return (
+    <Animated.View style={[{ width: '100%', aspectRatio: 1, borderRadius: raio, shadowColor: sombra, shadowOpacity: 0.6, shadowRadius: 24, elevation: 18 }, estilo]}>
+      <Image source={{ uri }} style={{ width: '100%', height: '100%', borderRadius: raio }} />
+    </Animated.View>
+  );
+}
 
 function formatTime(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -198,6 +220,9 @@ export default function SpotifyPlayer({
   }
 
   const progressPct = now?.durationMs ? (now.progressMs / now.durationMs) * 100 : 0;
+  // 01/12: a cor da capa pinta o fundo e os destaques (PC 2.71.0+; antes, o verde de sempre).
+  const cores = now?.cor ? coresDaCapa(now.cor) : null;
+  const destaque = cores?.de ?? SPOTIFY_GREEN;
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -211,8 +236,16 @@ export default function SpotifyPlayer({
           },
         ]}
       >
+        {cores && (
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${cores.de}D9`, `${cores.para}99`, palette.background]}
+            locations={[0, 0.55, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
         <View style={[styles.header, { paddingHorizontal: tokens.spacing.lg }]}>
-          <Feather name="music" size={18} color={SPOTIFY_GREEN} />
+          <Feather name="music" size={18} color={cores?.acento ?? SPOTIFY_GREEN} />
           <Text variant="label" style={{ flex: 1 }}>Spotify</Text>
           <Pressable accessibilityLabel="Sugestões e meus gostos" accessibilityRole="button" onPress={() => setFolha(true)} hitSlop={10} style={{ marginRight: 14 }}>
             <Feather name="compass" size={22} color={palette.textMuted} />
@@ -253,10 +286,7 @@ export default function SpotifyPlayer({
         ) : (
           <View style={{ flex: 1, paddingHorizontal: tokens.spacing.xl, justifyContent: 'center', gap: tokens.spacing.xl }}>
             {now.albumArt ? (
-              <Image
-                source={{ uri: now.albumArt }}
-                style={{ width: '100%', aspectRatio: 1, borderRadius: tokens.radii.lg }}
-              />
+              <CapaViva uri={now.albumArt} tocando={now.isPlaying} raio={tokens.radii.lg} sombra={destaque} />
             ) : (
               <View style={[styles.artFallback, { backgroundColor: palette.primarySoft, borderRadius: tokens.radii.lg }]}>
                 <Feather name="music" size={56} color={palette.primary} />
@@ -276,7 +306,7 @@ export default function SpotifyPlayer({
                 onResponderRelease={e => seekTo(e.nativeEvent.locationX)}
                 style={[styles.seekTrack, { backgroundColor: palette.border }]}
               >
-                <View style={[styles.seekFill, { width: `${progressPct}%`, backgroundColor: SPOTIFY_GREEN }]} />
+                <View style={[styles.seekFill, { width: `${progressPct}%`, backgroundColor: cores?.acento ?? SPOTIFY_GREEN }]} />
               </View>
               <View style={styles.timeRow}>
                 <Text variant="caption" color={palette.textMuted}>{formatTime(now.progressMs)}</Text>
@@ -286,14 +316,14 @@ export default function SpotifyPlayer({
 
             <View style={styles.controls}>
               <Pressable accessibilityLabel="Aleatório" accessibilityRole="button" onPress={() => send('spotify.shuffle', { on: !now.shuffle })} hitSlop={8}>
-                <Feather name="shuffle" size={20} color={now.shuffle ? SPOTIFY_GREEN : palette.textMuted} />
+                <Feather name="shuffle" size={20} color={now.shuffle ? (cores?.acento ?? SPOTIFY_GREEN) : palette.textMuted} />
               </Pressable>
 
               <Pressable accessibilityLabel="Faixa anterior" accessibilityRole="button" onPress={() => send('spotify.command', { operation: 'previous' })} hitSlop={8}>
                 <Feather name="skip-back" size={26} color={palette.text} />
               </Pressable>
 
-              <Pressable onPress={togglePlay} accessibilityRole="button" accessibilityLabel={now.isPlaying ? 'Pausar' : 'Tocar'} style={[styles.playBtn, { backgroundColor: SPOTIFY_GREEN }]}>
+              <Pressable onPress={togglePlay} accessibilityRole="button" accessibilityLabel={now.isPlaying ? 'Pausar' : 'Tocar'} style={[styles.playBtn, { backgroundColor: destaque }]}>
                 <Feather name={now.isPlaying ? 'pause' : 'play'} size={26} color="#fff" />
               </Pressable>
 

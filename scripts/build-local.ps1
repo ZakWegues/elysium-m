@@ -88,6 +88,14 @@ try {
     Pop-Location
 }
 
+# 01/12: o daemon do Gradle e o do Kotlin ficavam de pé por horas depois da build, segurando ~7 GB
+# de RAM. Sai tudo agora.
+Push-Location "$root\android"
+try { & .\gradlew.bat --stop 2>&1 | Out-Null } catch { } finally { Pop-Location }
+Get-CimInstance Win32_Process -Filter "Name='java.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -match 'GradleDaemon|kotlin-daemon|KotlinCompileDaemon' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
 $apk = Get-ChildItem "$root\android\app\build\outputs\apk\release\*.apk" | Select-Object -First 1
 if (-not $apk) { throw "build terminou mas nao achei o APK" }
 

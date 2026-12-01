@@ -1,9 +1,7 @@
 package expo.modules.notificacoes
 
-import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.MediaMetadata
@@ -36,7 +34,10 @@ internal object Midia {
     return todas.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: todas.firstOrNull()
   }
 
-  fun ler(c: Context): Map<String, Any?>? {
+  /** A faixa do celular, crua (o widget nativo desenha a capa direto do bitmap). */
+  data class Faixa(val titulo: String, val artista: String, val app: String, val pacote: String, val tocando: Boolean, val arte: Bitmap?)
+
+  fun faixa(c: Context): Faixa? {
     val mc = escolhida(c) ?: return null
     val md = mc.metadata ?: return null
     val titulo = md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
@@ -44,15 +45,19 @@ internal object Midia {
     val artista = md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
     val arte = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
     val app = runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(mc.packageName, 0)).toString() }.getOrDefault(mc.packageName)
-    val cor = arte?.let(::corDominante)
+    return Faixa(titulo.take(120), artista.take(120), app, mc.packageName, mc.playbackState?.state == PlaybackState.STATE_PLAYING, arte)
+  }
+
+  fun ler(c: Context): Map<String, Any?>? {
+    val f = faixa(c) ?: return null
     return mapOf(
-      "titulo" to titulo.take(120),
-      "artista" to artista.take(120),
-      "app" to app,
-      "pacote" to mc.packageName,
-      "tocando" to (mc.playbackState?.state == PlaybackState.STATE_PLAYING),
-      "arte" to arte?.let(::dataUri),
-      "cor" to cor,
+      "titulo" to f.titulo,
+      "artista" to f.artista,
+      "app" to f.app,
+      "pacote" to f.pacote,
+      "tocando" to f.tocando,
+      "arte" to f.arte?.let(::dataUri),
+      "cor" to f.arte?.let(::corDominante),
     )
   }
 
@@ -92,17 +97,11 @@ internal object Midia {
   // ── o widget acompanha a música ──────────────────────────────────────────
 
   private var pendente = false
+  /** 01/12: o widget é nativo (MusicaWidget) — redesenha direto, sem acordar o JS. */
   private fun avisarWidget(c: Context) {
     if (pendente) return
     pendente = true
-    principal.postDelayed({
-      pendente = false
-      runCatching {
-        val alvo = ComponentName(c.packageName, "${c.packageName}.widget.Musica")
-        val ids = AppWidgetManager.getInstance(c).getAppWidgetIds(alvo)
-        if (ids.isNotEmpty()) c.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(alvo).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
-      }
-    }, 700)
+    principal.postDelayed({ pendente = false; MusicaWidget.atualizar(c) }, 500)
   }
 
   private fun acompanhar(c: Context, controles: List<MediaController>) {

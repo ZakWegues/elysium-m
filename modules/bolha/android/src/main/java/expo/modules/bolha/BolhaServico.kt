@@ -160,7 +160,8 @@ class BolhaServico : Service() {
   @SuppressLint("ClickableViewAccessibility")
   private fun mostrarCanto() {
     estado = Estado.CANTO
-    val tam = (raioDoCanto() + dp(30f)).toInt()
+    // 01/12: hitbox pequena, colada no canto (antes ~66 dp).
+    val tam = maxOf(dp(26f), raioDoCanto() * 0.66f).toInt()
     val v = CantoView(this, cor(), cor2(), raioDoCanto())
     var x0 = 0f; var y0 = 0f
     v.setOnTouchListener { _, e ->
@@ -191,7 +192,8 @@ class BolhaServico : Service() {
   @SuppressLint("ClickableViewAccessibility")
   private fun mostrarOrbe() {
     estado = Estado.ORBE
-    val tam = dp(76f).toInt()
+    // 92 dp: a bolinha (raio 28) + folga para o halo não ser cortado em quadrado.
+    val tam = dp(92f).toInt()
     val v = OrbeView(this, cor(), cor2())
     val gestos = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
       override fun onDown(e: MotionEvent) = true
@@ -200,7 +202,7 @@ class BolhaServico : Service() {
       override fun onLongPress(e: MotionEvent) { abrirPainel(voz = false) }
     })
     v.setOnTouchListener { _, e -> principal.removeCallbacks(recolher); agendarRecolher(); gestos.onTouchEvent(e) }
-    val p = parametros(tam, tam).apply { x = dp(10f).toInt(); y = dp(18f).toInt() }
+    val p = parametros(tam, tam).apply { x = dp(2f).toInt(); y = dp(10f).toInt() }
     v.scaleX = 0.2f; v.scaleY = 0.2f; v.alpha = 0f
     v.pivotX = 0f; v.pivotY = tam.toFloat()
     runCatching { wm.addView(v, p) }.onFailure { mostrarCanto(); return }
@@ -288,17 +290,35 @@ class BolhaServico : Service() {
     raiz.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { fecharPainel(true); true } else false }
 
     val p = parametros(largura, ViewGroup.LayoutParams.WRAP_CONTENT, focavel = !voz).apply {
-      x = dp(12f).toInt(); y = dp(100f).toInt()
+      x = dp(12f).toInt()
       flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
       softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
     }
-    cartao.pivotX = 0f; cartao.pivotY = dp(220f)
+    posicionar(p, emCima = !voz)
+    cartao.pivotX = 0f; cartao.pivotY = if (voz) dp(220f) else 0f
     cartao.scaleX = 0.6f; cartao.scaleY = 0.6f; cartao.alpha = 0f
     runCatching { wm.addView(raiz, p) }.onFailure { estado = Estado.ORBE; agendarRecolher(); return }
     cartao.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(280).setInterpolator(OvershootInterpolator(1.1f)).start()
 
     painel = raiz; painelParams = p; resposta = resp; status = st; onda = on; campo = ed
     if (voz) { ed.visibility = View.GONE; ouvir() } else focarCampo()
+  }
+
+  /**
+   * 01/12 (o dono: "quando clico para escrever, o teclado sobrepõe ela"): janela por cima dos apps
+   * não é empurrada pelo teclado. Escrevendo, o painel vai para o alto da tela (logo abaixo da barra
+   * de status); ouvindo, fica embaixo, perto da bolinha.
+   */
+  private fun posicionar(p: WindowManager.LayoutParams, emCima: Boolean) {
+    if (emCima) {
+      val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+      val barra = if (id > 0) resources.getDimensionPixelSize(id) else dp(28f).toInt()
+      p.gravity = Gravity.TOP or Gravity.START
+      p.y = barra + dp(10f).toInt()
+    } else {
+      p.gravity = Gravity.BOTTOM or Gravity.START
+      p.y = dp(100f).toInt()
+    }
   }
 
   private fun focarCampo() {
@@ -308,6 +328,7 @@ class BolhaServico : Service() {
     status?.text = "  Escreva"
     painelParams?.let { p ->
       p.flags = (p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()) or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+      posicionar(p, emCima = true)
       runCatching { wm.updateViewLayout(painel, p) }
     }
     ed.requestFocus()
@@ -337,6 +358,13 @@ class BolhaServico : Service() {
 
   // ── voz ──────────────────────────────────────────────────────────────────
 
+  private var esperandoMicrofone = false
+  private val semAtividade = Runnable { if (esperandoMicrofone) { esperandoMicrofone = false; escutar() } }
+
+  /**
+   * 01/12: o microfone só libera com o app "em cima" — abre a `VozAtividade` (transparente) e só
+   * começa a ouvir quando ela aparece (`microfoneLiberado`). Se ela não subir em 1,5 s, tenta assim mesmo.
+   */
   private fun ouvir() {
     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
       status?.text = "  sem microfone"
@@ -345,6 +373,28 @@ class BolhaServico : Service() {
     }
     if (!SpeechRecognizer.isRecognitionAvailable(this)) { status?.text = "  sem reconhecimento de voz"; focarCampo(); return }
     pararVoz()
+    status?.text = "  Ouvindo…"
+    if (VozAtividade.atual != null) { escutar(); return }
+    esperandoMicrofone = true
+    val aberta = runCatching {
+      startActivity(Intent(this, VozAtividade::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+    }.isSuccess
+    if (aberta) principal.postDelayed(semAtividade, 1500) else semAtividade.run()
+  }
+
+  /** A `VozAtividade` apareceu: o app está "em cima", o microfone libera. */
+  fun microfoneLiberado() = principal.post {
+    if (!esperandoMicrofone) return@post
+    esperandoMicrofone = false
+    principal.removeCallbacks(semAtividade)
+    // Um respiro para o sistema subir o estado do app antes do reconhecedor conferir o microfone.
+    principal.postDelayed({ if (painel != null) escutar() else soltarMicrofone() }, 150)
+  }
+
+  private fun soltarMicrofone() { VozAtividade.atual?.finish() }
+
+  private fun escutar() {
+    pararReconhecedor()
     val r = SpeechRecognizer.createSpeechRecognizer(this)
     reconhecedor = r
     status?.text = "  Ouvindo…"
@@ -355,7 +405,8 @@ class BolhaServico : Service() {
       override fun onBufferReceived(buffer: ByteArray?) {}
       override fun onEndOfSpeech() { status?.text = "  Pensando…"; onda?.volume(-2f) }
       override fun onError(error: Int) {
-        status?.text = "  não ouvi"
+        soltarMicrofone()
+        status?.text = if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "  sem microfone" else "  não ouvi"
         if (resposta?.text.isNullOrBlank()) resposta?.text = "Toque no microfone para tentar de novo, ou escreva."
         orbe?.energia = 0.4f
       }
@@ -363,6 +414,7 @@ class BolhaServico : Service() {
         partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { resposta?.text = "“$it”"; resposta?.setTextColor(fraco()) }
       }
       override fun onResults(results: Bundle?) {
+        soltarMicrofone()
         val dito = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
         if (dito.isBlank()) onError(SpeechRecognizer.ERROR_NO_MATCH) else enviar(dito, true)
       }
@@ -375,7 +427,13 @@ class BolhaServico : Service() {
     })
   }
 
-  private fun pararVoz() { reconhecedor?.let { runCatching { it.cancel(); it.destroy() } }; reconhecedor = null }
+  private fun pararReconhecedor() { reconhecedor?.let { runCatching { it.cancel(); it.destroy() } }; reconhecedor = null }
+  private fun pararVoz() {
+    esperandoMicrofone = false
+    principal.removeCallbacks(semAtividade)
+    pararReconhecedor()
+    soltarMicrofone()
+  }
   private fun pararFala() { tocador?.let { runCatching { it.stop(); it.release() } }; tocador = null }
 
   // ── a conversa ───────────────────────────────────────────────────────────
@@ -405,7 +463,8 @@ class BolhaServico : Service() {
         status?.text = "  "
         resposta?.setTextColor(texto())
         resposta?.text = r.first
-        if (voz && r.first.isNotBlank()) falar(r.second, token, r.first, meu)
+        // 01/12 (escolha do dono: "Sempre"): fala a resposta também quando foi escrita.
+        if (r.first.isNotBlank()) falar(r.second, token, r.first, meu)
       }
     }
   }

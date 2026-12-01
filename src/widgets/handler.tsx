@@ -1,14 +1,13 @@
 import React from 'react';
 import { Platform } from 'react-native';
 import { FlexWidget, registerWidgetTaskHandler, requestWidgetUpdate, TextWidget, type ColorProp, type WidgetInfo, type WidgetTaskHandlerProps } from 'react-native-android-widget';
-import { requireOptionalNativeModule } from 'expo';
 import { loadPairing, Pairing, resolveActiveEndpoint } from '../lib/pairing';
 import { callRpc } from '../lib/rpc';
 import { paletaDosWidgets } from './tema';
 import { corComAlfa, tamanhoDoWidget, type Tamanho } from './medidas';
 import {
-  ClimaWidget, DadosPc, HojeWidget, MusicaWidget,
-  WidgetClima, WidgetEly, WidgetHoje, WidgetMusica, WidgetPc,
+  ClimaWidget, DadosPc, HojeWidget,
+  WidgetClima, WidgetEly, WidgetHoje, WidgetPc,
 } from './widgets';
 import { atrasada, quandoTarefa } from '../lib/tarefasUi';
 import { chaveDoWidget } from '../lib/chaveWidget';
@@ -32,12 +31,12 @@ export const WIDGET_ELY = 'Esfera';
 export const WIDGET_PC = 'Estado';
 export const WIDGET_HOJE = 'Hoje';
 export const WIDGET_CLIMA = 'Clima';
-export const WIDGET_MUSICA = 'Musica';
+// 01/12: o de música virou nativo (modules/notificacoes → MusicaWidget.kt), para o nome andar.
 
 /** O tamanho padrão de cada um (o que o Android usa quando não informa a medida). */
 const PADRAO: Record<string, Tamanho> = {
   [WIDGET_ELY]: { colunas: 4, linhas: 1 }, [WIDGET_PC]: { colunas: 2, linhas: 1 }, [WIDGET_HOJE]: { colunas: 4, linhas: 2 },
-  [WIDGET_CLIMA]: { colunas: 2, linhas: 1 }, [WIDGET_MUSICA]: { colunas: 4, linhas: 1 },
+  [WIDGET_CLIMA]: { colunas: 4, linhas: 1 },
 };
 
 /** O aviso curto quando algo falha: o que importa, não a mensagem crua do erro. */
@@ -103,22 +102,6 @@ async function lerClima(pairing: Pairing | null): Promise<ClimaWidget> {
   }
 }
 
-/** 01/12: o que toca no celular (modules/notificacoes → Midia.kt; precisa do acesso às notificações). */
-type MidiaDoCelular = { titulo: string; artista: string; app: string; tocando: boolean; arte?: string | null; cor?: string | null };
-const notifNativo = requireOptionalNativeModule<{ tocandoAgora(): MidiaDoCelular | null; controlarMidia(op: string): boolean }>('Notificacoes');
-
-async function lerMusica(pairing: Pairing | null, aviso?: string): Promise<MusicaWidget> {
-  // O celular primeiro (sem rede nenhuma, na hora); nada nele, o PC.
-  const cel = (() => { try { return notifNativo?.tocandoAgora() ?? null; } catch { return null; } })();
-  if (cel?.titulo) return { online: true, aviso, fonte: 'celular', tocando: cel.tocando, faixa: cel.titulo, artista: cel.artista, app: cel.app, arte: cel.arte ?? undefined, cor: cel.cor ?? undefined };
-  if (!pairing) return { online: false, aviso, fonte: 'pc' };
-  try {
-    const { nowPlaying } = await callRpc(pairing, 'spotify.nowPlaying', {}, { timeoutMs: 8000 });
-    const capa = nowPlaying?.albumArt && /^https:/.test(nowPlaying.albumArt) ? nowPlaying.albumArt : undefined;
-    return { online: true, aviso, fonte: 'pc', tocando: !!nowPlaying?.isPlaying, faixa: nowPlaying?.track, artista: nowPlaying?.artist, ...(capa ? { arte: capa } : {}) };
-  } catch { return { online: false, aviso, fonte: 'pc' }; }
-}
-
 async function lerHoje(pairing: Pairing | null, aviso?: string): Promise<HojeWidget> {
   const vazio: HojeWidget = { online: false, quando: agora(), tarefas: [], totalTarefas: 0, habitos: [], aviso };
   if (!pairing) return vazio;
@@ -161,13 +144,6 @@ async function executarClique(acao: string, dados: Record<string, unknown> | und
           default: return undefined;
         }
       }
-      case 'MIDIA':
-        // 01/12: a música do celular se controla aqui mesmo, sem o PC.
-        if (d.fonte === 'celular') { try { notifNativo?.controlarMidia(String(d.op ?? 'play')); } catch { /* */ } await new Promise((r) => setTimeout(r, 600)); return undefined; }
-        await callRpc(pairing, 'media.control', { operation: String(d.op ?? 'play') }, { timeoutMs: 8000 });
-        // O Spotify leva um instante para trocar de faixa: lê depois de um respiro.
-        await new Promise((r) => setTimeout(r, 900));
-        return undefined;
       case 'HABITO': {
         const r = await callRpc(pairing, 'habitos.marcar', { id: String(d.id ?? ''), feito: !d.feito }, { timeoutMs: 8000 });
         return r.habito.feitoHoje ? `${r.habito.nome}: ${r.habito.sequencia} 🔥` : `${r.habito.nome} desmarcado`;
@@ -216,7 +192,6 @@ async function montar(info: Pick<WidgetInfo, 'widgetName' | 'width' | 'height'>,
     case WIDGET_PC: return <WidgetPc p={p} t={t} d={await lerPc(pairing, t, aviso)} chave={chave} />;
     case WIDGET_HOJE: return <WidgetHoje p={p} t={t} h={await lerHoje(pairing, aviso)} chave={chave} />;
     case WIDGET_CLIMA: return <WidgetClima p={p} t={t} cl={await lerClima(pairing)} chave={chave} />;
-    case WIDGET_MUSICA: return <WidgetMusica p={p} t={t} m={await lerMusica(pairing, aviso)} chave={chave} />;
     default: return null;
   }
 }
@@ -249,7 +224,7 @@ async function atualizar(nome: string): Promise<void> {
  * esperam os 30 min do Android.
  */
 export async function atualizarWidgetEstado(_pairing?: Pairing | null): Promise<void> {
-  for (const nome of [WIDGET_PC, WIDGET_HOJE, WIDGET_CLIMA, WIDGET_MUSICA]) await atualizar(nome);
+  for (const nome of [WIDGET_PC, WIDGET_HOJE, WIDGET_CLIMA]) await atualizar(nome);
 }
 
 /** A cor do tema mudou no app: os widgets acompanham (a Ely não lê nada do PC). */
