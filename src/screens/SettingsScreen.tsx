@@ -131,6 +131,27 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
  * Mora na config do PC (dado pessoal fica nos dados do app, não no código) — o celular
  * só lê e grava pelo RPC.
  */
+/** 01/12: a Ely flutuante por cima dos apps (o nativo é o modules/bolha). Mora junto da conversa com a Ely. */
+function CartaoBolha() {
+  const { palette, tokens } = useTheme();
+  const bolha = useBolha();
+  if (!TEM_BOLHA) return null;
+  return (
+        <View style={[styles.familiaBtn, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
+          <Feather name="circle" size={17} color={bolha.ligada ? palette.primary : palette.textMuted} />
+          <View style={{ flex: 1 }}>
+            <Text variant="body">Ely flutuante</Text>
+            <Text variant="caption" color={palette.textMuted}>
+              {bolha.ligada && !bolha.permissao
+                ? 'Falta permitir "exibir sobre outros apps".'
+                : 'Por cima de qualquer app, no canto inferior esquerdo. Arraste o canto; toque para falar, segure para escrever.'}
+            </Text>
+          </View>
+          <VidroSwitch value={bolha.ligada} onValueChange={(v) => { ligarBolha(v); }} accessibilityLabel="Ely flutuante por cima dos apps" />
+        </View>
+  );
+}
+
 function SecaoConversa({ pairing }: { pairing: Pairing }) {
   const { palette, tokens } = useTheme();
   const [perfil, setPerfil] = useState<Perfil | null>(null);
@@ -159,6 +180,7 @@ function SecaoConversa({ pairing }: { pairing: Pairing }) {
   ];
   return (
     <View style={{ gap: tokens.spacing.sm }}>
+      <CartaoBolha />
       <CerebroHermes pairing={pairing} />
       <Text variant="subheading">Tamanho das respostas</Text>
       {estilos.map(o => {
@@ -464,7 +486,6 @@ function SecaoAparencia() {
   const segue = useBrilhoSegueAparelho();
   const bolota = useAjusteDaBolota();
   const barraDeVidro = useBarraVidro();
-  const bolha = useBolha();
   const economia = useEconomia();
   return (
     <View style={{ gap: tokens.spacing.lg }}>
@@ -572,21 +593,6 @@ function SecaoAparencia() {
             </Text>
           </View>
           <VidroSwitch value={barraDeVidro} onValueChange={ligarBarraVidro} accessibilityLabel="Barra com liquid glass" />
-        </View>
-      ) : null}
-
-      {TEM_BOLHA ? (
-        <View style={[styles.familiaBtn, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
-          <Feather name="circle" size={17} color={bolha.ligada ? palette.primary : palette.textMuted} />
-          <View style={{ flex: 1 }}>
-            <Text variant="body">Ely flutuante</Text>
-            <Text variant="caption" color={palette.textMuted}>
-              {bolha.ligada && !bolha.permissao
-                ? 'Falta permitir "exibir sobre outros apps".'
-                : 'Por cima de qualquer app, no canto inferior esquerdo. Arraste o canto; toque para falar, segure para escrever.'}
-            </Text>
-          </View>
-          <VidroSwitch value={bolha.ligada} onValueChange={(v) => { ligarBolha(v); }} accessibilityLabel="Ely flutuante por cima dos apps" />
         </View>
       ) : null}
 

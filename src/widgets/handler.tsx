@@ -1,11 +1,11 @@
 import React from 'react';
 import { Platform } from 'react-native';
-import { registerWidgetTaskHandler, requestWidgetUpdate, type WidgetInfo, type WidgetTaskHandlerProps } from 'react-native-android-widget';
+import { FlexWidget, registerWidgetTaskHandler, requestWidgetUpdate, TextWidget, type ColorProp, type WidgetInfo, type WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { requireOptionalNativeModule } from 'expo';
 import { loadPairing, Pairing, resolveActiveEndpoint } from '../lib/pairing';
 import { callRpc } from '../lib/rpc';
 import { paletaDosWidgets } from './tema';
-import { tamanhoDoWidget, type Tamanho } from './medidas';
+import { corComAlfa, tamanhoDoWidget, type Tamanho } from './medidas';
 import {
   ClimaWidget, DadosPc, HojeWidget, MusicaWidget,
   WidgetClima, WidgetEly, WidgetHoje, WidgetMusica, WidgetPc,
@@ -181,6 +181,30 @@ async function executarClique(acao: string, dados: Record<string, unknown> | und
 }
 
 /** O widget pronto para desenhar (nome + tamanho + dados frescos do PC). null = nome desconhecido. */
+/**
+ * 01/12 (o dono: "às vezes o widget fica transparente"): erro ou demora na leitura desenhava um
+ * widget VAZIO. Agora: cada leitura tem prazo; se falhar, vale a última que deu certo (guardada); e
+ * nunca sai um widget vazio — no pior caso, o cartão "toque para abrir".
+ */
+const PRAZO_WIDGET_MS = 14_000;
+const ultimos = new Map<string, React.JSX.Element>();
+async function montarSeguro(info: Pick<WidgetInfo, 'widgetName' | 'width' | 'height'>, aviso?: string): Promise<React.JSX.Element> {
+  const chaveCache = `${info.widgetName}:${info.width}x${info.height}`;
+  try {
+    const el = await Promise.race([montar(info, aviso), new Promise<null>((r) => setTimeout(() => r(null), PRAZO_WIDGET_MS))]);
+    if (el) { ultimos.set(chaveCache, el); return el; }
+  } catch { /* cai no último */ }
+  const ultimo = ultimos.get(chaveCache);
+  if (ultimo) return ultimo;
+  const p = await paletaDosWidgets();
+  return (
+    <FlexWidget style={{ height: 'match_parent', width: 'match_parent', backgroundColor: corComAlfa(p.surface, 0.96) as ColorProp, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }}
+      clickAction="OPEN_URI" clickActionData={{ uri: 'elysium://hoje' }}>
+      <TextWidget text="ELYSIUM · toque para abrir" style={{ fontSize: 12, color: p.textMuted as ColorProp }} />
+    </FlexWidget>
+  );
+}
+
 async function montar(info: Pick<WidgetInfo, 'widgetName' | 'width' | 'height'>, aviso?: string): Promise<React.JSX.Element | null> {
   const nome = info.widgetName;
   if (!PADRAO[nome]) return null;
@@ -205,20 +229,18 @@ if (Platform.OS === 'android') registerWidgetTaskHandler(async (props: WidgetTas
   if (widgetAction === 'WIDGET_CLICK' && clickAction && clickAction !== 'OPEN_URI') {
     aviso = await executarClique(clickAction, clickActionData as Record<string, unknown> | undefined, await pcQueResponde());
   }
-  const el = await montar(widgetInfo, aviso);
-  if (!el) return;
-  renderWidget(el);
+  renderWidget(await montarSeguro(widgetInfo, aviso));
   // O aviso some depois de alguns segundos (redesenha sem ele).
   if (aviso) {
     setTimeout(() => {
-      requestWidgetUpdate({ widgetName: widgetInfo.widgetName, renderWidget: async (info) => (await montar(info)) ?? <></> }).catch(() => {});
+      requestWidgetUpdate({ widgetName: widgetInfo.widgetName, renderWidget: async (info) => montarSeguro(info) }).catch(() => {});
     }, 6000);
   }
 });
 
 /** Redesenha um tipo de widget com dados frescos (cada instância no seu tamanho). */
 async function atualizar(nome: string): Promise<void> {
-  try { await requestWidgetUpdate({ widgetName: nome, renderWidget: async (info) => (await montar(info)) ?? <></> }); }
+  try { await requestWidgetUpdate({ widgetName: nome, renderWidget: async (info) => montarSeguro(info) }); }
   catch { /* sem widget na tela, ou lib indisponível (Expo Go) */ }
 }
 

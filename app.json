@@ -3,7 +3,7 @@
     "name": "ELYSIUM-M",
     "slug": "neuroaxis-portal",
     "scheme": "elysium",
-    "version": "2.18.0",
+    "version": "2.19.0",
     "orientation": "portrait",
     "updates": {
       "url": "https://u.expo.dev/a9c62871-2d6d-4e05-b458-1e58655449b5",
@@ -27,7 +27,7 @@
     },
     "android": {
       "package": "com.zak.elysium.m",
-      "versionCode": 41,
+      "versionCode": 42,
       "adaptiveIcon": {
         "backgroundColor": "#0a0c14",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -47,7 +47,8 @@
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "intentFilters": [
         {
@@ -66,7 +67,6 @@
       ],
       "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.USE_FINGERPRINT"
       ]
     },
@@ -147,10 +147,10 @@
             {
               "name": "Clima",
               "label": "ELYSIUM — Clima",
-              "description": "O tempo agora e nas próximas horas.",
-              "minWidth": "110dp",
+              "description": "O tempo agora e as próximas 3 horas; o visual muda com o clima (gelado, calor, chuva, noite).",
+              "minWidth": "250dp",
               "minHeight": "40dp",
-              "targetCellWidth": 2,
+              "targetCellWidth": 4,
               "targetCellHeight": 1,
               "maxResizeWidth": "600dp",
               "maxResizeHeight": "400dp",
@@ -166,7 +166,7 @@
               "targetCellWidth": 2,
               "targetCellHeight": 1,
               "maxResizeWidth": "600dp",
-              "maxResizeHeight": "400dp",
+              "maxResizeHeight": "110dp",
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 3600000
             }

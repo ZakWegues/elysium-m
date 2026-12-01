@@ -5,7 +5,8 @@ import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollVi
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import Feather from '@expo/vector-icons/Feather';
 import { Pairing } from '../lib/pairing';
-import { callRpc, Habito, Notado, PainelHoje, Plano, Revisao, Tarefa } from '../lib/rpc';
+import { callRpc, Clima, Habito, Notado, NowPlaying, PainelHoje, Plano, PresetEntry, Revisao, Tarefa } from '../lib/rpc';
+import { requireOptionalNativeModule } from 'expo';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { useTheme } from '../theme';
@@ -15,7 +16,12 @@ import { useAbaAtiva, useAoReativar } from '../components/AbaViva';
 import TarefasScreen from './TarefasScreen';
 import PlanoScreen from './PlanoScreen';
 import { atrasada, quandoTarefa } from '../lib/tarefasUi';
-import { climaCurto, ehHoje, iconeDoNotado, TIPOS_DE_PLANO } from '../lib/hojeNova';
+import { climaCurto, ehHoje, horasDoClima, iconeDoNotado, proximosDeHoje, TIPOS_DE_PLANO } from '../lib/hojeNova';
+
+/** 01/12: o que toca NO CELULAR (modules/notificacoes → Midia.kt, APK 2.18+). */
+type MidiaCel = { titulo: string; artista: string; app: string; tocando: boolean };
+const notifNativo = requireOptionalNativeModule<{ tocandoAgora(): MidiaCel | null; controlarMidia(op: string): boolean }>('Notificacoes');
+const lerMidiaDoCelular = (): MidiaCel | null => { try { return notifNativo?.tocandoAgora() ?? null; } catch { return null; } };
 
 /**
  * Hoje (repaginada em 01/12). O dono: "tem coisa que não faz sentido — bolota no canto, textão,
@@ -48,6 +54,11 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
   const [planoAberto, setPlanoAberto] = useState<Plano | null>(null);
   const [criando, setCriando] = useState(false);
   const [revisao, setRevisao] = useState<Revisao | null>(null);
+  // 01/12 ("achei bem vazia"): o tempo das próximas horas, o PC e a música agora, os atalhos.
+  const [clima, setClima] = useState<Clima | null>(null);
+  const [pc, setPc] = useState<{ online: boolean; cpu?: number; ram?: number } | null>(null);
+  const [musica, setMusica] = useState<{ fonte: 'celular' | 'pc'; faixa: string; artista: string; tocando: boolean } | null>(null);
+  const [presets, setPresets] = useState<PresetEntry[]>([]);
   useEffect(() => { if (pedidoTarefas) setTarefasAbertas(true); }, [pedidoTarefas]);
 
   const carregar = useCallback(async () => {
@@ -61,7 +72,31 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
     // PC antigo (sem planos/presença): as seções só não aparecem.
     if (pl.status === 'fulfilled') setPlanos(pl.value.planos);
     if (no.status === 'fulfilled') setNotados(no.value.notados);
+    // O resto é enfeite útil: cada um por si, sem segurar a tela.
+    void callRpc(pairing, 'weather.now', {}, { timeoutMs: 10000 }).then((c) => setClima(c && typeof c.temperatura === 'number' ? c : null)).catch(() => {});
+    void callRpc(pairing, 'presets.list', {}, { timeoutMs: 8000 }).then((r) => setPresets(r.presets)).catch(() => {});
+    void callRpc(pairing, 'system.telemetry', {}, { timeoutMs: 6000 })
+      .then((t) => setPc({ online: true, cpu: Number(t.cpu_pct ?? t.cpu) || undefined, ram: Number(t.ram_pct ?? t.ram) || undefined }))
+      .catch(() => setPc({ online: false }));
+    const cel = lerMidiaDoCelular();
+    if (cel?.titulo) setMusica({ fonte: 'celular', faixa: cel.titulo, artista: cel.artista, tocando: cel.tocando });
+    else void callRpc(pairing, 'spotify.nowPlaying', {}, { timeoutMs: 8000 })
+      .then(({ nowPlaying: n }: { nowPlaying: NowPlaying | null }) => setMusica(n?.track ? { fonte: 'pc', faixa: n.track, artista: n.artist, tocando: n.isPlaying } : null))
+      .catch(() => setMusica(null));
   }, [pairing]);
+
+  async function tocarOuPausar() {
+    if (!musica) return;
+    void haptica.leve();
+    setMusica({ ...musica, tocando: !musica.tocando });
+    if (musica.fonte === 'celular') { try { notifNativo?.controlarMidia('play'); } catch { /* */ } return; }
+    try { await callRpc(pairing, 'media.control', { operation: 'play' }, { timeoutMs: 8000 }); } catch { /* volta no próximo */ }
+  }
+  async function rodarPreset(nome: string) {
+    void haptica.medio();
+    try { const r = await callRpc(pairing, 'presets.run', { name: nome }, { timeoutMs: 30000 }); if (r.reply) Alert.alert(nome, r.reply); }
+    catch (e) { Alert.alert('Não rodou', errMessage(e)); }
+  }
 
   const ativaRef = useRef(true);
   useEffect(() => {
@@ -140,7 +175,41 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
                 <Text variant="body" color={palette.textMuted}>{climaCurto(painel.clima)}</Text>
               </View>
             )}
+            {horasDoClima(clima?.horas).length > 0 && (
+              <View style={[styles.linha, { gap: 6, paddingTop: 4 }]}>
+                {horasDoClima(clima?.horas).map((h) => (
+                  <View key={h} style={[styles.horaChip, { borderColor: palette.border }]}><Text variant="caption" color={palette.textMuted}>{h}</Text></View>
+                ))}
+              </View>
+            )}
           </Animated.View>
+        )}
+
+        {/* Agora: o PC e a música */}
+        {painel && (pc || musica) && (
+          <View style={[styles.linha, { gap: 10, alignItems: 'stretch' }]}>
+            {pc && (
+              <View style={[styles.agora, { borderColor: palette.border, backgroundColor: palette.surface, borderRadius: tokens.radii.lg }]}>
+                <View style={styles.linha}>
+                  <View style={[styles.ponto, { backgroundColor: pc.online ? '#34d399' : palette.textMuted }]} />
+                  <Text variant="label">{pc.online ? 'PC ligado' : 'PC fora'}</Text>
+                </View>
+                <Text variant="caption" color={palette.textMuted}>{pc.online ? [pc.cpu !== undefined ? `CPU ${Math.round(pc.cpu)}%` : '', pc.ram !== undefined ? `RAM ${Math.round(pc.ram)}%` : ''].filter(Boolean).join(' · ') || 'respondendo' : 'sem resposta'}</Text>
+              </View>
+            )}
+            {musica && (
+              <Pressable onPress={() => void tocarOuPausar()} accessibilityRole="button" accessibilityLabel={musica.tocando ? 'Pausar' : 'Tocar'}
+                style={[styles.agora, { flex: 1.4, borderColor: palette.border, backgroundColor: palette.surface, borderRadius: tokens.radii.lg, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+                <View style={[styles.play, { backgroundColor: palette.primary }]}>
+                  <Feather name={musica.tocando ? 'pause' : 'play'} size={15} color={palette.onPrimary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text variant="label" numberOfLines={1}>{musica.faixa}</Text>
+                  <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{musica.artista}{musica.fonte === 'pc' ? ' · no PC' : ''}</Text>
+                </View>
+              </Pressable>
+            )}
+          </View>
         )}
 
         {/* O que a Ely notou */}
@@ -174,13 +243,20 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
         {painel && (
           <View style={{ gap: 8 }}>
             <Text variant="label" color={palette.textMuted}>Para hoje</Text>
-            {hoje.length === 0 && habitos.length === 0 && painel.timers.length === 0 && (
+            {hoje.length === 0 && habitos.length === 0 && painel.timers.length === 0 && proximosDeHoje(painel, planos).length === 0 && (
               <Text variant="body" color={palette.textMuted}>Nada marcado para hoje.</Text>
             )}
             {painel.timers.map((t) => (
               <View key={t.id} style={styles.linha}>
                 <Feather name="clock" size={15} color={palette.primary} />
                 <Text variant="body">{t.nome} · termina {new Date(t.fimEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
+              </View>
+            ))}
+            {proximosDeHoje(painel, planos).map((x) => (
+              <View key={`${x.em}${x.texto}`} style={[styles.linha, { minHeight: 36 }]}>
+                <Text variant="label" color={palette.primary} style={{ width: 48 }}>{new Date(x.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
+                <Feather name={x.icone} size={14} color={palette.textMuted} />
+                <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>{x.texto}</Text>
               </View>
             ))}
             {hoje.map((t) => (
@@ -242,6 +318,33 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
                 </Pressable>
               );
             })}
+          </View>
+        )}
+
+        {presets.length > 0 && (
+          <View style={{ gap: 8 }}>
+            <Text variant="label" color={palette.textMuted}>Atalhos</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {presets.map((pr) => (
+                <Pressable key={pr.name} onPress={() => void rodarPreset(pr.name)} accessibilityRole="button" accessibilityLabel={`Rodar ${pr.name}`}
+                  style={({ pressed }) => [styles.atalho, { borderColor: palette.border, backgroundColor: palette.surface, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
+                  <Text style={{ fontSize: 20 }}>{pr.icon || '⚡'}</Text>
+                  <Text variant="label" numberOfLines={1}>{pr.name.charAt(0).toUpperCase() + pr.name.slice(1)}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        {(painel?.atividade?.length ?? 0) > 0 && (
+          <View style={{ gap: 6 }}>
+            <Text variant="label" color={palette.textMuted}>O que a Ely fez hoje</Text>
+            {painel!.atividade!.slice(0, 3).map((a) => (
+              <View key={`${a.em}${a.texto}`} style={styles.linha}>
+                <Text variant="caption" color={palette.textMuted} style={{ width: 48 }}>{new Date(a.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
+                <Text variant="caption" numberOfLines={1} style={{ flex: 1 }}>{a.texto}</Text>
+              </View>
+            ))}
           </View>
         )}
 
@@ -333,4 +436,9 @@ const styles = StyleSheet.create({
   barra: { height: 4, borderRadius: 2 },
   rodape: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 34, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth },
   campo: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  horaChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
+  agora: { flex: 1, padding: 12, gap: 4, borderWidth: StyleSheet.hairlineWidth },
+  ponto: { width: 8, height: 8, borderRadius: 4 },
+  play: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  atalho: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, minHeight: 44, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },
 });

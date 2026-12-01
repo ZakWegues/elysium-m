@@ -127,7 +127,11 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
                     </View>
                   )}
                 </Pressable>
-                <Feather name={abertoAqui ? 'chevron-up' : 'chevron-down'} size={18} color={palette.textMuted} />
+                {/* 01/12: a seta também abre a ficha (antes era só desenho — tocar nela não fazia nada). */}
+                <Pressable onPress={() => setAberto(abertoAqui ? null : i.id)} hitSlop={14} accessibilityRole="button" accessibilityLabel={abertoAqui ? 'Fechar a ficha' : 'Abrir a ficha'}
+                  style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}>
+                  <Feather name={abertoAqui ? 'chevron-up' : 'chevron-down'} size={20} color={palette.textMuted} />
+                </Pressable>
               </View>
               {abertoAqui && (
                 <Animated.View entering={FadeIn.duration(160)} style={{ gap: 6, paddingTop: 8, paddingLeft: 40 }}>
