@@ -561,6 +561,34 @@
       "destructive": false
     },
     {
+      "method": "planos.apagar",
+      "destructive": false
+    },
+    {
+      "method": "planos.criar",
+      "destructive": false
+    },
+    {
+      "method": "planos.editar",
+      "destructive": false
+    },
+    {
+      "method": "planos.listar",
+      "destructive": false
+    },
+    {
+      "method": "planos.marcar",
+      "destructive": false
+    },
+    {
+      "method": "planos.mover",
+      "destructive": false
+    },
+    {
+      "method": "planos.removerItem",
+      "destructive": false
+    },
+    {
       "method": "pomodoro.get",
       "destructive": false
     },
@@ -583,6 +611,14 @@
     {
       "method": "power.control",
       "destructive": true
+    },
+    {
+      "method": "presenca.agora",
+      "destructive": false
+    },
+    {
+      "method": "presenca.dispensar",
+      "destructive": false
     },
     {
       "method": "presets.delete",

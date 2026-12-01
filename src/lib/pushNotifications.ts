@@ -113,6 +113,22 @@ export async function registerForPush(pairing: Pairing): Promise<PushRegistratio
 }
 
 
+/**
+ * 01/12 (o dono: "sinto falta de notificação"): o registro só acontecia tocando num botão dos
+ * Ajustes — o PC tinha zero celulares para avisar com o app fechado. Agora o app se registra
+ * sozinho ao conectar (no máximo 1 vez por dia, ou quando o token muda). O push vai pelo serviço
+ * do Google (FCM): o celular não precisa ficar com nada ligado, quase não gasta bateria.
+ */
+export async function registrarPushSozinho(pairing: Pairing): Promise<string> {
+  const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+  const chave = 'elysium.push.registradoEm';
+  const ultimo = Number(await AsyncStorage.getItem(chave).catch(() => null)) || 0;
+  if (Date.now() - ultimo < 20 * 3600_000) return 'recente';
+  const r = await registerForPush(pairing).catch((e): PushRegistration => ({ status: 'unsupported', reason: String(e) }));
+  if (r.status === 'registered') await AsyncStorage.setItem(chave, String(Date.now())).catch(() => {});
+  return r.status === 'unsupported' ? `sem push: ${r.reason}` : r.status;
+}
+
 /** Para a tela de Ajustes explicar a situação antes de o usuário tentar. */
 export function pushAvailability(): { available: boolean; reason?: string } {
   if (isExpoGo()) {

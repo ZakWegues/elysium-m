@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 /**
  * 25/11 (APK 2.14.0): "Barra com liquid glass" — ligada por padrão onde o Android aguenta (13+).
@@ -35,6 +36,13 @@ Promise.all([AsyncStorage.getItem(CHAVE), AsyncStorage.getItem(CHAVE_TENTATIVAS)
   await anotar(r.tentativas);
   if (!r.ligada && g !== '0') await AsyncStorage.setItem(CHAVE, '0').catch(() => {});
 }).catch(() => {}).finally(() => { pronta = true; avisar(); });
+
+// 01/12 (o dono: "ativo, saio do app, volto e ele voltou para a outra barra"): sair do app antes dos
+// 6 s não é queda — o Android fecha o app em segundo plano e isso contava como "abriu e caiu". Ir
+// para o fundo zera a contagem; só morrer com o app NA FRENTE, antes da barra firmar, conta.
+AppState.addEventListener('change', (s) => {
+  if (s !== 'active') { clearTimeout(confirmar); AsyncStorage.setItem(CHAVE_TENTATIVAS, '0').catch(() => {}); }
+});
 
 export function barraVidro(): boolean {
   return ligada;

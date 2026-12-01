@@ -26,6 +26,8 @@ import { AjustesProvider, AppBackground, BarraBlurProvider, BlurTargetProvider, 
 import { CamadaEstouros, registrarToque } from './src/components/Estouros';
 import { IndicadorConexao } from './src/components/conexao/IndicadorConexao';
 import { acordarPc } from './src/lib/acordarPc';
+import { registrarPushSozinho } from './src/lib/pushNotifications';
+import { diagTela } from './src/lib/telaDiag';
 import { IP_DA_PONTE, ponteUtil } from './src/lib/ponte';
 import { useConnection } from './src/lib/useConnection';
 import { enderecoMudou } from './src/lib/notificacoesLidas';
@@ -201,6 +203,14 @@ function AppInner() {
   // Fase 20: o widget Falar só liga o microfone com a chave. Widget posto antes dela (ou
   // depois de uma atualização só de JS) ainda tem o link sem chave: redesenha ao abrir.
   useEffect(() => { void atualizarWidgetsEstaticos(); }, []);
+  // 01/12: o push se registra sozinho ao ter um PC (antes só pelo botão dos Ajustes).
+  const pushTentado = useRef(false);
+  useEffect(() => {
+    if (!pairing || pushTentado.current) return;
+    pushTentado.current = true;
+    const t = setTimeout(() => { void registrarPushSozinho(pairing).then((s) => diagTela(`push: ${s}`)).catch(() => {}); }, 4000);
+    return () => clearTimeout(t);
+  }, [pairing]);
   useEffect(() => {
     palavraLigada().then(setPalavraOn);
     const sub = AppState.addEventListener('change', (s) => {
@@ -597,7 +607,7 @@ function AppInner() {
           </AbaViva>
         )}
         {montadas.has('control') && <AbaViva ativa={screen === 'control'}><ControlScreen pairing={pairing} onUnpair={handleUnpair} pedidoTrackpad={pedidoTrackpad} /></AbaViva>}
-        {montadas.has('hoje') && <AbaViva ativa={screen === 'hoje'}><HojeScreen pairing={pairing} pedidoTarefas={pedidoTarefas} onAbrirRotinas={() => setRotinasAbertas(true)} onResponder={(pergunta) => { setFalaDaEly(pergunta); setModoChat('ia'); setScreen('chat'); }} /></AbaViva>}
+        {montadas.has('hoje') && <AbaViva ativa={screen === 'hoje'}><HojeScreen pairing={pairing} pedidoTarefas={pedidoTarefas} onAbrirRotinas={() => setRotinasAbertas(true)} onResponder={(pergunta) => { setFalaDaEly(pergunta); setModoChat('ia'); setScreen('chat'); }} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} /></AbaViva>}
         {screen === 'conversations' && (
           <AbaViva ativa>
             <ConversationsScreen

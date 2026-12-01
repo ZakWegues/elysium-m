@@ -18,6 +18,16 @@ import { marcarRecusa, marcarVivo } from './conexao/sinais';
 export class ConfirmationRequiredError extends Error {}
 
 export type RpcMethod =
+  // 01/12: planos (rotina, lista e lembrete num lugar só) e "o que a Ely notou".
+  | 'planos.listar'
+  | 'planos.marcar'
+  | 'planos.mover'
+  | 'planos.removerItem'
+  | 'planos.editar'
+  | 'planos.apagar'
+  | 'planos.criar'
+  | 'presenca.agora'
+  | 'presenca.dispensar'
   | 'system.telemetry'
   | 'system.diagnostico'
   | 'update.status'
@@ -506,6 +516,17 @@ export type Tarefa = {
   semHora?: boolean; prioridade?: 'alta'; repete?: 'diaria' | 'semanal';
 };
 
+/** 01/12: um plano (services/planos.ts no PC). */
+export type ItemPlano = { id: string; titulo: string; feito: boolean; feitoEm?: number; resumo?: string; campos?: Record<string, string>; link?: string; prazo?: number };
+export type Plano = {
+  id: string; titulo: string; tipo: 'filmes' | 'series' | 'livros' | 'compras' | 'estudo' | 'trabalho' | 'evento' | 'geral'; emoji: string;
+  descricao?: string; itens: ItemPlano[]; prazo?: number; lembrete?: { hora: string; dias: number[] }; criadoEm: number; atualizadoEm: number; arquivado?: boolean;
+  /** A pesquisa estava sem cota: as fichas chegam depois. */
+  pendente?: { pedido: string };
+};
+/** 01/12: "o que a Ely notou" (services/presenca.ts no PC). */
+export type Notado = { id: string; tipo: 'mensagem' | 'plano' | 'pc' | 'retomar'; titulo: string; texto: string; em: number; acao?: { rotulo: string; pedido: string } };
+
 /** O briefing do dia (`hoje.painel`, fase 16). */
 export type PainelHoje = {
   saudacao: string; frase: string; data: string;
@@ -574,6 +595,15 @@ export type EstadoFoco = {
 };
 
 export type RpcResults = {
+  'planos.listar': { planos: Plano[] };
+  'planos.marcar': { plano: Plano };
+  'planos.mover': { plano: Plano };
+  'planos.removerItem': { plano: Plano };
+  'planos.editar': { plano: Plano };
+  'planos.apagar': { ok: boolean };
+  'planos.criar': { mensagem: string; planos: Plano[] };
+  'presenca.agora': { notados: Notado[] };
+  'presenca.dispensar': { ok: boolean };
   'system.telemetry': Record<string, unknown>;
   /** Bloco 97: o mesmo "copiar diagnóstico" dos Ajustes do PC, sem chave nem token. */
   'system.diagnostico': { texto: string };
