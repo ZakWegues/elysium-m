@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="elysium_musica_nome">ELYSIUM — Música</string>
-    <string name="elysium_musica_desc">O que toca no celular (ou no PC), na cor da capa; o nome anda quando não cabe. Mais largo, ganha anterior e próxima.</string>
+    <string name="elysium_musica_desc">O que toca no Spotify, na cor da capa: o nome e o artista se revezam, a capa troca suave e o tempo anda. Em 2×1, 4×1 ou 4×2.</string>
 </resources>

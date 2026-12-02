@@ -15,15 +15,12 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
+import android.os.PowerManager
+import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -35,20 +32,30 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * 01/12 — o widget de música, agora nativo. O dono: "o nome da música e o artista; em vez de cortar,
- * ir andando devagarinho pro lado". O widget feito em JS vira uma imagem parada (não dá para o
- * texto andar); este é um RemoteViews de verdade: o título anda (marquee), os botões falam direto
- * com o player do celular e nada acorda o JS a cada troca de faixa (bateria).
+ * O widget de música nativo (01/12; refeito em 02/12). O dono: "só identifica que troquei a música
+ * se eu pausar e despausar; o texto não fica num carrosselzinho; não tem animaçãozinha nenhuma".
  *
- * Toca o que está no celular (sessões de mídia, pela `Escuta`); sem nada nele, o Spotify do PC
- * (pedido assinado como o do app, com os endereços e o token que o app guarda para a bolha).
+ * Três tamanhos, cada um com o seu layout (escolhido pelo tamanho que o launcher informa):
+ *  - 2×1 (`elysium_musica`): capa, carrossel nome ↔ artista, tempo e play;
+ *  - 4×1 (`elysium_musica_largo`): + "1:23 / 3:45" e anterior/próxima;
+ *  - 4×2 (`elysium_musica_grande`): capa grande, barra de progresso e os controles maiores.
+ *
+ * Animações (todas param quando pausa): o carrossel é um ViewFlipper que alterna o nome e
+ * "artista · álbum" a cada 3,5 s (o marquee dependia de foco, que a tela do POCO não segura); a capa
+ * cruza com a nova quando a faixa troca (ViewFlipper de duas capas); o tempo anda sozinho
+ * (Chronometer) e a barra se acerta a cada 10 s com a tela ligada.
+ *
+ * A faixa: o Spotify do celular (`Midia.faixa`, com o aviso do próprio Spotify por cima); sem nada
+ * nele, a conta Spotify pelo PC (pedido assinado como o do app, com o token guardado para a bolha).
  */
 class MusicaWidget : AppWidgetProvider() {
   companion object {
     private const val ACAO = "expo.modules.notificacoes.MUSICA"
+    private const val PREFS = "elysium_widget_musica"
     private val fio = Executors.newSingleThreadExecutor()
     private val principal = Handler(Looper.getMainLooper())
     @Volatile private var capaDoPc: Pair<String, Bitmap?>? = null
+    @Volatile private var contextoDoRelogio: Context? = null
 
     /** Redesenha todos os widgets de música (fora da linha principal). */
     fun atualizar(c: Context) {
@@ -59,64 +66,154 @@ class MusicaWidget : AppWidgetProvider() {
     private fun desenharTodos(c: Context) {
       val am = AppWidgetManager.getInstance(c)
       val ids = am.getAppWidgetIds(ComponentName(c, MusicaWidget::class.java))
-      if (ids.isEmpty()) return
+      if (ids.isEmpty()) { pararRelogio(); return }
       // A escuta de notificações caiu (o Android derruba às vezes): pede para religar.
       if (Escuta.atual == null) runCatching { android.service.notification.NotificationListenerService.requestRebind(ComponentName(c, Escuta::class.java)) }
-      val agora = Midia.faixa(c)?.let { Tocando(it.titulo, it.artista, it.app, it.tocando, it.arte, "celular", it.pacote) } ?: doPc(c)
-      for (id in ids) runCatching { am.updateAppWidget(id, desenhar(c, am.getAppWidgetOptions(id), agora)) }
+      val agora = Midia.faixa(c)?.let { Tocando(it.titulo, it.artista, it.album, it.tocando, it.arte, "celular", it.duracaoMs, it.posicaoMs) } ?: doPc(c)
+      val prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      for (id in ids) runCatching { am.updateAppWidget(id, desenhar(c, id, am.getAppWidgetOptions(id), agora, prefs)) }
+      if (agora?.tocando == true) ligarRelogio(c) else pararRelogio()
     }
 
-    private data class Tocando(val titulo: String, val artista: String, val app: String, val tocando: Boolean, val arte: Bitmap?, val fonte: String, val pacote: String?)
+    private data class Tocando(
+      val titulo: String, val artista: String, val album: String, val tocando: Boolean, val arte: Bitmap?,
+      val fonte: String, val duracaoMs: Long, val posicaoMs: Long,
+    )
+
+    private enum class Tamanho(val layout: Int, val capaDp: Int, val temControles: Boolean, val temTotal: Boolean, val temBarra: Boolean) {
+      PEQUENO(R.layout.elysium_musica, 44, false, false, false),
+      LARGO(R.layout.elysium_musica_largo, 48, true, true, false),
+      GRANDE(R.layout.elysium_musica_grande, 112, true, true, true),
+    }
+
+    private fun tamanho(largDp: Int, altDp: Int) = when {
+      altDp >= 100 && largDp >= 200 -> Tamanho.GRANDE
+      largDp >= 220 -> Tamanho.LARGO
+      else -> Tamanho.PEQUENO
+    }
 
     // ── desenho ──────────────────────────────────────────────────────────────
 
-    private fun desenhar(c: Context, op: Bundle, t: Tocando?): RemoteViews {
+    private fun desenhar(c: Context, id: Int, op: Bundle, t: Tocando?, prefs: android.content.SharedPreferences): RemoteViews {
       val d = c.resources.displayMetrics.density
       val largDp = op.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180).coerceAtLeast(110)
-      val altDp = op.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 60).coerceIn(40, 140)
+      val altDp = op.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 60).coerceIn(40, 260)
+      val tam = tamanho(largDp, altDp)
       val cores = coresDaCapa(t?.arte?.let(Midia::corDominante))
-      val rv = RemoteViews(c.packageName, R.layout.elysium_musica)
-      // 02/12 (o dono: "muitas vezes não reconhece a música"): o fundo no tamanho real do widget
-      // largo passava de 1 MB e o Android recusava a atualização inteira, calado. Agora o degradê vai
-      // pequeno (até 360 px de largura, mesma proporção) e a tela estica — degradê não perde nada.
+      val rv = RemoteViews(c.packageName, tam.layout)
+
+      // O fundo na cor da capa vai pequeno (até 360 px de largura, mesma proporção) e a tela estica:
+      // no tamanho real ele passava do limite do Android e a atualização inteira era recusada.
       val escala = minOf(1f, 360f / (largDp * d))
       rv.setImageViewBitmap(R.id.em_fundo, fundo((largDp * d * escala).toInt(), (altDp * d * escala).toInt(), 24 * d * escala, cores))
 
-      if (t?.arte != null) rv.setImageViewBitmap(R.id.em_capa, arredondada(t.arte, (46 * d).toInt(), 12 * d))
-      else { rv.setImageViewResource(R.id.em_capa, R.drawable.elysium_m_nota); rv.setInt(R.id.em_capa, "setBackgroundResource", R.drawable.elysium_circulo_fraco) }
+      // A capa cruza com a nova quando a faixa troca: vai no lado escondido do ViewFlipper.
+      val chave = t?.let { "${it.titulo}\u0000${it.artista}" } ?: ""
+      val trocou = prefs.getString("faixa_$id", null) != chave
+      var lado = prefs.getInt("lado_$id", 0)
+      if (trocou) lado = 1 - lado
+      val alvo = if (lado == 0) R.id.em_capa_a else R.id.em_capa_b
+      if (t?.arte != null) {
+        rv.setImageViewBitmap(alvo, arredondada(t.arte, (tam.capaDp * d).toInt().coerceAtMost(260), (if (tam == Tamanho.GRANDE) 18 else 12) * d))
+        rv.setInt(alvo, "setBackgroundResource", 0)
+      } else {
+        rv.setImageViewResource(alvo, R.drawable.elysium_m_nota)
+        rv.setInt(alvo, "setBackgroundResource", R.drawable.elysium_circulo_fraco)
+      }
+      rv.setDisplayedChild(R.id.em_capas, lado)
+      prefs.edit().putString("faixa_$id", chave).putInt("lado_$id", lado).apply()
 
-      // Título e artista numa linha só, que anda quando não cabe.
-      val linha = SpannableStringBuilder()
-      if (t != null) {
-        linha.append(t.titulo, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        if (t.artista.isNotBlank()) linha.append("  ·  ").append(t.artista, ForegroundColorSpan(Color.argb(235, Color.red(cores.acento), Color.green(cores.acento), Color.blue(cores.acento))), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-      } else linha.append("Nada tocando", StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-      rv.setTextViewText(R.id.em_titulo, linha)
-      rv.setTextViewText(R.id.em_sub, when {
-        t == null -> "dê play em algum app"
-        t.fonte == "pc" -> "no PC · ${t.app}"
-        else -> t.app
+      // O carrossel: nome ↔ "artista · álbum". Faixa nova ou pausado, volta para o nome.
+      rv.setTextViewText(R.id.em_titulo, t?.titulo ?: "Nada tocando")
+      rv.setTextViewText(R.id.em_artista, when {
+        t == null -> "dê play no Spotify"
+        t.album.isNotBlank() && tam != Tamanho.PEQUENO -> "${t.artista} · ${t.album}"
+        else -> t.artista.ifBlank { "Spotify" }
       })
-      rv.setOnClickPendingIntent(R.id.em_texto, abrir(c, t))
-      rv.setOnClickPendingIntent(R.id.em_capa, abrir(c, t))
+      val girando = t?.tocando == true
+      rv.setInt(R.id.em_textos, "setFlipInterval", if (girando) 3500 else 3_600_000)
+      if (trocou || !girando) rv.setDisplayedChild(R.id.em_textos, 0)
 
-      val tem = t != null
-      rv.setViewVisibility(R.id.em_play, if (tem) View.VISIBLE else View.GONE)
-      val largo = tem && largDp >= 180
-      rv.setViewVisibility(R.id.em_ant, if (largo) View.VISIBLE else View.GONE)
-      rv.setViewVisibility(R.id.em_prox, if (largo) View.VISIBLE else View.GONE)
+      // O tempo anda sozinho (Chronometer); a barra, no 4×2.
+      val pos = t?.posicaoMs ?: 0L
+      rv.setChronometer(R.id.em_tempo, SystemClock.elapsedRealtime() - pos, null, girando)
+      rv.setViewVisibility(R.id.em_tempo, if (t != null) View.VISIBLE else View.GONE)
+      rv.setTextViewText(R.id.em_sub, when {
+        t == null -> ""
+        t.fonte == "pc" -> "no PC"
+        tam == Tamanho.PEQUENO -> ""
+        else -> "Spotify"
+      })
+      if (tam.temTotal) rv.setTextViewText(R.id.em_total, if (t != null && t.duracaoMs > 0) " / ${mmss(t.duracaoMs)}" else "")
+      if (tam.temBarra) rv.setProgressBar(R.id.em_barra, 1000, progresso(t), false)
+
+      // Toques: o texto e a capa abrem o player do ELYSIUM; os botões mexem direto no Spotify.
+      rv.setOnClickPendingIntent(R.id.em_texto, abrir(c))
+      rv.setOnClickPendingIntent(R.id.em_capas, abrir(c))
+      rv.setViewVisibility(R.id.em_play, if (t != null) View.VISIBLE else View.GONE)
       if (t != null) {
         rv.setImageViewResource(R.id.em_play, if (t.tocando) R.drawable.elysium_m_pause else R.drawable.elysium_m_play)
         rv.setInt(R.id.em_play, "setColorFilter", cores.para)
         rv.setOnClickPendingIntent(R.id.em_play, botao(c, "play", t.fonte, 1))
-        rv.setOnClickPendingIntent(R.id.em_ant, botao(c, "previous", t.fonte, 2))
-        rv.setOnClickPendingIntent(R.id.em_prox, botao(c, "skip", t.fonte, 3))
+      }
+      if (tam.temControles) {
+        val vis = if (t != null) View.VISIBLE else View.GONE
+        rv.setViewVisibility(R.id.em_ant, vis); rv.setViewVisibility(R.id.em_prox, vis)
+        if (t != null) {
+          rv.setOnClickPendingIntent(R.id.em_ant, botao(c, "previous", t.fonte, 2))
+          rv.setOnClickPendingIntent(R.id.em_prox, botao(c, "skip", t.fonte, 3))
+        }
       }
       return rv
     }
 
-    private fun abrir(c: Context, @Suppress("UNUSED_PARAMETER") t: Tocando?): PendingIntent {
-      // 02/12 (o dono): o widget abre o player de música do ELYSIUM (o do celular ou o do PC).
+    private fun progresso(t: Tocando?): Int =
+      if (t == null || t.duracaoMs <= 0) 0 else ((t.posicaoMs * 1000) / t.duracaoMs).toInt().coerceIn(0, 1000)
+
+    private fun mmss(ms: Long): String { val s = ms / 1000; return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
+
+    // ── o relógio da barra (só tocando, com a tela ligada) ─────────────────────
+
+    private val tique = object : Runnable {
+      override fun run() {
+        val c = contextoDoRelogio ?: return
+        val pm = c.getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (pm.isInteractive) fio.execute { runCatching { acertarBarra(c) } }
+        principal.postDelayed(this, 10_000)
+      }
+    }
+
+    private fun ligarRelogio(c: Context) {
+      if (contextoDoRelogio != null) return
+      contextoDoRelogio = c.applicationContext
+      principal.postDelayed(tique, 10_000)
+    }
+
+    private fun pararRelogio() {
+      contextoDoRelogio = null
+      principal.removeCallbacks(tique)
+    }
+
+    /** Só a barra e o tempo (atualização parcial), sem redesenhar o resto. */
+    private fun acertarBarra(c: Context) {
+      val f = Midia.faixa(c) ?: return
+      if (!f.tocando) { atualizar(c); return }
+      val am = AppWidgetManager.getInstance(c)
+      val t = Tocando(f.titulo, f.artista, f.album, true, null, "celular", f.duracaoMs, f.posicaoMs)
+      for (id in am.getAppWidgetIds(ComponentName(c, MusicaWidget::class.java))) runCatching {
+        val op = am.getAppWidgetOptions(id)
+        val tam = tamanho(op.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180), op.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 60))
+        val rv = RemoteViews(c.packageName, tam.layout)
+        rv.setChronometer(R.id.em_tempo, SystemClock.elapsedRealtime() - f.posicaoMs, null, true)
+        if (tam.temBarra) rv.setProgressBar(R.id.em_barra, 1000, progresso(t), false)
+        am.partiallyUpdateAppWidget(id, rv)
+      }
+    }
+
+    // ── toques ───────────────────────────────────────────────────────────────
+
+    /** O widget abre o player de música do ELYSIUM. */
+    private fun abrir(c: Context): PendingIntent {
       val i = Intent(Intent.ACTION_VIEW, Uri.parse("elysium://musica")).setPackage(c.packageName)
       return PendingIntent.getActivity(c, 10, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
@@ -124,6 +221,8 @@ class MusicaWidget : AppWidgetProvider() {
     private fun botao(c: Context, op: String, fonte: String, codigo: Int): PendingIntent =
       PendingIntent.getBroadcast(c, codigo, Intent(c, MusicaWidget::class.java).setAction(ACAO).putExtra("op", op).putExtra("fonte", fonte),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    // ── cores e bitmaps ──────────────────────────────────────────────────────
 
     private class Cores(val de: Int, val para: Int, val acento: Int)
 
@@ -196,14 +295,14 @@ class MusicaWidget : AppWidgetProvider() {
       if (faixa.isBlank()) return null
       val url = np.optString("albumArt").takeIf { it.startsWith("https://") }
       val capa = if (url == null) null else capaDoPc?.takeIf { it.first == url }?.second ?: baixar(url).also { capaDoPc = url to it }
-      return Tocando(faixa, np.optString("artist"), "Spotify", np.optBoolean("isPlaying"), capa, "pc", null)
+      return Tocando(faixa, np.optString("artist"), np.optString("album"), np.optBoolean("isPlaying"), capa, "pc", np.optLong("durationMs"), np.optLong("progressMs"))
     }
 
     private fun baixar(url: String): Bitmap? = runCatching {
       val con = URL(url).openConnection() as HttpURLConnection
       con.connectTimeout = 4000; con.readTimeout = 6000
       try {
-        val o = BitmapFactory.Options().apply { inSampleSize = 4 }
+        val o = BitmapFactory.Options().apply { inSampleSize = 2 }
         con.inputStream.use { BitmapFactory.decodeStream(it, null, o) }
       } finally { con.disconnect() }
     }.getOrNull()
@@ -220,8 +319,8 @@ class MusicaWidget : AppWidgetProvider() {
     val app = c.applicationContext
     if (intent.getStringExtra("fonte") == "celular") {
       Midia.controlar(app, op)
-      // Os callbacks da sessão redesenham; este é o reforço se o app de música demorar.
-      principal.postDelayed({ atualizar(app) }, 700)
+      // Os avisos da sessão e do Spotify redesenham; este é o reforço.
+      Midia.avisarWidget(app)
       return
     }
     val fim = goAsync()

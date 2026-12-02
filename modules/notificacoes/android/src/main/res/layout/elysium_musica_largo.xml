@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 02/12: widget de música 4×1 — capa, carrossel, tempo "1:23 / 3:45" e anterior/play/próxima (ver MusicaWidget.kt). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/em_raiz"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView android:id="@+id/em_fundo" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical"
+        android:orientation="horizontal" android:paddingStart="8dp" android:paddingEnd="10dp">
+        <ViewFlipper
+            android:id="@+id/em_capas"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:inAnimation="@anim/elysium_capa_entra"
+            android:outAnimation="@anim/elysium_capa_sai"
+            android:importantForAccessibility="no">
+            <ImageView android:id="@+id/em_capa_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" />
+            <ImageView android:id="@+id/em_capa_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" />
+        </ViewFlipper>
+        <LinearLayout android:id="@+id/em_texto" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="10dp" android:layout_marginEnd="8dp" android:orientation="vertical">
+            <ViewFlipper
+                android:id="@+id/em_textos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autoStart="true"
+                android:flipInterval="3500"
+                android:inAnimation="@anim/elysium_entra"
+                android:outAnimation="@anim/elysium_sai"
+                android:measureAllChildren="true">
+                <TextView android:id="@+id/em_titulo" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:ellipsize="end" android:singleLine="true" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:id="@+id/em_artista" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:ellipsize="end" android:singleLine="true" android:textColor="#F2FFFFFF" android:textSize="14sp" />
+            </ViewFlipper>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <Chronometer android:id="@+id/em_tempo" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#E6FFFFFF" android:textSize="11sp" />
+                <TextView android:id="@+id/em_total" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="#B3FFFFFF" android:textSize="11sp" />
+                <TextView android:id="@+id/em_sub" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp" android:ellipsize="end" android:singleLine="true" android:textColor="#B3FFFFFF" android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <ImageView android:id="@+id/em_ant" android:layout_width="32dp" android:layout_height="32dp" android:layout_marginEnd="6dp"
+            android:background="@drawable/elysium_circulo_fraco" android:contentDescription="Anterior" android:padding="8dp" android:src="@drawable/elysium_m_ant" />
+        <ImageView android:id="@+id/em_play" android:layout_width="40dp" android:layout_height="40dp" 
+            android:background="@drawable/elysium_circulo" android:contentDescription="Tocar ou pausar" android:padding="10dp" android:src="@drawable/elysium_m_play" />
+        <ImageView android:id="@+id/em_prox" android:layout_width="32dp" android:layout_height="32dp" android:layout_marginStart="6dp"
+            android:background="@drawable/elysium_circulo_fraco" android:contentDescription="Próxima" android:padding="8dp" android:src="@drawable/elysium_m_prox" />
+    </LinearLayout>
+</FrameLayout>

@@ -1,15 +1,20 @@
 package expo.modules.notificacoes
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import java.io.ByteArrayOutputStream
 
@@ -31,23 +36,96 @@ internal object Midia {
     msm.getActiveSessions(ComponentName(c, Escuta::class.java)).filter { it.packageName in SPOTIFY }
   }.getOrDefault(emptyList())
 
-  /** A sessão que importa: a que está tocando; senão a mais recente. */
+  private val TRANSICAO = setOf(PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING, PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM)
+
+  /**
+   * A sessão que importa. 02/12 (o dono: "só troca a música se eu pausar e despausar"): na troca de
+   * faixa o Spotify passa por "carregando/pulando" — antes isso caía em "a primeira da lista" e lia
+   * o estado velho. Agora: a que toca; senão a que está trocando; senão a mexida mais recente.
+   */
   private fun escolhida(c: Context): MediaController? {
     val todas = sessoes(c)
-    return todas.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: todas.firstOrNull()
+    return todas.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+      ?: todas.firstOrNull { it.playbackState?.state in TRANSICAO }
+      ?: todas.maxByOrNull { it.playbackState?.lastPositionUpdateTime ?: 0L }
   }
 
-  /** A faixa do celular, crua (o widget nativo desenha a capa direto do bitmap). */
-  data class Faixa(val titulo: String, val artista: String, val app: String, val pacote: String, val tocando: Boolean, val arte: Bitmap?)
+  /** A faixa do celular, crua (o widget nativo desenha a capa direto do bitmap). Tempos em ms. */
+  data class Faixa(
+    val titulo: String, val artista: String, val album: String, val app: String, val pacote: String,
+    val tocando: Boolean, val arte: Bitmap?, val duracaoMs: Long, val posicaoMs: Long,
+  )
 
   fun faixa(c: Context): Faixa? {
     val mc = escolhida(c) ?: return null
     val md = mc.metadata ?: return null
-    val titulo = md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+    var titulo = md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+    var artista = md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
+    var album = md.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
+    var duracao = md.getLong(MediaMetadata.METADATA_KEY_DURATION)
+    val st = mc.playbackState
+    var tocando = st?.state == PlaybackState.STATE_PLAYING || st?.state in TRANSICAO
+    var posicao = posicaoAgora(st)
+    // O aviso do próprio Spotify ("Transmissão do status do dispositivo") é o mais novo: se ele
+    // chegou depois da sessão e fala de outra faixa, o nome e o tempo vêm dele (a capa, da sessão).
+    val a = aviso
+    if (a != null && a.titulo.isNotBlank() && a.em >= (st?.lastPositionUpdateTime ?: 0L) && a.titulo != titulo) {
+      titulo = a.titulo; artista = a.artista; album = a.album
+      if (a.duracaoMs > 0) duracao = a.duracaoMs
+      tocando = a.tocando
+      posicao = a.posicaoMs + if (a.tocando) SystemClock.elapsedRealtime() - a.em else 0L
+    }
     if (titulo.isBlank()) return null
-    val artista = md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
     val bruta = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-    return Faixa(titulo.take(120), artista.take(120), "Spotify", mc.packageName, mc.playbackState?.state == PlaybackState.STATE_PLAYING, bruta?.let(::legivel))
+    return Faixa(titulo.take(120), artista.take(120), album.take(120), "Spotify", mc.packageName, tocando, bruta?.let(::legivel), duracao.coerceAtLeast(0), posicao.coerceIn(0, if (duracao > 0) duracao else Long.MAX_VALUE))
+  }
+
+  /** A posição de agora: a última informada + o tempo que passou × a velocidade. */
+  private fun posicaoAgora(st: PlaybackState?): Long {
+    if (st == null) return 0L
+    if (st.state != PlaybackState.STATE_PLAYING || st.lastPositionUpdateTime <= 0) return st.position.coerceAtLeast(0)
+    return (st.position + (SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong().coerceAtLeast(0)
+  }
+
+  // ── o aviso do Spotify (Configurações → "Transmissão do status do dispositivo") ──────
+
+  private class Aviso(val titulo: String, val artista: String, val album: String, val duracaoMs: Long, val posicaoMs: Long, val tocando: Boolean, val em: Long)
+  @Volatile private var aviso: Aviso? = null
+  private var receptor: BroadcastReceiver? = null
+
+  private fun ouvirSpotify(c: Context) {
+    if (receptor != null) return
+    val r = object : BroadcastReceiver() {
+      override fun onReceive(ctx: Context, i: Intent) {
+        val agora = SystemClock.elapsedRealtime()
+        val antes = aviso
+        aviso = when (i.action) {
+          "com.spotify.music.metadatachanged" -> Aviso(
+            i.getStringExtra("track").orEmpty(), i.getStringExtra("artist").orEmpty(), i.getStringExtra("album").orEmpty(),
+            i.getIntExtra("length", 0).toLong(), i.getIntExtra("playbackPosition", 0).toLong(), i.getBooleanExtra("playing", antes?.tocando ?: true), agora,
+          )
+          "com.spotify.music.playbackstatechanged" -> antes?.let {
+            Aviso(it.titulo, it.artista, it.album, it.duracaoMs, i.getIntExtra("playbackPosition", it.posicaoMs.toInt()).toLong(), i.getBooleanExtra("playing", it.tocando), agora)
+          } ?: antes
+          else -> antes
+        }
+        avisarWidget(ctx)
+      }
+    }
+    val f = IntentFilter().apply {
+      addAction("com.spotify.music.metadatachanged")
+      addAction("com.spotify.music.playbackstatechanged")
+      addAction("com.spotify.music.queuechanged")
+    }
+    runCatching {
+      if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(r, f, Context.RECEIVER_EXPORTED) else c.registerReceiver(r, f)
+      receptor = r
+    }
+  }
+
+  private fun pararDeOuvirSpotify(c: Context) {
+    receptor?.let { runCatching { c.unregisterReceiver(it) } }
+    receptor = null
   }
 
   /**
@@ -110,12 +188,22 @@ internal object Midia {
 
   // ── o widget acompanha a música ──────────────────────────────────────────
 
-  private var pendente = false
-  /** 01/12: o widget é nativo (MusicaWidget) — redesenha direto, sem acordar o JS. */
+  private val redesenhar = Runnable { ultimoContexto?.let { MusicaWidget.atualizar(it) } }
+  private val redesenharDeNovo = Runnable { ultimoContexto?.let { MusicaWidget.atualizar(it) } }
+  private val redesenharPorFim = Runnable { ultimoContexto?.let { MusicaWidget.atualizar(it) } }
+  @Volatile private var ultimoContexto: Context? = null
+
+  /**
+   * O widget é nativo (MusicaWidget) — redesenha direto, sem acordar o JS. 02/12: em vez de
+   * descartar os avisos seguidos (o último, com a faixa nova, se perdia), redesenha logo e de novo
+   * em 1,5 s e 4 s — a capa e o nome do Spotify às vezes chegam depois do primeiro aviso.
+   */
   fun avisarWidget(c: Context) {
-    if (pendente) return
-    pendente = true
-    principal.postDelayed({ pendente = false; MusicaWidget.atualizar(c) }, 500)
+    ultimoContexto = c.applicationContext
+    principal.removeCallbacks(redesenhar); principal.removeCallbacks(redesenharDeNovo); principal.removeCallbacks(redesenharPorFim)
+    principal.postDelayed(redesenhar, 250)
+    principal.postDelayed(redesenharDeNovo, 1500)
+    principal.postDelayed(redesenharPorFim, 4000)
   }
 
   private fun acompanhar(c: Context, controles: List<MediaController>) {
@@ -140,6 +228,7 @@ internal object Midia {
       ouvindo = l
       acompanhar(c, sessoes(c))
     }
+    ouvirSpotify(c)
   }
 
   fun desligar(c: Context) {
@@ -148,5 +237,6 @@ internal object Midia {
     ouvindo = null
     for ((mc, cb) in callbacks) runCatching { mc.unregisterCallback(cb) }
     callbacks.clear()
+    pararDeOuvirSpotify(c)
   }
 }

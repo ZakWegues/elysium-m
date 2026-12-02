@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 02/12: o texto que sai sobe e some. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:interpolator="@android:interpolator/accelerate_cubic">
+    <translate android:duration="380" android:fromYDelta="0" android:toYDelta="-60%" />
+    <alpha android:duration="380" android:fromAlpha="1" android:toAlpha="0" />
+</set>

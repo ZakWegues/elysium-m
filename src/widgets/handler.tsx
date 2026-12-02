@@ -1,5 +1,6 @@
 import React from 'react';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FlexWidget, registerWidgetTaskHandler, requestWidgetUpdate, TextWidget, type ColorProp, type WidgetInfo, type WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { loadPairing, Pairing, resolveActiveEndpoint } from '../lib/pairing';
 import { callRpc } from '../lib/rpc';
@@ -11,6 +12,8 @@ import {
 } from './widgets';
 import { atrasada, quandoTarefa } from '../lib/tarefasUi';
 import { chaveDoWidget } from '../lib/chaveWidget';
+import { chaveDosDados, desenharGuardadoAntes, linhaDeDiagnostico } from './guardado';
+import { erroCurto } from '../lib/telaDiag';
 
 /**
  * O handler dos widgets (bloco 73; reformulado em 14/11: 8 widgets que mudam com o tamanho). Roda
@@ -21,10 +24,15 @@ import { chaveDoWidget } from '../lib/chaveWidget';
  * quem já tinha esses na tela inicial não perde nada.
  */
 
-/** Fora do app ninguém sondou: o caminho que responde agora (casa, túnel ou ponte). */
+/**
+ * Fora do app ninguém sondou: o caminho que responde agora (casa, túnel ou ponte). 02/12: no
+ * máximo 3 s de sondagem — passou disso, vai o pareamento salvo (o widget tem 30 s no total).
+ */
 async function pcQueResponde(): Promise<Pairing | null> {
   const p = await loadPairing();
-  return p && ((await resolveActiveEndpoint(p).catch(() => null)) ?? p);
+  if (!p) return null;
+  const achado = await Promise.race([resolveActiveEndpoint(p).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
+  return achado ?? p;
 }
 
 export const WIDGET_ELY = 'Esfera';
@@ -106,13 +114,16 @@ async function lerHoje(pairing: Pairing | null, aviso?: string): Promise<HojeWid
   const vazio: HojeWidget = { online: false, quando: agora(), tarefas: [], totalTarefas: 0, habitos: [], aviso };
   if (!pairing) return vazio;
   try {
-    const p = await callRpc(pairing, 'hoje.painel', {}, { timeoutMs: 12000 });
+    // 02/12: o painel e os planos juntos (antes eram em fila e o widget estourava o tempo).
+    const [p, { planos }] = await Promise.all([
+      callRpc(pairing, 'hoje.painel', {}, { timeoutMs: 10000 }),
+      callRpc(pairing, 'planos.listar', {}, { timeoutMs: 8000 }).catch(() => ({ planos: [] as Awaited<ReturnType<typeof callRpc<'planos.listar'>>>['planos'] })),
+    ]);
     // PC antigo não manda as tarefas no painel: pede à parte.
-    const tarefas = p.tarefas ?? (await callRpc(pairing, 'tarefas.list', { filtro: 'abertas' }, { timeoutMs: 10000 }).catch(() => ({ tarefas: [] }))).tarefas;
+    const tarefas = p.tarefas ?? (await callRpc(pairing, 'tarefas.list', { filtro: 'abertas' }, { timeoutMs: 8000 }).catch(() => ({ tarefas: [] }))).tarefas;
     const abertas = tarefas.filter((x) => !x.feita);
     const prox = p.lembretes[0] ? `${horaCurta(p.lembretes[0].em)} ${p.lembretes[0].texto}` : p.proximaRotina ? `${horaCurta(p.proximaRotina.em)} rotina ${p.proximaRotina.nome}` : undefined;
     // 01/12: o próximo item do plano (o primeiro com lembrete, senão o mais recente).
-    const planos = (await callRpc(pairing, 'planos.listar', {}, { timeoutMs: 8000 }).catch(() => ({ planos: [] }))).planos;
     const comProximo = [...planos.filter((x) => x.lembrete), ...planos].find((x) => !x.pendente && x.itens.some((i) => !i.feito));
     const proxItem = comProximo?.itens.find((i) => !i.feito);
     const plano = comProximo && proxItem ? `${comProximo.emoji} ${proxItem.titulo}` : undefined;
@@ -164,14 +175,66 @@ async function executarClique(acao: string, dados: Record<string, unknown> | und
  */
 const PRAZO_WIDGET_MS = 14_000;
 const ultimos = new Map<string, React.JSX.Element>();
-async function montarSeguro(info: Pick<WidgetInfo, 'widgetName' | 'width' | 'height'>, aviso?: string): Promise<React.JSX.Element> {
-  const chaveCache = `${info.widgetName}:${info.width}x${info.height}`;
+
+type Dados = DadosPc | HojeWidget | ClimaWidget;
+
+/** Os dados frescos de um widget (null = a Ely, que não lê nada). */
+async function lerDados(nome: string, t: Tamanho, aviso?: string): Promise<Dados | null> {
+  if (nome === WIDGET_ELY) return null;
+  const pairing = await pcQueResponde();
+  switch (nome) {
+    case WIDGET_PC: return lerPc(pairing, t, aviso);
+    case WIDGET_HOJE: return lerHoje(pairing, aviso);
+    case WIDGET_CLIMA: return lerClima(pairing);
+    default: return null;
+  }
+}
+
+async function desenhar(nome: string, t: Tamanho, dados: Dados | null): Promise<React.JSX.Element | null> {
+  const [p, chave] = await Promise.all([paletaDosWidgets(), chaveDoWidget()]);
+  switch (nome) {
+    case WIDGET_ELY: return <WidgetEly p={p} t={t} chave={chave} />;
+    case WIDGET_PC: return dados ? <WidgetPc p={p} t={t} d={dados as DadosPc} chave={chave} /> : null;
+    case WIDGET_HOJE: return dados ? <WidgetHoje p={p} t={t} h={dados as HojeWidget} chave={chave} /> : null;
+    case WIDGET_CLIMA: return dados ? <WidgetClima p={p} t={t} cl={dados as ClimaWidget} chave={chave} /> : null;
+    default: return null;
+  }
+}
+
+async function lerGuardado(nome: string): Promise<string | null> {
+  try { return await AsyncStorage.getItem(chaveDosDados(nome)); } catch { return null; }
+}
+
+/**
+ * 01/12: cada leitura tem prazo e nunca sai um widget vazio. 02/12: o último desenho bom é guardado
+ * como DADOS no aparelho (sobrevive ao processo morrer); sem o fresco, vale o guardado.
+ */
+async function montarSeguro(info: Pick<WidgetInfo, 'widgetName' | 'width' | 'height'>, aviso?: string, diag?: string[]): Promise<React.JSX.Element> {
+  const nome = info.widgetName;
+  const chaveCache = `${nome}:${info.width}x${info.height}`;
+  const t: Tamanho = PADRAO[nome] ? tamanhoDoWidget(info.width, info.height, PADRAO[nome]) : { colunas: 2, linhas: 1 };
+  const t0 = Date.now();
   try {
-    const el = await Promise.race([montar(info, aviso), new Promise<null>((r) => setTimeout(() => r(null), PRAZO_WIDGET_MS))]);
-    if (el) { ultimos.set(chaveCache, el); return el; }
-  } catch { /* cai no último */ }
+    const el = await Promise.race([
+      (async () => {
+        if (!PADRAO[nome]) return null;
+        const dados = await lerDados(nome, t, aviso);
+        // Só guarda o que veio do PC de verdade (desligado não apaga o último bom).
+        if (dados && (dados as { online?: boolean }).online) void AsyncStorage.setItem(chaveDosDados(nome), JSON.stringify({ ...dados, aviso: undefined })).catch(() => {});
+        return desenhar(nome, t, dados);
+      })(),
+      new Promise<null>((r) => setTimeout(() => r(null), PRAZO_WIDGET_MS)),
+    ]);
+    if (el) { ultimos.set(chaveCache, el); diag?.push(linhaDeDiagnostico(nome, t.colunas, t.linhas, 'fresco', Date.now() - t0)); return el; }
+    diag?.push(linhaDeDiagnostico(nome, t.colunas, t.linhas, 'caiu no prazo', Date.now() - t0));
+  } catch (e) { diag?.push(`${linhaDeDiagnostico(nome, t.colunas, t.linhas, 'erro')}: ${erroCurto(e)}`); }
   const ultimo = ultimos.get(chaveCache);
   if (ultimo) return ultimo;
+  const guardado = await lerGuardado(nome);
+  if (desenharGuardadoAntes(nome, guardado)) {
+    const el = await desenhar(nome, t, JSON.parse(guardado!) as Dados).catch(() => null);
+    if (el) return el;
+  }
   const p = await paletaDosWidgets();
   return (
     <FlexWidget style={{ height: 'match_parent', width: 'match_parent', backgroundColor: corComAlfa(p.surface, 0.96) as ColorProp, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }}
@@ -181,30 +244,36 @@ async function montarSeguro(info: Pick<WidgetInfo, 'widgetName' | 'width' | 'hei
   );
 }
 
-async function montar(info: Pick<WidgetInfo, 'widgetName' | 'width' | 'height'>, aviso?: string): Promise<React.JSX.Element | null> {
-  const nome = info.widgetName;
-  if (!PADRAO[nome]) return null;
-  const t = tamanhoDoWidget(info.width, info.height, PADRAO[nome]);
-  const [p, chave] = await Promise.all([paletaDosWidgets(), chaveDoWidget()]);
-  if (nome === WIDGET_ELY) return <WidgetEly p={p} t={t} chave={chave} />;
-  const pairing = await pcQueResponde();
-  switch (nome) {
-    case WIDGET_PC: return <WidgetPc p={p} t={t} d={await lerPc(pairing, t, aviso)} chave={chave} />;
-    case WIDGET_HOJE: return <WidgetHoje p={p} t={t} h={await lerHoje(pairing, aviso)} chave={chave} />;
-    case WIDGET_CLIMA: return <WidgetClima p={p} t={t} cl={await lerClima(pairing)} chave={chave} />;
-    default: return null;
-  }
+/** As linhas do diagnóstico vão para o log do PC (origem "widget"), com prazo curto. */
+async function mandarDiagnostico(linhas: string[]): Promise<void> {
+  if (!linhas.length) return;
+  try {
+    const p = await loadPairing();
+    if (!p) return;
+    await Promise.race([callRpc(p, 'diag.registrar', { origem: 'widget', linhas: linhas.slice(0, 20) }, { timeoutMs: 3000 }), new Promise((r) => setTimeout(r, 3000))]);
+  } catch { /* sem PC, sem log */ }
 }
 
 // Só no Android (a prévia web do app, usada para comparar as telas com o PC, não tem widget).
 if (Platform.OS === 'android') registerWidgetTaskHandler(async (props: WidgetTaskHandlerProps) => {
   const { widgetInfo, widgetAction, renderWidget, clickAction, clickActionData } = props;
   if (widgetAction === 'WIDGET_DELETED') return;
+  const diag: string[] = [];
+  const nome = widgetInfo.widgetName;
+  // 02/12: o desenho guardado vai na hora (o widget nunca fica vazio esperando o PC).
+  const t0 = Date.now();
+  const guardado = await lerGuardado(nome);
+  if (desenharGuardadoAntes(nome, guardado) && PADRAO[nome]) {
+    const t = tamanhoDoWidget(widgetInfo.width, widgetInfo.height, PADRAO[nome]);
+    const el = await desenhar(nome, t, JSON.parse(guardado!) as Dados).catch(() => null);
+    if (el) { renderWidget(el); diag.push(linhaDeDiagnostico(nome, t.colunas, t.linhas, `guardado (${widgetAction})`, Date.now() - t0)); }
+  }
   let aviso: string | undefined;
   if (widgetAction === 'WIDGET_CLICK' && clickAction && clickAction !== 'OPEN_URI') {
     aviso = await executarClique(clickAction, clickActionData as Record<string, unknown> | undefined, await pcQueResponde());
   }
-  renderWidget(await montarSeguro(widgetInfo, aviso));
+  renderWidget(await montarSeguro(widgetInfo, aviso, diag));
+  await mandarDiagnostico(diag);
   // O aviso some depois de alguns segundos (redesenha sem ele).
   if (aviso) {
     setTimeout(() => {
