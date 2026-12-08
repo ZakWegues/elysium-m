@@ -3,7 +3,7 @@
     "name": "ELYSIUM-M",
     "slug": "neuroaxis-portal",
     "scheme": "elysium",
-    "version": "2.24.0",
+    "version": "2.25.0",
     "orientation": "portrait",
     "updates": {
       "url": "https://u.expo.dev/a9c62871-2d6d-4e05-b458-1e58655449b5",
@@ -27,9 +27,9 @@
     },
     "android": {
       "package": "com.zak.elysium.m",
-      "versionCode": 47,
+      "versionCode": 48,
       "adaptiveIcon": {
-        "backgroundColor": "#e8d0a3",
+        "backgroundColor": "#0e111e",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
