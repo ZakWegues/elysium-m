@@ -41,7 +41,9 @@ export const Markdown = memo(function Markdown({ texto, cor }: { texto: string; 
         return (
           <View key={i} style={[styles.item, { paddingLeft: b.nivel * 14 }]}>
             <Text variant="body" color={cor} style={styles.marcador}>{b.marcador}</Text>
-            <Text variant="body" color={cor} style={{ flex: 1 }}>{trechos(b.trechos)}</Text>
+            {/* 08/12: `flexShrink`, não `flex: 1` — no balão que se mede pelo conteúdo, o `flex: 1`
+                dava largura zero ao texto e a lista saía uma letra por linha ("Feito: • Guardei…"). */}
+            <Text variant="body" color={cor} style={styles.textoDoItem}>{trechos(b.trechos)}</Text>
           </View>
         );
       case 'codigo':
@@ -96,6 +98,7 @@ const styles = StyleSheet.create({
   link: { textDecorationLine: 'underline' },
   item: { flexDirection: 'row', gap: 6 },
   marcador: { minWidth: 14 },
+  textoDoItem: { flexShrink: 1 },
   codigo: { padding: 8, paddingRight: 30, borderWidth: StyleSheet.hairlineWidth },
   copiarCodigo: { position: 'absolute', top: 6, right: 6, zIndex: 1 },
   tabela: { borderWidth: StyleSheet.hairlineWidth },

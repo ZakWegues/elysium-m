@@ -398,14 +398,16 @@ class BolhaServico : Service() {
     val r = SpeechRecognizer.createSpeechRecognizer(this)
     reconhecedor = r
     status?.text = "  Ouvindo…"
+    ilhaEscuta(true)
     r.setRecognitionListener(object : RecognitionListener {
       override fun onReadyForSpeech(params: Bundle?) {}
       override fun onBeginningOfSpeech() {}
       override fun onRmsChanged(rmsdB: Float) { onda?.volume(rmsdB) }
       override fun onBufferReceived(buffer: ByteArray?) {}
-      override fun onEndOfSpeech() { status?.text = "  Pensando…"; onda?.volume(-2f) }
+      override fun onEndOfSpeech() { status?.text = "  Pensando…"; onda?.volume(-2f); ilhaEscuta(false) }
       override fun onError(error: Int) {
         soltarMicrofone()
+        ilhaEscuta(false)
         status?.text = if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "  sem microfone" else "  não ouvi"
         if (resposta?.text.isNullOrBlank()) resposta?.text = "Toque no microfone para tentar de novo, ou escreva."
         orbe?.energia = 0.4f
@@ -427,7 +429,10 @@ class BolhaServico : Service() {
     })
   }
 
-  private fun pararReconhecedor() { reconhecedor?.let { runCatching { it.cancel(); it.destroy() } }; reconhecedor = null }
+  private fun pararReconhecedor() {
+    if (reconhecedor != null) ilhaEscuta(false)
+    reconhecedor?.let { runCatching { it.cancel(); it.destroy() } }; reconhecedor = null
+  }
   private fun pararVoz() {
     esperandoMicrofone = false
     principal.removeCallbacks(semAtividade)
@@ -471,6 +476,18 @@ class BolhaServico : Service() {
         if (r.first.isNotBlank()) falar(r.second, token, r.first, meu)
       }
     }
+  }
+
+  /** 08/12: "Ouvindo…" com o tempo correndo na Hyper Island enquanto o microfone da bolha escuta. */
+  private fun ilhaEscuta(mostrar: Boolean) {
+    val i = Intent("expo.modules.notificacoes.ILHA_EXTERNA").setClassName(packageName, "expo.modules.notificacoes.IlhaReceptor").putExtra("id", "ouvindo:bolha")
+    if (!mostrar) i.putExtra("encerrar", true)
+    else {
+      val agora = System.currentTimeMillis()
+      i.putExtra("assunto", "ouvindo").putExtra("titulo", "Ely ouvindo").putExtra("texto", "Pode falar…").putExtra("curto", "Ouvindo").putExtra("inicioEm", agora)
+      i.putExtra("foco", """{"param_v2":{"protocol":1,"business":"ouvindo","updatable":true,"ticker":"Ely ouvindo","enableFloat":false,"islandFirstFloat":false,"timeout":2,"param_island":{"islandProperty":1,"bigIslandArea":{"imageTextInfoLeft":{"type":1,"picInfo":{"type":1,"pic":"miui.focus.pic_ely"},"textInfo":{"title":"Ouvindo"}},"sameWidthDigitInfo":{"timerInfo":{"timerType":1,"timerWhen":$agora,"timerTotal":$agora,"timerSystemCurrent":$agora}}},"smallIslandArea":{"picInfo":{"type":1,"pic":"miui.focus.pic_ely"}}},"baseInfo":{"type":2,"title":"Ely ouvindo","content":"Pode falar…"}}}""")
+    }
+    runCatching { sendBroadcast(i) }
   }
 
   /** A ilha "Ely pensando…" pelo módulo de notificações (broadcast explícito para o `IlhaReceptor`). */

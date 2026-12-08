@@ -1,6 +1,6 @@
 import { chavePorPc } from './pcAtivo';
 import { AppState, Platform } from 'react-native';
-import { agendarIlhasDosLembretes, ilhasDosTimers } from './ilha';
+import { agendarIlhasDosLembretes, ilhasDosTimers, pularNaIlha } from './ilha';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { loadPairing, Pairing, resolveActiveEndpoint } from './pairing';
@@ -173,6 +173,12 @@ export async function mostrarEntrega(e: Entrega): Promise<void> {
     });
   } catch (err) {
     console.warn('[notificacoes] falha ao mostrar', err);
+  }
+  // 08/12: o pulo rápido na Hyper Island (some em ~6 s; a notificação de cima fica na gaveta).
+  // O "toque para abrir" de um pedido de abrir já é a própria resposta: não pula.
+  if (!e.id.startsWith('abrir-')) {
+    const tela = idDaTelaMandada(e.ref);
+    pularNaIlha({ id: e.id, titulo: e.tipo === 'lembrete' ? `Lembrete: ${e.titulo}` : e.titulo, corpo: e.corpo, link: tela ? `elysium://tela?id=${encodeURIComponent(tela)}` : null });
   }
 }
 

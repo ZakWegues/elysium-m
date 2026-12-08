@@ -17,7 +17,7 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import ConversationsScreen from './src/screens/ConversationsScreen';
 import OnboardingScreen, { CHAVE_ONBOARDING } from './src/screens/OnboardingScreen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { clearPairing, idDoPc, loadPairing, savePairing, trocarPc, Pairing } from './src/lib/pairing';
+import { clearPairing, idDoPc, loadPairing, resolveActiveEndpoint, savePairing, trocarPc, Pairing } from './src/lib/pairing';
 import { listMessages } from './src/lib/mailbox';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { ThemeProvider, useTheme } from './src/theme';
@@ -26,8 +26,8 @@ import { AlturaAvisosContext, FolgaDaBarraContext } from './src/lib/folgaBarra';
 import { AjustesProvider, AppBackground, BarraBlurProvider, BlurTargetProvider, GlassModal, SobreposicaoContext, TopoFlutuante } from './src/components/ui';
 import { CamadaEstouros, registrarToque } from './src/components/Estouros';
 import { IndicadorConexao } from './src/components/conexao/IndicadorConexao';
-import { acordarPc, fraseDoAcordar } from './src/lib/acordarPc';
-import { corDaIlha, guardarChaveDosAtalhos } from './src/lib/ilha';
+import { acordarPc, fraseDoAcordar, type ResultadoAcordar } from './src/lib/acordarPc';
+import { corDaIlha, encerrarIlha, guardarChaveDosAtalhos, ilhaDaFala, ilhaDoAcordar, useAcaoDaIlha } from './src/lib/ilha';
 import { chaveDoWidget } from './src/lib/chaveWidget';
 import { registrarPushSozinho } from './src/lib/pushNotifications';
 import { configurarBolha, coresDaBolha, retomarBolha, TEM_BOLHA } from './src/lib/bolhaFlutuante';
@@ -54,7 +54,7 @@ import * as QuickActions from 'expo-quick-actions';
 import * as SplashScreen from 'expo-splash-screen';
 import { callRpc } from './src/lib/rpc';
 import { errMessage } from './src/lib/errors';
-import { falar } from './src/lib/falar';
+import { falar, ouvirFala, pararDeFalar, pausarFala, retomarFala } from './src/lib/falar';
 import { aoMudarPalavra, DiagPalavra, palavraLigada, usePalavraNoCelular } from './src/lib/palavraNoCelular';
 import { useMicrofoneLivre } from './src/lib/microfone';
 import { ComandosIa } from './src/components/ComandosIa';
@@ -79,6 +79,23 @@ setTimeout(() => SplashScreen.hide(), 5000);
 function avisarToque(): boolean {
   mexeuNaTela();
   return false;
+}
+
+/**
+ * 08/12: o "Abrir no PC" (botão, bloco da Central, link) com a Hyper Island: "Ligando o PC…" com o
+ * tempo correndo até o ELYSIUM do PC responder de verdade (um RPC, não só a ponte).
+ */
+async function acordarComIlha(p: Pairing): Promise<ResultadoAcordar> {
+  const r = await acordarPc(p);
+  if (r === 'acordando') {
+    void ilhaDoAcordar(async () => {
+      const ativo = await resolveActiveEndpoint(p);
+      if (!ativo) return false;
+      await callRpc(ativo, 'system.disks', {}, { timeoutMs: 5000 });
+      return true;
+    });
+  }
+  return r;
 }
 
 export default function App() {
@@ -214,6 +231,14 @@ function AppInner() {
   const paletaBolha = palette;
   // 07/12: a esfera da ilha na cor do tema, e a chave dos atalhos para o bloco "Falar com a Ely".
   useEffect(() => { corDaIlha(palette.primary); }, [palette.primary]);
+  // 08/12: a Ely falando na Hyper Island (com Pausar/Parar), de qualquer aba.
+  useEffect(() => ouvirFala(ilhaDaFala), []);
+  useAcaoDaIlha((id, chave) => {
+    if (id !== 'fala' && id !== 'teste:fala') return;
+    if (chave === 'pausar') pausarFala();
+    else if (chave === 'retomar') retomarFala();
+    else if (chave === 'parar') { pararDeFalar(); encerrarIlha(id); }
+  });
   useEffect(() => { void chaveDoWidget().then(guardarChaveDosAtalhos).catch(() => {}); }, []);
   useEffect(() => {
     if (!pairing || !TEM_BOLHA) return;
@@ -524,7 +549,12 @@ function AppInner() {
     else if (destino === 'musica') setPlayerOpen(true);
     else if (destino === 'clima') setClimaAberto(true);
     // 07/12: o bloco "Abrir no PC" da Central de Controle.
-    else if (destino === 'acordar' && pairingRef.current) void acordarPc(pairingRef.current).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => {});
+    // 08/12: o pulo da Hyper Island de uma tela mandada do PC (`elysium://tela?id=…`).
+    else if (destino === 'tela') {
+      const id = idDaTelaMandada(`tela:${decodeURIComponent(/[?&]id=([^&#]+)/.exec(url)?.[1] ?? '')}`);
+      if (id) abrirTelaMandada(id);
+    }
+    else if (destino === 'acordar' && pairingRef.current) void acordarComIlha(pairingRef.current).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => {});
   }, []));
 
   // 31/10: Voltar do Android — Conversas volta ao Chat, as outras abas voltam à Início e só da
@@ -698,7 +728,7 @@ function AppInner() {
         onLerQr={() => setAdicionandoPc(true)}
         caminho={pairing?.activeIp === IP_DA_PONTE ? 'ponte' : 'casa'}
         temPonte={!!pairing && ponteUtil(pairing)}
-        onAbrirPc={pairing ? () => acordarPc(pairing) : undefined}
+        onAbrirPc={pairing ? () => acordarComIlha(pairing) : undefined}
       />
       <AvisoOta pendente={ota.pendente} />
       </View>

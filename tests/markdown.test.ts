@@ -79,3 +79,12 @@ describe('células e separador (07/10)', () => {
     expect(paraFala('Tudo certo.')).toBe('Tudo certo.');
   });
 });
+
+describe('lista no balão (08/12)', () => {
+  it('o texto do item encolhe, não estica: com `flex: 1` a lista saía uma letra por linha', async () => {
+    const fs = await import('node:fs');
+    const fonte = fs.readFileSync('src/components/Markdown.tsx', 'utf8');
+    expect(fonte).toMatch(/textoDoItem: \{ flexShrink: 1 \}/);
+    expect(fonte).not.toMatch(/style=\{\{ flex: 1 \}\}>\{trechos/);
+  });
+});

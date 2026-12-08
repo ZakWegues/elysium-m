@@ -43,12 +43,13 @@ describe('Hyper Island (07/12)', async () => {
 
   it('os tradutores do HyperBridge: um por canal, só para o ELYSIUM', () => {
     const t = tradutoresHyperBridge();
-    expect(t.map((x) => x.nome)).toEqual(['elysium-arquivo.json', 'elysium-timer.json', 'elysium-lembrete.json', 'elysium-ely.json']);
+    expect(t.map((x) => x.nome)).toEqual(['elysium-arquivo.json', 'elysium-timer.json', 'elysium-lembrete.json', 'elysium-ely.json',
+      'elysium-fala.json', 'elysium-tela.json', 'elysium-ouvindo.json', 'elysium-pc.json', 'elysium-aviso.json']);
     for (const x of t) {
       const j = JSON.parse(x.json);
       expect(j.target_scope).toBe('SPECIFIC_APPS');
       expect(j.target_packages).toEqual(['com.zak.elysium.m']);
-      expect(j.conditions.channel_id).toMatch(/^elysium_ilha_(arquivo|timer|lembrete|ely)$/);
+      expect(j.conditions.channel_id).toMatch(/^elysium_ilha_(arquivo|timer|lembrete|ely|fala|tela|ouvindo|pc|aviso)$/);
       expect(j.meta.name).toMatch(/^ELYSIUM — /);
     }
   });
@@ -56,5 +57,51 @@ describe('Hyper Island (07/12)', async () => {
   it('sem o módulo nativo (APK antigo), não faz nada', () => {
     expect(TEM_ILHA).toBe(false);
     expect(mostrarIlha({ id: 'x', assunto: 'ely', titulo: 'Ely', texto: '', curto: '' })).toBe(false);
+  });
+
+  // ── 08/12: as novas ──
+  const { dadosDaFala, dadosDaTela, ilhaDoPc, ilhaDoAcordar } = await import('../src/lib/ilha');
+
+  it('o aviso pula na ilha (float) e some rápido; ouvindo conta para cima (timerType 1)', () => {
+    const a = JSON.parse(montarFoco({ id: 'aviso:1', assunto: 'aviso', titulo: 'Rotina', texto: 'Backup feito', curto: 'Rotina', duracaoMs: 6500 })).param_v2;
+    expect(a.enableFloat).toBe(true);
+    expect(a.islandFirstFloat).toBe(true);
+    expect(a.timeout).toBe(1);
+    const o = JSON.parse(montarFoco({ id: 'ouvindo', assunto: 'ouvindo', titulo: 'Ely ouvindo', texto: '', curto: 'Ouvindo', inicioEm: 500 }, 900)).param_v2;
+    expect(o.param_island.bigIslandArea.sameWidthDigitInfo.timerInfo).toEqual({ timerType: 1, timerWhen: 500, timerTotal: 500, timerSystemCurrent: 900 });
+    expect(o.enableFloat).toBe(false);
+  });
+
+  it('a Ely falando: trecho, parte e Pausar/Parar; pausada vira Continuar; calada some', () => {
+    const d = dadosDaFala({ falando: true, pausada: false, trecho: 'Olá', parte: 2, total: 3 })!;
+    expect(d.texto).toBe('Olá · 2 de 3');
+    expect(d.acoes!.map((x) => x.chave)).toEqual(['pausar', 'parar']);
+    expect(dadosDaFala({ falando: true, pausada: true, trecho: 'Olá', parte: 1, total: 1 })!.acoes!.map((x) => x.chave)).toEqual(['retomar', 'parar']);
+    expect(dadosDaFala({ falando: false, pausada: false, trecho: '', parte: 0, total: 0 })).toBeNull();
+  });
+
+  it('a tela: gerando → montando; pronta → some em 8 s; falhou → some', () => {
+    expect(dadosDaTela({ gerando: true })!.texto).toBe('Montando a tela…');
+    expect(dadosDaTela({ programa: '<div/>' })!.duracaoMs).toBe(8000);
+    expect(dadosDaTela({ falhou: true })).toBeNull();
+    expect(textoDaEly({ fase: 'trabalhando', texto: 'Pesquisando' }, true).texto).toBe('Montando a tela…');
+  });
+
+  it('o PC trabalhando: sem módulo nativo não mostra, e o fim não quebra', () => {
+    expect(ilhaDoPc('Escrevendo…', 1)).toBe(false);
+    expect(ilhaDoPc(null)).toBe(false);
+  });
+
+  it('o PC ligando: sonda até responder', async () => {
+    vi.useFakeTimers();
+    let n = 0;
+    const p = ilhaDoAcordar(async () => ++n >= 2, 5000, 60_000);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await p).toBe(true);
+    expect(n).toBe(2);
+    const nunca = ilhaDoAcordar(async () => false, 5000, 12_000);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await nunca).toBe(false);
+    vi.useRealTimers();
   });
 });

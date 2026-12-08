@@ -35,6 +35,10 @@ import org.json.JSONObject
  *
  * Os botões voltam por `IlhaReceptor`: "parar" vai ao JS (para a resposta da Ely), "cancelar" para o
  * timer no PC, "pronto"/"adiar" mexem no lembrete aqui mesmo.
+ *
+ * 08/12 (o dono: "tudo isso pra Hyper Island, até notificação normal"): a Ely falando (Pausar/Parar),
+ * montando tela, ouvindo (o tempo correndo), o PC ligando, o PC trabalhando e o pulo rápido dos
+ * avisos. Cada uma pode trazer o próprio link do toque, um prazo para sumir e um cronômetro que sobe.
  */
 internal object Ilha {
   const val ACAO = "expo.modules.notificacoes.ILHA_ACAO"
@@ -50,11 +54,14 @@ internal object Ilha {
     val id: String, val assunto: String, val titulo: String, val texto: String, val curto: String,
     val progresso: Int?, val fimEm: Long?, val acoes: List<Pair<String, String>>, val cor: Int,
     val modo: String, val foco: String?,
+    /** 08/12: o deep link do toque, o prazo para sumir sozinha e o início do cronômetro que sobe. */
+    val link: String? = null, val duracaoMs: Long? = null, val inicioEm: Long? = null,
   ) {
     fun json(): String = JSONObject().put("id", id).put("assunto", assunto).put("titulo", titulo).put("texto", texto).put("curto", curto)
       .put("progresso", progresso ?: JSONObject.NULL).put("fimEm", fimEm ?: JSONObject.NULL)
       .put("acoes", JSONArray(acoes.map { JSONObject().put("chave", it.first).put("rotulo", it.second) }))
-      .put("cor", String.format("#%06X", 0xFFFFFF and cor)).put("modo", modo).put("foco", foco ?: JSONObject.NULL).toString()
+      .put("cor", String.format("#%06X", 0xFFFFFF and cor)).put("modo", modo).put("foco", foco ?: JSONObject.NULL)
+      .put("link", link ?: JSONObject.NULL).put("duracaoMs", duracaoMs ?: JSONObject.NULL).put("inicioEm", inicioEm ?: JSONObject.NULL).toString()
 
     companion object {
       fun de(j: JSONObject) = Dados(
@@ -64,6 +71,9 @@ internal object Ilha {
         (j.optJSONArray("acoes") ?: JSONArray()).let { a -> (0 until a.length()).map { a.getJSONObject(it).let { o -> o.optString("chave") to o.optString("rotulo") } } },
         runCatching { Color.parseColor(j.optString("cor")) }.getOrDefault(Color.parseColor("#C9A25B")),
         j.optString("modo", "auto"), if (j.isNull("foco")) null else j.optString("foco"),
+        if (j.isNull("link")) null else j.optString("link").takeIf { it.startsWith("elysium://") },
+        if (j.isNull("duracaoMs")) null else j.optLong("duracaoMs").takeIf { it > 0 },
+        if (j.isNull("inicioEm")) null else j.optLong("inicioEm").takeIf { it > 0 },
       )
       fun de(m: Map<String, Any?>) = de(JSONObject(m))
     }
@@ -74,6 +84,11 @@ internal object Ilha {
     "timer" to ("elysium_ilha_timer" to "Timers"),
     "lembrete" to ("elysium_ilha_lembrete" to "Lembretes chegando"),
     "arquivo" to ("elysium_ilha_arquivo" to "Arquivos PC ↔ celular"),
+    "fala" to ("elysium_ilha_fala" to "Ely falando"),
+    "tela" to ("elysium_ilha_tela" to "Telas da Ely"),
+    "ouvindo" to ("elysium_ilha_ouvindo" to "Ely ouvindo"),
+    "pc" to ("elysium_ilha_pc" to "PC"),
+    "aviso" to ("elysium_ilha_aviso" to "Avisos rápidos"),
   )
 
   private fun canal(c: Context, assunto: String): String {
@@ -112,7 +127,8 @@ internal object Ilha {
   fun mostrar(c: Context, d: Dados): Boolean {
     val nm = c.getSystemService(NotificationManager::class.java)
     val canalId = canal(c, d.assunto)
-    val abrir = PendingIntent.getActivity(c, numero(d.id), Intent(Intent.ACTION_VIEW, Uri.parse(if (d.assunto == "ely") "elysium://chat" else "elysium://hoje")).setPackage(c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    val destino = d.link ?: when (d.assunto) { "ely", "fala", "ouvindo", "tela" -> "elysium://chat"; "pc" -> "elysium://pc"; else -> "elysium://hoje" }
+    val abrir = PendingIntent.getActivity(c, numero(d.id), Intent(Intent.ACTION_VIEW, Uri.parse(destino)).setPackage(c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     val b = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(c, canalId) else @Suppress("DEPRECATION") Notification.Builder(c))
       .setSmallIcon(R.drawable.elysium_ilha)
@@ -120,17 +136,24 @@ internal object Ilha {
       .setColor(d.cor)
       .setContentTitle(d.titulo)
       .setContentText(d.texto)
-      .setSubText(if (d.assunto == "ely") "Ely" else null)
+      .setSubText(when (d.assunto) { "ely", "fala", "ouvindo", "tela" -> "Ely"; "pc" -> "PC"; else -> null })
       .setOnlyAlertOnce(true)
-      .setOngoing(d.assunto != "lembrete")
+      // O pulo do aviso e o "pronto" com prazo saem com o deslizar; o resto fica enquanto vale.
+      .setOngoing(d.assunto != "lembrete" && d.assunto != "aviso" && d.duracaoMs == null)
+      .setAutoCancel(d.assunto == "aviso" || d.duracaoMs != null)
       .setContentIntent(abrir)
-      .setCategory(when (d.assunto) { "arquivo" -> Notification.CATEGORY_PROGRESS; "timer" -> "stopwatch"; "lembrete" -> Notification.CATEGORY_REMINDER; else -> Notification.CATEGORY_STATUS })
+      .setCategory(when (d.assunto) { "arquivo" -> Notification.CATEGORY_PROGRESS; "timer" -> "stopwatch"; "lembrete" -> Notification.CATEGORY_REMINDER; "aviso" -> Notification.CATEGORY_EVENT; else -> Notification.CATEGORY_STATUS })
     if (d.progresso != null) b.setProgress(100, d.progresso.coerceIn(0, 100), d.progresso < 0)
     if (d.fimEm != null) {
       b.setWhen(d.fimEm).setShowWhen(true).setUsesChronometer(true)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) b.setChronometerCountDown(true)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter((d.fimEm - System.currentTimeMillis() + 5_000).coerceAtLeast(5_000))
+    } else if (d.inicioEm != null) {
+      // O tempo correndo para cima (ouvindo, o PC ligando).
+      b.setWhen(d.inicioEm).setShowWhen(true).setUsesChronometer(true)
     }
+    val prazo = d.duracaoMs ?: if (d.assunto == "aviso") 6_500L else null
+    if (prazo != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(prazo)
     val acoes = d.acoes.map { acao(c, d, it.first, it.second) }
     acoes.forEach { b.addAction(it) }
 
@@ -222,8 +245,9 @@ class IlhaReceptor : BroadcastReceiver() {
         if (i.getBooleanExtra("encerrar", false)) { Ilha.encerrar(app, id); return }
         val modo = app.getSharedPreferences("elysium_ilha", Context.MODE_PRIVATE).getString("modo", "auto") ?: "auto"
         if (modo == "desligado") return
-        Ilha.mostrar(app, Ilha.Dados(id, "ely", i.getStringExtra("titulo") ?: "Ely", i.getStringExtra("texto") ?: "", i.getStringExtra("curto") ?: "",
-          null, null, emptyList(), Color.parseColor("#C9A25B"), modo, i.getStringExtra("foco")))
+        Ilha.mostrar(app, Ilha.Dados(id, i.getStringExtra("assunto") ?: "ely", i.getStringExtra("titulo") ?: "Ely", i.getStringExtra("texto") ?: "", i.getStringExtra("curto") ?: "",
+          null, null, emptyList(), Color.parseColor("#C9A25B"), modo, i.getStringExtra("foco"),
+          inicioEm = i.getLongExtra("inicioEm", 0L).takeIf { it > 0 }))
       }
       Ilha.ACAO -> {
         val id = i.getStringExtra("id") ?: return
@@ -244,8 +268,8 @@ class IlhaReceptor : BroadcastReceiver() {
             }.start()
           }
           else -> Ilha.aoAcao?.invoke(id, chave) ?: run {
-            // O JS não está de pé (app fechado): abre o app, que trata o pedido.
-            if (chave == "parar") Ilha.encerrar(app, id)
+            // O JS não está de pé (app fechado): nada a parar — a ilha só sai.
+            if (chave == "parar" || chave == "cancelar_escuta" || chave == "enviar") Ilha.encerrar(app, id)
           }
         }
       }

@@ -11,6 +11,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  *    Update do Android 16/17. Sem a liberação da Xiaomi, sai a notificação normal;
  *  - "hyperbridge": sem o JSON da Xiaomi — o HyperBridge monta a ilha pelo tradutor do ELYSIUM;
  *  - "simples": só a notificação viva; "desligado": nada.
+ *
+ * 08/12 (o dono: "gerar tela, a Ely falar e tudo mais… até notificação normal"): a Ely falando,
+ * montando tela, ouvindo, o PC ligando, a Ely trabalhando NO PC e o pulo rápido dos avisos.
  */
 
 export type ModoIlha = 'auto' | 'hyperbridge' | 'simples' | 'desligado';
@@ -21,7 +24,7 @@ export const MODOS_DA_ILHA: { id: ModoIlha; rotulo: string; dica: string }[] = [
   { id: 'desligado', rotulo: 'Desligado', dica: 'Nada disso.' },
 ];
 
-export type AssuntoIlha = 'ely' | 'timer' | 'lembrete' | 'arquivo';
+export type AssuntoIlha = 'ely' | 'timer' | 'lembrete' | 'arquivo' | 'fala' | 'tela' | 'ouvindo' | 'pc' | 'aviso';
 export type DadosIlha = {
   id: string;
   assunto: AssuntoIlha;
@@ -36,6 +39,12 @@ export type DadosIlha = {
   acoes?: { chave: string; rotulo: string }[];
   /** A cor da Ely (do tema); padrão o dourado. */
   cor?: string;
+  /** 08/12: o toque abre aqui (`elysium://…`); sem ele, o padrão do assunto. */
+  link?: string | null;
+  /** Some sozinha depois disto (o pulo do aviso, o "pronto"). */
+  duracaoMs?: number | null;
+  /** O tempo correndo para cima desde aqui (ouvindo, o PC ligando). */
+  inicioEm?: number | null;
 };
 
 type Nativo = {
@@ -89,6 +98,9 @@ export function montarFoco(d: DadosIlha, agora = Date.now()): string {
   const grande: Record<string, unknown> = { imageTextInfoLeft: esquerda };
   if (d.fimEm) {
     grande.sameWidthDigitInfo = { timerInfo: { timerType: -1, timerWhen: d.fimEm, timerTotal: agora, timerSystemCurrent: agora }, showHighlightColor: true };
+  } else if (d.inicioEm) {
+    // timerType 1 = contando para cima (o HyperIsland-ToolKit usa `TimerInfo(1, inicio, inicio, inicio)`).
+    grande.sameWidthDigitInfo = { timerInfo: { timerType: 1, timerWhen: d.inicioEm, timerTotal: d.inicioEm, timerSystemCurrent: agora } };
   } else if (typeof d.progresso === 'number' && d.progresso >= 0) {
     grande.progressTextInfo = { progressInfo: { progress: Math.round(d.progresso), colorReach: d.cor ?? corAtual, colorUnReach: '#33FFFFFF' } };
   } else {
@@ -99,9 +111,10 @@ export function montarFoco(d: DadosIlha, agora = Date.now()): string {
     business: d.assunto,
     updatable: true,
     ticker: `${d.titulo}${d.curto ? ` · ${d.curto}` : ''}`.slice(0, 40),
-    enableFloat: d.assunto === 'lembrete',
-    islandFirstFloat: d.assunto === 'lembrete',
-    timeout: d.assunto === 'ely' ? 10 : 720,
+    // O lembrete chegando e o aviso "pulam" (a ilha abre sozinha por um instante).
+    enableFloat: d.assunto === 'lembrete' || d.assunto === 'aviso',
+    islandFirstFloat: d.assunto === 'lembrete' || d.assunto === 'aviso',
+    timeout: d.assunto === 'aviso' ? 1 : d.assunto === 'ely' || d.assunto === 'fala' || d.assunto === 'ouvindo' || d.assunto === 'pc' ? 10 : 720,
     param_island: { islandProperty: 1, bigIslandArea: grande, smallIslandArea: { picInfo: { type: 1, pic: PIC } } },
     baseInfo: { type: 2, title: d.titulo, content: d.texto },
   };
@@ -117,12 +130,14 @@ export function mostrarIlha(d: DadosIlha): boolean {
   try {
     return nativo!.ilhaMostrar({
       ...d, progresso: d.progresso ?? null, fimEm: d.fimEm ?? null, acoes: d.acoes ?? [], cor: d.cor ?? corAtual,
+      link: d.link ?? null, duracaoMs: d.duracaoMs ?? null, inicioEm: d.inicioEm ?? null,
       modo: modoAtual, foco: modoAtual === 'auto' ? montarFoco(d) : null,
     });
   } catch { return false; }
 }
 
 export function encerrarIlha(id: string): void {
+  if (id === 'ely') elyNaIlhaAgora = false;
   try { nativo?.ilhaEncerrar(id); } catch { /* sem ilha */ }
 }
 
@@ -130,7 +145,7 @@ export function encerrarIlha(id: string): void {
 export function agendarIlha(d: DadosIlha, quando: number): void {
   if (!TEM_ILHA || modoAtual === 'desligado') return;
   try {
-    nativo!.ilhaAgendar({ ...d, progresso: null, fimEm: d.fimEm ?? null, acoes: d.acoes ?? [], cor: d.cor ?? corAtual, modo: modoAtual, foco: modoAtual === 'auto' ? montarFoco(d) : null }, quando);
+    nativo!.ilhaAgendar({ ...d, progresso: null, fimEm: d.fimEm ?? null, acoes: d.acoes ?? [], cor: d.cor ?? corAtual, link: d.link ?? null, duracaoMs: d.duracaoMs ?? null, inicioEm: null, modo: modoAtual, foco: modoAtual === 'auto' ? montarFoco(d) : null }, quando);
   } catch { /* sem ilha */ }
 }
 
@@ -163,15 +178,19 @@ export function elyNaIlha(inicioMs: number | null, agora: number): boolean {
   return inicioMs !== null && agora - inicioMs >= 3000;
 }
 
-/** O texto da ilha da Ely pela etapa do pedido. Pura. */
-export function textoDaEly(etapa: { fase: string; texto?: string } | null): { texto: string; curto: string } {
+/** O texto da ilha da Ely pela etapa do pedido. Pura. 08/12: com a tela sendo montada, diz isso. */
+export function textoDaEly(etapa: { fase: string; texto?: string } | null, montandoTela = false): { texto: string; curto: string } {
+  if (montandoTela) return { texto: 'Montando a tela…', curto: 'Tela…' };
   if (etapa?.fase === 'trabalhando' && etapa.texto) return { texto: etapa.texto, curto: etapa.texto.split(/\s+/)[0].slice(0, 10) };
   if (etapa?.fase === 'reconectando') return { texto: 'Reconectando ao PC…', curto: 'PC…' };
   return { texto: 'Pensando na sua pergunta…', curto: 'Ely…' };
 }
 
+/** A ilha da Ely do próprio pedido está de pé (o PC trabalhando não duplica). */
+let elyNaIlhaAgora = false;
 export function ilhaDaEly(etapa: { fase: string; texto?: string } | null): void {
-  const t = textoDaEly(etapa);
+  const t = textoDaEly(etapa, telaMontando);
+  elyNaIlhaAgora = true;
   mostrarIlha({ id: 'ely', assunto: 'ely', titulo: 'Ely', texto: t.texto, curto: t.curto, acoes: [{ chave: 'parar', rotulo: 'Parar' }] });
 }
 
@@ -229,6 +248,85 @@ export function ilhaDeArquivo(nome: string, sentido: 'baixando' | 'enviando'): {
   };
 }
 
+// ── 08/12: a Ely falando ─────────────────────────────────────────────────────────────────────
+
+export type EstadoDaFala = { falando: boolean; pausada: boolean; trecho: string; parte: number; total: number };
+
+/** A ilha da fala pelo estado da voz (`falar.ts`); null = calou. Pura. */
+export function dadosDaFala(e: EstadoDaFala): DadosIlha | null {
+  if (!e.falando) return null;
+  const parte = e.total > 1 ? ` · ${e.parte} de ${e.total}` : '';
+  return {
+    id: 'fala', assunto: 'fala', titulo: e.pausada ? 'Ely (pausada)' : 'Ely falando', texto: `${e.trecho || '…'}${parte}`.slice(0, 160),
+    curto: e.pausada ? 'Pausa' : 'Falando',
+    acoes: [e.pausada ? { chave: 'retomar', rotulo: 'Continuar' } : { chave: 'pausar', rotulo: 'Pausar' }, { chave: 'parar', rotulo: 'Parar' }],
+  };
+}
+export function ilhaDaFala(e: EstadoDaFala): void {
+  const d = dadosDaFala(e);
+  if (d) mostrarIlha(d); else encerrarIlha('fala');
+}
+
+// ── a Ely montando tela ─────────────────────────────────────────────────────────────────────
+
+let telaMontando = false;
+/** Um frame `ui` do PC: gerando → "Montando a tela…"; pronta → "Tela pronta" por 8 s; falhou → some. */
+export function dadosDaTela(f: { gerando?: boolean; programa?: string | null; falhou?: boolean; cancelada?: boolean }): DadosIlha | null {
+  if (f.gerando) return { id: 'tela', assunto: 'tela', titulo: 'Ely', texto: 'Montando a tela…', curto: 'Tela…', progresso: -1 };
+  if (f.programa) return { id: 'tela', assunto: 'tela', titulo: 'Tela pronta', texto: 'Toque para ver no chat.', curto: 'Pronta', duracaoMs: 8000 };
+  return null;
+}
+export function ilhaDaTela(f: { gerando?: boolean; programa?: string | null; falhou?: boolean; cancelada?: boolean }): void {
+  telaMontando = !!f.gerando;
+  const d = dadosDaTela(f);
+  if (d) mostrarIlha(d); else encerrarIlha('tela');
+}
+
+// ── a Ely ouvindo (modo live, pedido por voz) ───────────────────────────────────────────────
+
+export function ilhaDeEscuta(ouvindo: boolean, inicio = Date.now()): void {
+  if (!ouvindo) { encerrarIlha('ouvindo'); return; }
+  mostrarIlha({ id: 'ouvindo', assunto: 'ouvindo', titulo: 'Ely ouvindo', texto: 'Pode falar…', curto: 'Ouvindo', inicioEm: inicio, acoes: [{ chave: 'cancelar_escuta', rotulo: 'Cancelar' }] });
+}
+
+// ── o PC ligando (o "Abrir no PC") ──────────────────────────────────────────────────────────
+
+/**
+ * Depois do "acordar": "Ligando o PC…" com o tempo correndo, sondando a cada `cada` ms até `ate`.
+ * Respondeu → "PC pronto" por 5 s; não → "O PC não respondeu" por 6 s. Devolve se ligou.
+ */
+export async function ilhaDoAcordar(sondar: () => Promise<boolean>, cada = 5000, ate = 180_000): Promise<boolean> {
+  const inicio = Date.now();
+  mostrarIlha({ id: 'acordar', assunto: 'pc', titulo: 'Ligando o PC…', texto: 'O ELYSIUM está abrindo no PC.', curto: 'PC…', inicioEm: inicio, link: 'elysium://pc' });
+  while (Date.now() - inicio < ate) {
+    await new Promise((r) => setTimeout(r, cada));
+    if (await sondar().catch(() => false)) {
+      mostrarIlha({ id: 'acordar', assunto: 'pc', titulo: 'PC pronto', texto: 'O ELYSIUM do PC respondeu.', curto: 'Pronto', duracaoMs: 5000, link: 'elysium://pc' });
+      return true;
+    }
+  }
+  mostrarIlha({ id: 'acordar', assunto: 'pc', titulo: 'O PC não respondeu', texto: 'Confira se ele está ligado e com internet.', curto: '!', duracaoMs: 6000, link: 'elysium://pc' });
+  return false;
+}
+
+// ── a Ely trabalhando NO PC (frame `pc.trabalhando`) ───────────────────────────────────────
+
+let inicioDoPc: number | null = null;
+/** O que a Ely faz no PC. Com a ilha do próprio pedido de pé, não duplica. null = terminou. */
+export function ilhaDoPc(texto: string | null, agora = Date.now()): boolean {
+  if (!texto) { if (inicioDoPc !== null) encerrarIlha('pc'); inicioDoPc = null; return false; }
+  if (elyNaIlhaAgora) return false;
+  inicioDoPc ??= agora;
+  return mostrarIlha({ id: 'pc', assunto: 'pc', titulo: 'Ely no PC', texto: texto.slice(0, 80), curto: texto.split(/\s+/)[0].slice(0, 10), inicioEm: inicioDoPc, link: 'elysium://pc' });
+}
+
+// ── o pulo rápido dos avisos (a notificação normal fica na gaveta) ─────────────────────────
+
+export function pularNaIlha(e: { id: string; titulo: string; corpo: string; link?: string | null }): void {
+  const titulo = e.titulo.trim().slice(0, 40) || 'ELYSIUM';
+  mostrarIlha({ id: `aviso:${e.id}`, assunto: 'aviso', titulo, texto: e.corpo.trim().slice(0, 160), curto: titulo.slice(0, 12), duracaoMs: 6500, link: e.link ?? 'elysium://inicio' });
+}
+
 // ── o teste (Ajustes) ──────────────────────────────────────────────────────────────────────
 
 /** Dispara as três de exemplo: a Ely 8 s, um timer de 1 min e um arquivo de 10 s. */
@@ -239,6 +337,14 @@ export function testarIlha(): void {
   const a = ilhaDeArquivo('teste.pdf', 'baixando');
   let f = 0;
   const t = setInterval(() => { f += 0.1; if (f >= 1) { clearInterval(t); a.fim(true); } else a.progresso(f); }, 1000);
+  // 08/12: as novas, uma depois da outra (a ilha mostra uma por vez).
+  setTimeout(() => pularNaIlha({ id: 'teste', titulo: 'Aviso de teste', corpo: 'Assim chega um aviso do PC.' }), 1500);
+  setTimeout(() => mostrarIlha({ ...dadosDaFala({ falando: true, pausada: false, trecho: 'Teste: assim aparece a Ely falando.', parte: 1, total: 1 })!, id: 'teste:fala' }), 3000);
+  setTimeout(() => encerrarIlha('teste:fala'), 9000);
+  setTimeout(() => mostrarIlha({ ...dadosDaTela({ gerando: true })!, id: 'teste:tela' }), 4500);
+  setTimeout(() => mostrarIlha({ ...dadosDaTela({ programa: 'x' })!, id: 'teste:tela' }), 10_000);
+  setTimeout(() => mostrarIlha({ id: 'teste:pc', assunto: 'pc', titulo: 'Ligando o PC…', texto: 'Teste: o PC ligando.', curto: 'PC…', inicioEm: Date.now() }), 6000);
+  setTimeout(() => encerrarIlha('teste:pc'), 16_000);
 }
 
 // ── o tradutor do HyperBridge ──────────────────────────────────────────────────────────────
@@ -265,6 +371,17 @@ export function tradutoresHyperBridge(pacote = 'com.zak.elysium.m'): { nome: str
       { mode: 'STANDARD', text_slot: texto, progress_slot: { type: 'TIMER', timer_start_mode: 'NOTIFICATION_TIMESTAMP', timer_direction: 'COUNT_DOWN' }, action_slots: [botao(0), botao(1)] }),
     base('ely', 'Ely trabalhando', 200, { channel_id: 'elysium_ilha_ely' },
       { mode: 'STANDARD', text_slot: texto, action_slots: [botao(0)] }),
+    // 08/12: as novas.
+    base('fala', 'Ely falando', 210, { channel_id: 'elysium_ilha_fala' },
+      { mode: 'STANDARD', text_slot: texto, action_slots: [botao(0), botao(1)] }),
+    base('tela', 'Telas da Ely', 205, { channel_id: 'elysium_ilha_tela' },
+      { mode: 'STANDARD', text_slot: texto }),
+    base('ouvindo', 'Ely ouvindo', 260, { channel_id: 'elysium_ilha_ouvindo' },
+      { mode: 'STANDARD', text_slot: texto, progress_slot: { type: 'TIMER', timer_start_mode: 'NOTIFICATION_TIMESTAMP', timer_direction: 'COUNT_UP' }, action_slots: [botao(0)] }),
+    base('pc', 'PC', 190, { channel_id: 'elysium_ilha_pc' },
+      { mode: 'STANDARD', text_slot: texto, progress_slot: { type: 'TIMER', timer_start_mode: 'NOTIFICATION_TIMESTAMP', timer_direction: 'COUNT_UP' } }),
+    base('aviso', 'Avisos rápidos', 180, { channel_id: 'elysium_ilha_aviso' },
+      { mode: 'STANDARD', text_slot: texto }),
   ];
   return lista.map((t) => ({ nome: `elysium-${t.id.split('.').pop()}.json`, json: JSON.stringify(t, null, 2) }));
 }

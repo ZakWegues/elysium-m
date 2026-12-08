@@ -1205,6 +1205,21 @@ const POWER_BUTTONS: { op: PowerOperation; label: string; icon: keyof typeof Fea
 
 function PainelEnergia({ pairing, onError }: { pairing: Pairing; onError: ErrorHandler }) {
   const { palette, tokens } = useTheme();
+  const [ligandoOllama, setLigandoOllama] = useState(false);
+
+  /** 08/12: o PC não liga mais o Ollama sozinho (abria a janela dele no meio do jogo) — é por aqui. */
+  async function ligarOllama() {
+    setLigandoOllama(true);
+    try {
+      const r = await callRpc(pairing, 'system.saude.consertar', { item: 'ollama' }, { timeoutMs: 30000 });
+      haptica.sucesso();
+      Alert.alert('Ollama', r.message);
+    } catch (err) {
+      onError(err, 'Não consegui ligar o Ollama');
+    } finally {
+      setLigandoOllama(false);
+    }
+  }
 
   async function power(op: PowerOperation, label: string, warn: string) {
     haptica.aviso();
@@ -1240,6 +1255,7 @@ function PainelEnergia({ pairing, onError }: { pairing: Pairing; onError: ErrorH
         })}
       </View>
       <Dica texto="Agendar para mais tarde fica no card Energia da Início." />
+      <Button variant="secondary" title="Ligar o Ollama" onPress={ligarOllama} loading={ligandoOllama} />
       <Button
         variant="ghost"
         title="Cancelar desligamento agendado"

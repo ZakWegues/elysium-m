@@ -40,10 +40,11 @@ export function CartaoIlha({ pairing }: { pairing: Pairing }) {
   async function exportar() {
     try {
       let pasta = '';
-      for (const t of tradutoresHyperBridge()) {
+      const lista = tradutoresHyperBridge();
+      for (const t of lista) {
         pasta = await salvarNoCelular(t.nome, 'application/json', fromByteArray(new TextEncoder().encode(t.json)));
       }
-      Alert.alert('Tradutores salvos', `4 arquivos em "${pasta}". No HyperBridge: Design → Tradutores → Importar, um de cada vez.`);
+      Alert.alert('Tradutores salvos', `${lista.length} arquivos em "${pasta}". No HyperBridge: Design → Tradutores → Importar, um de cada vez.`);
     } catch (e) {
       Alert.alert('Não deu para salvar', String((e as Error)?.message ?? e));
     }

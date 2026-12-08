@@ -11,6 +11,7 @@ import type { Entrega } from './rpc';
 import { receberFrameEstado } from './estadoPc';
 import { receberFrameModo } from './modo';
 import { receberFramePomodoro } from './pomodoro';
+import { ilhaDoPc } from './ilha';
 import { receberMailboxNovo } from './mailboxAviso';
 import { receberNotifFrame } from './notifFrame';
 import { AuthError } from './http';
@@ -379,6 +380,10 @@ export function openVoiceConnection(
       receberNotifFrame(data as Record<string, unknown>, pegarPairing());
     } else if (data.type === 'modo') {
       receberFrameModo(data as Record<string, unknown>);
+    } else if (data.type === 'pc.trabalhando') {
+      // 08/12: o que a Ely faz NO PC agora ("Escrevendo…") — a Hyper Island mostra; null = acabou.
+      const texto = (data as { texto?: unknown }).texto;
+      ilhaDoPc(typeof texto === 'string' ? texto : null);
     } else if (data.type === 'pomodoro') {
       receberFramePomodoro(data as Record<string, unknown>);
     } else if (data.type === 'error') {

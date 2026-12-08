@@ -98,6 +98,11 @@ function publicar(mudanca: Partial<EstadoFala>) {
   ouvintes.forEach(fn => fn(estado));
 }
 export function estadoDaFala(): EstadoFala { return estado; }
+/** 08/12: quem acompanha a fala fora do React (a Hyper Island). */
+export function ouvirFala(fn: (e: EstadoFala) => void): () => void {
+  ouvintes.add(fn);
+  return () => { ouvintes.delete(fn); };
+}
 export function useFala(): EstadoFala {
   const [e, setE] = useState(estado);
   useEffect(() => {

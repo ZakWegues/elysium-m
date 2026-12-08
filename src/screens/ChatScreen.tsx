@@ -60,7 +60,7 @@ import * as Clipboard from 'expo-clipboard';
 import { avisarTokenRecusado } from '../lib/erroRpc';
 import { sincronizarModo, trocarModo, useModo } from '../lib/modo';
 import type { ModoDaLista } from '../lib/rpc';
-import { encerrarIlha, ilhaDaEly, useAcaoDaIlha } from '../lib/ilha';
+import { encerrarIlha, ilhaDaEly, ilhaDaTela, ilhaDeEscuta, useAcaoDaIlha } from '../lib/ilha';
 
 
 /** 31/10: 'pedir' = ainda não autorizado; o pedido do sistema só aparece ao tocar no microfone. */
@@ -383,6 +383,8 @@ export default function ChatScreen({
       });
     }, setConexao, (f) => {
       // 22/10 (Fase 4): a tela inteligente da resposta — acha a bolha pelo id do pedido.
+      // 08/12: e a Hyper Island acompanha ("Montando a tela…" → "Tela pronta").
+      ilhaDaTela(f);
       setMessages((prev) => {
         const novas = aplicarUi(prev, f);
         diagTela(`frame ui ${f.programa ? `programa ${f.programa.length} chars` : f.gerando ? 'gerando' : f.cancelada ? 'cancelada' : 'falhou'} ${novas === prev ? 'SEM BOLHA (id ' + f.id.slice(-6) + ')' : 'na bolha'}`);
@@ -556,6 +558,8 @@ export default function ChatScreen({
   }, [sending, etapa]);
   useAcaoDaIlha((id, chave) => {
     if (id === 'ely' && chave === 'parar') { pararResposta(); encerrarIlha('ely'); }
+    // 08/12: "Cancelar" na ilha da escuta (modo live, pedido por voz).
+    if (id === 'ouvindo' && chave === 'cancelar_escuta') { cancelarTurno(); encerrarIlha('ouvindo'); }
   });
 
   /**
@@ -1061,6 +1065,8 @@ export default function ChatScreen({
   async function gravarAteSilencio(): Promise<{ uri: string | null; niveis: number[]; inicio: number; primeiraFalaEm: number | null; fim: number; motivo: MotivoParada }> {
     await comecarGravacao(recorder);
     const inicio = Date.now();
+    // 08/12: "Ely ouvindo" com o tempo correndo na Hyper Island (com o app no fundo, no live).
+    ilhaDeEscuta(true, inicio);
     let falou = false;
     let ultimaVoz = 0;
     let primeiraFalaEm: number | null = null;
@@ -1082,6 +1088,7 @@ export default function ChatScreen({
         if (agora - inicio > TETO_GRAVACAO_MS) { motivo = 'teto'; break; }
       }
     } finally {
+      ilhaDeEscuta(false);
       try { await recorder.stop(); } catch { /* já parado */ }
     }
     return { uri: falou && turnoRef.current ? recorder.uri : null, niveis, inicio, primeiraFalaEm, fim: Date.now(), motivo };
