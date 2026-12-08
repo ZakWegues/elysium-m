@@ -4,7 +4,7 @@ import {
   Familia, FamiliaEscolha, Palette, ThemeName,
 } from './palettes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { spacing, radii, fontSize, fontWeight, shadow } from './tokens';
+import { spacing, radii, RAIOS_SOFT_GLASS, fontSize, fontWeight, shadow } from './tokens';
 import { useFontes } from './fontes';
 import { FUNDO_PADRAO, lerFundo, type Fundo } from './fundo';
 
@@ -24,7 +24,7 @@ type ThemeContextValue = {
   familia: FamiliaEscolha;
   /** Igual a `familia` desde que o `auto` saiu (29/10); fica pelo nome que as telas usam. */
   familiaResolvida: Familia;
-  tokens: { spacing: typeof spacing; radii: typeof radii; fontSize: typeof fontSize; fontWeight: typeof fontWeight; shadow: typeof shadow };
+  tokens: { spacing: typeof spacing; radii: Record<keyof typeof radii, number>; fontSize: typeof fontSize; fontWeight: typeof fontWeight; shadow: typeof shadow };
   setTheme: (name: ThemeName) => void;
   setFamilia: (familia: FamiliaEscolha) => void;
   fundo: Fundo;
@@ -96,7 +96,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     palette,
     familia,
     familiaResolvida: familia,
-    tokens: { spacing, radii, fontSize, fontWeight, shadow },
+    // 07/12: o Soft Glass (HyperOS 4) tem os cantos mais redondos.
+    tokens: { spacing, radii: familia === 'glass' ? RAIOS_SOFT_GLASS : radii, fontSize, fontWeight, shadow },
     setTheme,
     setFamilia,
     fundo,

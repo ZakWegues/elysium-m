@@ -449,9 +449,13 @@ class BolhaServico : Service() {
     orbe?.energia = 0.7f
     val enderecos = Config.enderecos(this)
     val token = Config.token(this)
+    // 07/12: pedido que demora (mais de 3 s) aparece na Hyper Island, como no app.
+    val ilha = Runnable { ilha(true) }
+    principal.postDelayed(ilha, 3000)
     fio.execute {
       val r = if (enderecos.isEmpty() || token.isEmpty()) null else Rede.pedir(enderecos, token, t, voz)
       principal.post {
+        principal.removeCallbacks(ilha); ilha(false)
         if (meu != pedidoAtual) return@post
         orbe?.energia = 0f
         if (r == null) {
@@ -467,6 +471,17 @@ class BolhaServico : Service() {
         if (r.first.isNotBlank()) falar(r.second, token, r.first, meu)
       }
     }
+  }
+
+  /** A ilha "Ely pensando…" pelo módulo de notificações (broadcast explícito para o `IlhaReceptor`). */
+  private fun ilha(mostrar: Boolean) {
+    val i = Intent("expo.modules.notificacoes.ILHA_EXTERNA").setClassName(packageName, "expo.modules.notificacoes.IlhaReceptor").putExtra("id", "ely")
+    if (!mostrar) i.putExtra("encerrar", true)
+    else {
+      i.putExtra("titulo", "Ely").putExtra("texto", "Pensando na sua pergunta…").putExtra("curto", "Ely…")
+      i.putExtra("foco", """{"param_v2":{"protocol":1,"business":"ely","updatable":true,"ticker":"Ely pensando…","enableFloat":false,"islandFirstFloat":false,"param_island":{"islandProperty":1,"bigIslandArea":{"imageTextInfoLeft":{"type":1,"picInfo":{"type":1,"pic":"miui.focus.pic_ely"},"textInfo":{"title":"Ely"}},"imageTextInfoRight":{"type":2,"textInfo":{"title":"pensando…"}}},"smallIslandArea":{"picInfo":{"type":1,"pic":"miui.focus.pic_ely"}}},"baseInfo":{"type":2,"title":"Ely","content":"Pensando na sua pergunta…"}}}""")
+    }
+    runCatching { sendBroadcast(i) }
   }
 
   /** A resposta na voz neural do PC (nunca a voz do Android: "só a voz neural"). */

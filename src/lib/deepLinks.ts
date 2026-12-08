@@ -9,13 +9,13 @@ import * as Linking from 'expo-linking';
  * Mesma armadilha do compartilhamento: trata o app já aberto (evento) E o app aberto
  * pelo link (URL inicial) — o segundo é o caso real do widget com o app fechado.
  */
-export type Destino = 'busca' | 'chat' | 'pc' | 'rotinas' | 'inicio' | 'hoje' | 'falar' | 'tarefas' | 'musica' | 'clima';
+export type Destino = 'busca' | 'chat' | 'pc' | 'rotinas' | 'inicio' | 'hoje' | 'falar' | 'tarefas' | 'musica' | 'clima' | 'acordar';
 
 export function destinoDaUrl(url: string): Destino | null {
   try {
     const p = Linking.parse(url);
     const alvo = (p.hostname || p.path || '').replace(/^\/+|\/+$/g, '');
-    if (alvo === 'busca' || alvo === 'chat' || alvo === 'pc' || alvo === 'rotinas' || alvo === 'inicio' || alvo === 'hoje' || alvo === 'falar' || alvo === 'tarefas' || alvo === 'musica' || alvo === 'clima') return alvo;
+    if (alvo === 'busca' || alvo === 'chat' || alvo === 'pc' || alvo === 'rotinas' || alvo === 'inicio' || alvo === 'hoje' || alvo === 'falar' || alvo === 'tarefas' || alvo === 'musica' || alvo === 'clima' || alvo === 'acordar') return alvo;
     return null;
   } catch {
     return null;

@@ -103,7 +103,8 @@ export function GlassFill({
   const vidro = palette.familia === 'glass';
   // Com `alvo` (a barra de abas) o desfoque é forte em todos os temas: ela fica por cima das
   // telas, e com o mínimo da noite o texto que passa por baixo brigaria com os ícones.
-  const forca = vidro || alvo ?Math.min(90, Math.round(intensity * 1.2)) : BLUR_NOITE;
+  // 07/12 (Soft Glass): um pouco mais de desfoque — o fosco da HyperOS 4.
+  const forca = vidro ? Math.min(100, Math.round(intensity * 1.35)) : alvo ? Math.min(90, Math.round(intensity * 1.2)) : BLUR_NOITE;
 
   return (
     <>
@@ -128,20 +129,32 @@ export function GlassFill({
   );
 }
 
-/** O único brilho do vidro: um fio de 1 px no topo, mais forte no meio e sumindo nas pontas. */
+/**
+ * O brilho do vidro. 07/12 (Soft Glass, HyperOS 4): a "borda de luz" — o fio de 1 px no topo, mais
+ * forte, e uma luz macia logo abaixo dele que some em ~28 px (o vidro iluminado de cima).
+ */
 function FioDeLuz() {
   return (
-    <LinearGradient
-      colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']}
-      start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-      pointerEvents="none"
-      style={styles.fioTopo}
-    />
+    <>
+      <LinearGradient
+        colors={['rgba(255,255,255,0.07)', 'rgba(255,255,255,0)']}
+        start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}
+        pointerEvents="none"
+        style={styles.luzTopo}
+      />
+      <LinearGradient
+        colors={['rgba(255,255,255,0.04)', 'rgba(255,255,255,0.32)', 'rgba(255,255,255,0.04)']}
+        start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+        pointerEvents="none"
+        style={styles.fioTopo}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   fioTopo: { position: 'absolute', top: 0, left: 0, right: 0, height: 1 },
+  luzTopo: { position: 'absolute', top: 0, left: 0, right: 0, height: 28 },
 });
 
 /**

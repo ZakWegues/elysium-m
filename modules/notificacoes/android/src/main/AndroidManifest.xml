@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- 07/12: a Live Update do Android 16+ (notificação promovida, vai para o topo/a ilha). -->
+  <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
   <application>
     <service
       android:name="expo.modules.notificacoes.Escuta"
@@ -22,5 +24,28 @@
         android:name="android.appwidget.provider"
         android:resource="@xml/elysium_musica_info" />
     </receiver>
+    <!-- 07/12: os botões da ilha (Hyper Island), os alarmes dos lembretes e o pedido da bolha (Ilha.kt). -->
+    <receiver android:name="expo.modules.notificacoes.IlhaReceptor" android:exported="false" />
+    <!-- 07/12: os blocos da Central de Controle (Blocos.kt). -->
+    <service
+      android:name="expo.modules.notificacoes.BlocoFalar"
+      android:exported="true"
+      android:icon="@drawable/elysium_ilha"
+      android:label="Falar com a Ely"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+    <service
+      android:name="expo.modules.notificacoes.BlocoPc"
+      android:exported="true"
+      android:icon="@drawable/elysium_bloco_pc"
+      android:label="Abrir no PC"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
   </application>
 </manifest>

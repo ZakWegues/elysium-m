@@ -26,7 +26,9 @@ import { AlturaAvisosContext, FolgaDaBarraContext } from './src/lib/folgaBarra';
 import { AjustesProvider, AppBackground, BarraBlurProvider, BlurTargetProvider, GlassModal, SobreposicaoContext, TopoFlutuante } from './src/components/ui';
 import { CamadaEstouros, registrarToque } from './src/components/Estouros';
 import { IndicadorConexao } from './src/components/conexao/IndicadorConexao';
-import { acordarPc } from './src/lib/acordarPc';
+import { acordarPc, fraseDoAcordar } from './src/lib/acordarPc';
+import { corDaIlha, guardarChaveDosAtalhos } from './src/lib/ilha';
+import { chaveDoWidget } from './src/lib/chaveWidget';
 import { registrarPushSozinho } from './src/lib/pushNotifications';
 import { configurarBolha, coresDaBolha, retomarBolha, TEM_BOLHA } from './src/lib/bolhaFlutuante';
 import { diagTela } from './src/lib/telaDiag';
@@ -210,6 +212,9 @@ function AppInner() {
   // 01/12: a Ely flutuante — o nativo recebe os endereços do PC, o token e as cores do tema; ao voltar
   // ao app (depois de dar a permissão, ou se o Android derrubou o serviço) ela sobe de novo.
   const paletaBolha = palette;
+  // 07/12: a esfera da ilha na cor do tema, e a chave dos atalhos para o bloco "Falar com a Ely".
+  useEffect(() => { corDaIlha(palette.primary); }, [palette.primary]);
+  useEffect(() => { void chaveDoWidget().then(guardarChaveDosAtalhos).catch(() => {}); }, []);
   useEffect(() => {
     if (!pairing || !TEM_BOLHA) return;
     configurarBolha(pairing, coresDaBolha(paletaBolha));
@@ -518,6 +523,8 @@ function AppInner() {
     // 02/12: cada widget abre a sua página — música no player, clima na página de clima.
     else if (destino === 'musica') setPlayerOpen(true);
     else if (destino === 'clima') setClimaAberto(true);
+    // 07/12: o bloco "Abrir no PC" da Central de Controle.
+    else if (destino === 'acordar' && pairingRef.current) void acordarPc(pairingRef.current).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => {});
   }, []));
 
   // 31/10: Voltar do Android — Conversas volta ao Chat, as outras abas voltam à Início e só da

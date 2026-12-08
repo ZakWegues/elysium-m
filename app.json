@@ -3,7 +3,7 @@
     "name": "ELYSIUM-M",
     "slug": "neuroaxis-portal",
     "scheme": "elysium",
-    "version": "2.23.0",
+    "version": "2.24.0",
     "orientation": "portrait",
     "updates": {
       "url": "https://u.expo.dev/a9c62871-2d6d-4e05-b458-1e58655449b5",
@@ -27,14 +27,14 @@
     },
     "android": {
       "package": "com.zak.elysium.m",
-      "versionCode": 46,
+      "versionCode": 47,
       "adaptiveIcon": {
-        "backgroundColor": "#0a0c14",
+        "backgroundColor": "#e8d0a3",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
+      "predictiveBackGestureEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "android.permission.INTERNET",
@@ -87,7 +87,7 @@
           "enableBackgroundRecording": true
         }
       ],
-      "expo-notifications",
+      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#C9A25B" }],
       "expo-local-authentication",
       "./plugins/withReleaseSigning",
       "./plugins/withGradleMemory",

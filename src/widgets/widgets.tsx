@@ -23,8 +23,9 @@ const stark = (p: Palette) => p.familia === 'stark';
 function cartao(p: Palette) {
   return {
     height: 'match_parent' as const, width: 'match_parent' as const,
-    backgroundGradient: { from: c(corComAlfa(p.surface, 0.96)), to: c(corComAlfa(p.background, 0.96)), orientation: 'TL_BR' as const },
-    borderColor: c(stark(p) ? corComAlfa(p.primary, 0.45) : '#FFFFFF1A'),
+    // 07/12 (HyperOS 4): translúcido como os widgets do sistema, com a borda de luz mais clara.
+    backgroundGradient: { from: c(corComAlfa(p.surface, 0.8)), to: c(corComAlfa(p.background, 0.8)), orientation: 'TL_BR' as const },
+    borderColor: c(stark(p) ? corComAlfa(p.primary, 0.45) : '#FFFFFF26'),
     borderWidth: 1,
     borderRadius: stark(p) ? 18 : 26,
   };
@@ -276,7 +277,7 @@ export function WidgetClima({ p, t, cl }: { p: Palette; t: Tamanho; cl: ClimaWid
   const hora = new Date().getHours();
   const cond = condicaoDoTempo(cl.icone ?? '', cl.descricao ?? '', hora);
   const v = visualDoTempo(cond, cl.temperatura);
-  const fundo = { height: 'match_parent' as const, width: 'match_parent' as const, backgroundGradient: { from: c(v.de), to: c(v.para), orientation: 'TL_BR' as const }, borderRadius: 24 };
+  const fundo = { height: 'match_parent' as const, width: 'match_parent' as const, backgroundGradient: { from: c(v.de), to: c(v.para), orientation: 'TL_BR' as const }, borderRadius: 26, borderWidth: 1, borderColor: c('#FFFFFF2E') };
   const nHoras = t.colunas >= 4 ? 3 : t.colunas === 3 ? 2 : 0;
   const horas = (cl.horas ?? []).slice(0, nHoras);
   const estreita = t.colunas <= 2;

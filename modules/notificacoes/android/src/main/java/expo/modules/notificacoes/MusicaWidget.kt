@@ -26,10 +26,7 @@ import android.widget.RemoteViews
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.SecureRandom
 import java.util.concurrent.Executors
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * O widget de música nativo (01/12; refeito em 02/12). O dono: "só identifica que troquei a música
@@ -105,7 +102,7 @@ class MusicaWidget : AppWidgetProvider() {
       // O fundo na cor da capa vai pequeno (até 360 px de largura, mesma proporção) e a tela estica:
       // no tamanho real ele passava do limite do Android e a atualização inteira era recusada.
       val escala = minOf(1f, 360f / (largDp * d))
-      rv.setImageViewBitmap(R.id.em_fundo, fundo((largDp * d * escala).toInt(), (altDp * d * escala).toInt(), 24 * d * escala, cores))
+      rv.setImageViewBitmap(R.id.em_fundo, fundo((largDp * d * escala).toInt(), (altDp * d * escala).toInt(), 26 * d * escala, cores))
 
       // A capa cruza com a nova quando a faixa troca: vai no lado escondido do ViewFlipper.
       val chave = t?.let { "${it.titulo}\u0000${it.artista}" } ?: ""
@@ -243,7 +240,15 @@ class MusicaWidget : AppWidgetProvider() {
     private fun fundo(w: Int, h: Int, raio: Float, cores: Cores): Bitmap {
       val b = Bitmap.createBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
       val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), cores.de, cores.para, Shader.TileMode.CLAMP) }
-      Canvas(b).drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), raio, raio, p)
+      val tela = Canvas(b)
+      tela.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), raio, raio, p)
+      // 07/12 (HyperOS 4): a borda de luz — 1 px por dentro, clara no alto, sumindo embaixo.
+      val aro = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = maxOf(1f, w / 360f)
+        shader = LinearGradient(0f, 0f, 0f, h.toFloat(), Color.argb(80, 255, 255, 255), Color.argb(14, 255, 255, 255), Shader.TileMode.CLAMP)
+      }
+      val m = aro.strokeWidth / 2
+      tela.drawRoundRect(RectF(m, m, w - m, h - m), raio - m, raio - m, aro)
       return b
     }
 
@@ -257,37 +262,7 @@ class MusicaWidget : AppWidgetProvider() {
 
     // ── o PC ─────────────────────────────────────────────────────────────────
 
-    private val aleatorio = SecureRandom()
-    private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
-
-    private fun rpc(c: Context, metodo: String, params: JSONObject = JSONObject()): JSONObject? {
-      val prefs = c.getSharedPreferences("elysium_bolha", Context.MODE_PRIVATE)
-      val token = prefs.getString("token", "") ?: ""
-      val enderecos = (prefs.getString("enderecos", "") ?: "").split("\n").filter { it.isNotBlank() }
-      if (token.isEmpty()) return null
-      val corpo = JSONObject().put("method", metodo).put("params", params).toString().toByteArray()
-      for (base in enderecos) {
-        val con = runCatching { URL(base.trimEnd('/') + "/api/rpc").openConnection() as HttpURLConnection }.getOrNull() ?: continue
-        try {
-          con.connectTimeout = 3000; con.readTimeout = 8000
-          con.requestMethod = "POST"; con.doOutput = true
-          val s = System.currentTimeMillis() / 1000
-          val n = ByteArray(8).also { aleatorio.nextBytes(it) }.let(::hex)
-          val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(token.toByteArray(), "HmacSHA256")) }
-          con.setRequestProperty("X-Elysium-Assinatura", "v1:$s:$n:${hex(mac.doFinal("POST\n/api/rpc\n$s\n$n".toByteArray()))}")
-          con.setRequestProperty("Content-Type", "application/json")
-          con.setFixedLengthStreamingMode(corpo.size)
-          con.outputStream.use { it.write(corpo) }
-          if (con.responseCode == 200) return JSONObject(con.inputStream.bufferedReader().readText()).optJSONObject("result")
-          if (con.responseCode == 401) return null
-        } catch (_: Exception) {
-          // o próximo endereço
-        } finally {
-          con.disconnect()
-        }
-      }
-      return null
-    }
+    private fun rpc(c: Context, metodo: String, params: JSONObject = JSONObject()): JSONObject? = RedePc.rpc(c, metodo, params)
 
     private fun doPc(c: Context): Tocando? {
       val np = rpc(c, "spotify.nowPlaying")?.optJSONObject("nowPlaying") ?: return null

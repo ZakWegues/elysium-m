@@ -60,6 +60,7 @@ import * as Clipboard from 'expo-clipboard';
 import { avisarTokenRecusado } from '../lib/erroRpc';
 import { sincronizarModo, trocarModo, useModo } from '../lib/modo';
 import type { ModoDaLista } from '../lib/rpc';
+import { encerrarIlha, ilhaDaEly, useAcaoDaIlha } from '../lib/ilha';
 
 
 /** 31/10: 'pedir' = ainda não autorizado; o pedido do sistema só aparece ao tocar no microfone. */
@@ -539,6 +540,23 @@ export default function ChatScreen({
     voiceConnRef.current?.close();
     voiceConnRef.current = null;
   }
+
+  // 07/12: pedido que passa de 3 s aparece na Hyper Island ("Ely pesquisando…", com Parar) e some
+  // quando a resposta chega.
+  const inicioDoPedido = useRef<number | null>(null);
+  useEffect(() => {
+    if (!sending) {
+      if (inicioDoPedido.current !== null) encerrarIlha('ely');
+      inicioDoPedido.current = null;
+      return;
+    }
+    if (inicioDoPedido.current === null) inicioDoPedido.current = Date.now();
+    const t = setTimeout(() => ilhaDaEly(etapa), Math.max(0, 3000 - (Date.now() - inicioDoPedido.current)));
+    return () => clearTimeout(t);
+  }, [sending, etapa]);
+  useAcaoDaIlha((id, chave) => {
+    if (id === 'ely' && chave === 'parar') { pararResposta(); encerrarIlha('ely'); }
+  });
 
   /**
    * 23/10: "Ver como tela" e "Tentar de novo": o PC gera a tela desta resposta pelo WebSocket

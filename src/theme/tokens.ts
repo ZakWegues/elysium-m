@@ -17,6 +17,9 @@ export const radii = {
   full: 999,
 } as const;
 
+/** 07/12: os raios do Soft Glass — os cantos redondos da HyperOS 4. */
+export const RAIOS_SOFT_GLASS: Record<keyof typeof radii, number> = { sm: 14, md: 18, lg: 28, xl: 34, '2xl': 40, full: 999 };
+
 export const fontSize = {
   xs: 12,
   sm: 14,

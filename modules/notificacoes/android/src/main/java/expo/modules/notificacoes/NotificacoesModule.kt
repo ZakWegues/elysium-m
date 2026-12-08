@@ -65,5 +65,20 @@ class NotificacoesModule : Module() {
     Function("tocandoAgora") { Midia.ler(contexto) }
 
     Function("controlarMidia") { op: String -> Midia.controlar(contexto, op) }
+
+    // ── 07/12: a Hyper Island (Ilha.kt) ──────────────────────────────────────
+    Events("onIlhaAcao")
+    OnCreate { Ilha.aoAcao = { id, chave -> sendEvent("onIlhaAcao", mapOf("id" to id, "chave" to chave)) } }
+    OnDestroy { Ilha.aoAcao = null }
+
+    Function("ilhaMostrar") { dados: Map<String, Any?> -> Ilha.mostrar(contexto, Ilha.Dados.de(dados)) }
+    Function("ilhaEncerrar") { id: String -> Ilha.encerrar(contexto, id) }
+    Function("ilhaAgendar") { dados: Map<String, Any?>, quando: Double -> Ilha.agendar(contexto, Ilha.Dados.de(dados), quando.toLong()) }
+    Function("ilhaAgendadas") { Ilha.agendadas(contexto) }
+    Function("ilhaDiagnostico") { Ilha.diagnostico(contexto) }
+    /** O modo (auto/hyperbridge/simples/desligado) também vale para o pedido da bolha, que é nativo. */
+    Function("ilhaModo") { modo: String -> contexto.getSharedPreferences("elysium_ilha", Context.MODE_PRIVATE).edit().putString("modo", modo).apply() }
+    /** A chave dos atalhos (a do widget) para o bloco "Falar com a Ely". */
+    Function("guardarChaveDosAtalhos") { chave: String -> Ilha.guardarChave(contexto, chave) }
   }
 }

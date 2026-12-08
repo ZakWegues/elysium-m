@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cabecalhoAssinado } from './assinatura';
+import { ilhaDeArquivo } from './ilha';
 import { baseDeArquivo } from './tls';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
@@ -161,16 +162,19 @@ export async function baixarAnexo(
   const destino = arquivoNoCache(id, nome);
   if (destino.exists && (!tamanho || destino.size === tamanho)) return destino;
   if (destino.exists) destino.delete();
+  // 07/12: o download na Hyper Island (só os grandes, acima de 2 MB).
+  const ilha = tamanho > 2_000_000 ? ilhaDeArquivo(nome, 'baixando') : null;
   try {
     const urlRaw = `${baseDeArquivo(pc.baseUrl)}/api/mailbox/messages/${encodeURIComponent(id)}/raw`;
     const tarefa = File.createDownloadTask(urlRaw, destino, {
       headers: cabecalhoAssinado(pc.token, 'GET', urlRaw),
-      onProgress: ({ bytesWritten, totalBytes }) => { if (totalBytes > 0) aoProgresso?.(bytesWritten / totalBytes); },
+      onProgress: ({ bytesWritten, totalBytes }) => { if (totalBytes > 0) { aoProgresso?.(bytesWritten / totalBytes); ilha?.progresso(bytesWritten / totalBytes); } },
     });
     const f = await tarefa.downloadAsync();
-    if (f && f.exists && (f.size ?? 0) > 0) return f;
+    if (f && f.exists && (f.size ?? 0) > 0) { ilha?.fim(true); return f; }
     throw new Error('download vazio');
   } catch (e) {
+    ilha?.fim(false);
     if (!buscarBase64) throw e;
     // PC antigo: a rota crua não existe — o anexo vem em base64 (até 5 MB).
     const b64 = await buscarBase64();
@@ -244,12 +248,15 @@ export async function enviarArquivoGrande(
   if (!tamanho) throw new Error('Não deu para ler o tamanho do arquivo.');
   if (tamanho > LIMITE_ENVIO_PARA_O_PC) throw new Error('O arquivo passa de 500 MB.');
   const urlUp = urlDoUpload(baseDeArquivo(pc.baseUrl), nome, tipoDoArquivo(nome, tipo), opcoes);
+  // 07/12: o envio na Hyper Island (só os grandes, acima de 2 MB).
+  const ilha = tamanho > 2_000_000 ? ilhaDeArquivo(nome, 'enviando') : null;
   const tarefa = arquivo.createUploadTask(urlUp, {
     httpMethod: 'PUT',
     headers: { ...cabecalhoAssinado(pc.token, 'PUT', urlUp), 'Content-Type': 'application/octet-stream' },
     signal: opcoes.signal,
-    onProgress: ({ bytesSent, totalBytes }) => { if (totalBytes > 0) opcoes.aoProgresso?.(bytesSent / totalBytes); },
+    onProgress: ({ bytesSent, totalBytes }) => { if (totalBytes > 0) { opcoes.aoProgresso?.(bytesSent / totalBytes); ilha?.progresso(bytesSent / totalBytes); } },
   });
+  let deu = false;
   try {
     const r = await tarefa.uploadAsync();
     if (r.status === 404) throw new PcSemUploadGrande('O PC não tem o envio de arquivo grande.');
@@ -258,8 +265,10 @@ export async function enviarArquivoGrande(
     if (r.status < 200 || r.status >= 300) throw new Error(`O PC respondeu ${r.status}.`);
     const j = JSON.parse(r.body || '{}') as { id?: string };
     if (!j.id) throw new Error('Resposta estranha do PC.');
+    deu = true;
     return { id: j.id };
   } finally {
+    ilha?.fim(deu);
     tarefa.release();
   }
 }

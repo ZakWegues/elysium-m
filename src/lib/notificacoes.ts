@@ -1,5 +1,6 @@
 import { chavePorPc } from './pcAtivo';
 import { AppState, Platform } from 'react-native';
+import { agendarIlhasDosLembretes, ilhasDosTimers } from './ilha';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { loadPairing, Pairing, resolveActiveEndpoint } from './pairing';
@@ -244,6 +245,8 @@ export async function espelharLembretes(pairing: Pairing): Promise<void> {
   const { reminders } = await callRpc(pairing, 'reminders.list', {}, { timeoutMs: 8000 });
   const agora = Date.now();
   const alvo = (reminders as Reminder[]).filter(r => !r.firedAt && r.dueAt > agora + 15_000);
+  // 07/12: o lembrete chegando aparece na Hyper Island 10 min antes, contando.
+  agendarIlhasDosLembretes(alvo.map(r => ({ id: r.id, text: r.text, dueAt: r.dueAt })), agora);
   const antes = await lerLista(CHAVE_ESPELHADOS());
   const querendo = new Set(alvo.map(r => r.id));
 
@@ -281,6 +284,11 @@ export async function sincronizarNotificacoes(pairing?: Pairing | null): Promise
   let novas = 0;
   try { novas = await buscarEntregas(p); } catch (err) { console.log('[notificacoes] fila indisponível', (err as Error).message); }
   try { await espelharLembretes(p); } catch (err) { console.log('[notificacoes] lembretes indisponíveis', (err as Error).message); }
+  // 07/12: os timers vivos do PC na Hyper Island (contagem regressiva, com Cancelar).
+  try {
+    const { timers, agora: agoraPc } = await callRpc(p, 'timers.list', {}, { timeoutMs: 8000 });
+    ilhasDosTimers(timers, typeof agoraPc === 'number' ? agoraPc - Date.now() : 0);
+  } catch { /* PC sem timers */ }
   return { novas };
 }
 

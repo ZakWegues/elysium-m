@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as Application from 'expo-application';
+import { CartaoIlha } from '../components/hoje/CartaoIlha';
 import { SecaoAjustesPc } from './ajustes/SecaoAjustesPc';
 import AvisoAtualizacao from '../components/AvisoAtualizacao';
 import { versaoInstalada } from '../lib/atualizacao';
@@ -181,6 +182,7 @@ function SecaoConversa({ pairing }: { pairing: Pairing }) {
   return (
     <View style={{ gap: tokens.spacing.sm }}>
       <CartaoBolha />
+      <CartaoIlha pairing={pairing} />
       <CerebroHermes pairing={pairing} />
       <Text variant="subheading">Tamanho das respostas</Text>
       {estilos.map(o => {

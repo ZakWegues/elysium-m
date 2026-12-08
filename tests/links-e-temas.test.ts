@@ -57,7 +57,7 @@ describe("temas (design de 29/10)", () => {
     expect(d.rotulo).toBe("Dark — Campos Elísios");
     expect(d.fontes?.texto[500]).toBe("Manrope_500Medium");
     const g = getPalette("crepusculo", "glass");
-    expect(g.rotulo).toBe("Glass — Crepúsculo");
+    expect(g.rotulo).toBe("Soft Glass — Crepúsculo"); // 07/12: o Glass virou Soft Glass
     // A tinta do vidro é escura: nenhum canal acima de 128.
     const [r, gg, bb] = g.glassSurface.match(/\d+/g)!.map(Number);
     expect(Math.max(r, gg, bb)).toBeLessThan(128);

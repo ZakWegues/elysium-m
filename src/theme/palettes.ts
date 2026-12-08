@@ -14,7 +14,8 @@ export type FamiliaEscolha = Familia;
 /** Nome de cada família na tela. */
 export const ROTULO_FAMILIA: Record<Familia, string> = {
   dark: 'Dark',
-  glass: 'Glass',
+  // 07/12: o Glass virou Soft Glass (o vidro fosco quente da HyperOS 4).
+  glass: 'Soft Glass',
   stark: 'Stark',
 };
 
@@ -137,19 +138,19 @@ const CORES: Record<Familia, Record<ThemeName, Cor>> = {
       background: '#0a0618', surface: '#17102e', surfaceRaised: '#110b24' } },
   },
   glass: {
-    elisio: { label: 'Elísio', rotulo: 'Glass — Âmbar', face: {
+    elisio: { label: 'Elísio', rotulo: 'Soft Glass — Âmbar', face: {
       blobs: ['#d2692e', '#c9971f', '#a8326e'],
       primary: '#f0a060', accent: '#f2c14e', primarySoft: 'rgba(240,160,96,0.22)',
       background: '#120905', surface: '#22140c', surfaceRaised: '#1a0f09' } },
-    mare: { label: 'Maré', rotulo: 'Glass — Maré', face: {
+    mare: { label: 'Maré', rotulo: 'Soft Glass — Maré', face: {
       blobs: ['#1e7fd4', '#17b8a6', '#4b4bd8'],
       primary: '#6cb6ff', accent: '#3fe0c8', primarySoft: 'rgba(108,182,255,0.22)',
       background: '#040d1a', surface: '#0c1a2e', surfaceRaised: '#081424' } },
-    crepusculo: { label: 'Crepúsculo', rotulo: 'Glass — Crepúsculo', face: {
+    crepusculo: { label: 'Crepúsculo', rotulo: 'Soft Glass — Crepúsculo', face: {
       blobs: ['#6d4aff', '#22b8cf', '#c04bd8'],
       primary: '#a58cff', accent: '#4fd6e8', primarySoft: 'rgba(165,140,255,0.22)',
       background: '#0a0720', surface: '#171236', surfaceRaised: '#110d2a' } },
-    neon: { label: 'Neon', rotulo: 'Glass — Neon', face: {
+    neon: { label: 'Neon', rotulo: 'Soft Glass — Neon', face: {
       blobs: ['#ff3d8b', '#7a3dff', '#1aa8ff'],
       primary: '#ff4fa8', accent: '#3fd2ff', primarySoft: 'rgba(255,79,168,0.22)',
       background: '#0c051c', surface: '#1a0d34', surfaceRaised: '#13092a' } },
@@ -219,7 +220,8 @@ function build(name: ThemeName, familia: Familia): Palette {
   const stark = familia === 'stark';
   // Painel: a superfície do tema com um pouco da primária. Na Glass a tinta é translúcida e
   // ESCURA (é o desfoque da cena colorida que dá o vidro); nas outras, quase sólida.
-  const base = misturar(face.surface, face.primary, vidro ? 0.1 : 0.04);
+  // 07/12 (Soft Glass, HyperOS 4): na Glass a tinta puxa um âmbar suave — o vidro fica "quente".
+  const base = vidro ? misturar(misturar(face.surface, face.primary, 0.1), '#3a2614', 0.14) : misturar(face.surface, face.primary, 0.04);
   return {
     name, label, rotulo, familia, ...face,
     surface3: misturar(face.surface, '#ffffff', 0.06),
@@ -229,11 +231,11 @@ function build(name: ThemeName, familia: Familia): Palette {
     onPrimary: '#0b0d14',
     error: '#FF6B6B', errorSoft: 'rgba(255,107,107,0.16)', success: '#4ADE80',
     bolhaMinha: comAlfa(face.primary, vidro ? 0.24 : 0.18), bolhaMinhaBorda: comAlfa(face.primary, 0.35),
-    bolhaEla: vidro ? comAlfa(base, 0.5) : 'rgba(255,255,255,0.05)',
+    bolhaEla: vidro ? comAlfa(base, 0.44) : 'rgba(255,255,255,0.05)',
     bolhaElaBorda: stark ? comAlfa(face.primary, 0.18) : 'rgba(255,255,255,0.10)',
-    glassSurface: comAlfa(base, vidro ? 0.42 : 0.9),
-    glassSurfaceStrong: comAlfa(base, vidro ? 0.6 : 0.9),
-    glassBorder: stark ? comAlfa(face.primary, 0.22) : vidro ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.10)',
+    glassSurface: comAlfa(base, vidro ? 0.34 : 0.9),
+    glassSurfaceStrong: comAlfa(base, vidro ? 0.5 : 0.9),
+    glassBorder: stark ? comAlfa(face.primary, 0.22) : vidro ? 'rgba(255,255,255,0.20)' : 'rgba(255,255,255,0.10)',
     glassBackdrop: 'rgba(0,0,0,0.55)',
     glassSheen: ['rgba(255,255,255,0)', 'rgba(255,255,255,0)'] as const,
     glassSheet: comAlfa(base, 0.94), glassPanel: comAlfa(base, 0.96),
