@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LayoutChangeEvent, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { LayoutChangeEvent, Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +16,8 @@ import {
 import { useTheme } from '../theme';
 import { Text, FundoVidro } from '../components/ui';
 import { BarraMidia } from '../components/BarraMidia';
+import { QuadroDaPrevia } from '../components/pc/QuadroDaPrevia';
+import type { Previa } from '../components/pc/usePrevia';
 
 /**
  * Trackpad em tela cheia (fase 22 — o antigo era "quase inútil": um dedo, ganho fixo, um POST
@@ -69,12 +71,18 @@ export default function TrackpadFullscreen({
   visible,
   onClose,
   onError,
+  previa,
+  aoExpandirPrevia,
 }: {
   pairing: Pairing;
   visible: boolean;
   onClose: () => void;
   onError: (err: unknown, context: string) => void;
+  /** 09/12: a prévia da aba PC numa faixa em cima — o trackpad e a tela juntos. */
+  previa?: Previa;
+  aoExpandirPrevia?: () => void;
 }) {
+  const { height: altTela } = useWindowDimensions();
   const { palette, tokens } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboard();
@@ -220,6 +228,7 @@ export default function TrackpadFullscreen({
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <View
+          onTouchStart={previa?.tocou}
           style={[
             styles.root,
             {
@@ -262,6 +271,18 @@ export default function TrackpadFullscreen({
               <Interruptor rotulo="Inverter rolagem" valor={ajustes.inverterRolagem} aoMudar={(v) => mudarAjustes({ inverterRolagem: v })} />
               <Interruptor rotulo="Vibrar nos toques" valor={ajustes.haptica} aoMudar={(v) => mudarAjustes({ haptica: v })} />
             </View>
+          )}
+
+          {/* 09/12: a tela do PC numa faixa em cima (~1/3), colada no trackpad. Some com o teclado
+              aberto, para sobrar lugar. Tocar nela abre a prévia em tela cheia. */}
+          {previa && !keyboard.visible && (
+            <Pressable onPress={aoExpandirPrevia} accessibilityRole="button" accessibilityLabel="Abrir a prévia em tela cheia"
+              style={{ height: Math.round(altTela * 0.3), marginHorizontal: tokens.spacing.lg, marginBottom: 8, borderRadius: tokens.radii.lg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: palette.glassBorder }}>
+              <QuadroDaPrevia previa={previa} encher compacto />
+              <View pointerEvents="none" style={styles.selo}>
+                <Feather name="maximize-2" size={12} color="#fff" />
+              </View>
+            </Pressable>
           )}
 
           {/* A área de gestos ocupa toda a sobra. */}
@@ -371,6 +392,7 @@ const styles = StyleSheet.create({
   linhaAjuste: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   trilho: { width: 40, height: 22, borderRadius: 11, padding: 3, justifyContent: 'center' },
   bolinha: { width: 16, height: 16, borderRadius: 8 },
+  selo: { position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
   pad: { flex: 1, borderWidth: StyleSheet.hairlineWidth, minHeight: 120, overflow: 'hidden' },
   dica: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
   rastro: { position: 'absolute', left: 0, top: 0, width: 44, height: 44, borderRadius: 22, borderWidth: 1.5 },

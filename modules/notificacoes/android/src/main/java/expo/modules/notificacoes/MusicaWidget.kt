@@ -13,6 +13,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
@@ -96,7 +97,7 @@ class MusicaWidget : AppWidgetProvider() {
       val largDp = op.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180).coerceAtLeast(110)
       val altDp = op.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 60).coerceIn(40, 260)
       val tam = tamanho(largDp, altDp)
-      val cores = coresDaCapa(t?.arte?.let(Midia::corDominante))
+      val cores = coresDaCapa(t?.arte?.let(Midia::corDominante), t?.arte?.let(Midia::coresDominantes))
       val rv = RemoteViews(c.packageName, tam.layout)
 
       // O fundo na cor da capa vai pequeno (até 360 px de largura, mesma proporção) e a tela estica:
@@ -221,10 +222,10 @@ class MusicaWidget : AppWidgetProvider() {
 
     // ── cores e bitmaps ──────────────────────────────────────────────────────
 
-    private class Cores(val de: Int, val para: Int, val acento: Int)
+    private class Cores(val de: Int, val para: Int, val acento: Int, val tons: IntArray = intArrayOf(de, para, de, para))
 
-    /** A cor da capa "acesa" (a mesma conta do `coresDaCapa` de src/widgets/icones.ts). */
-    private fun coresDaCapa(hex: String?): Cores {
+    /** A cor da capa "acesa" (o fundo rico vem dos `tons`, como o `paletaViva` de src/widgets/icones.ts). */
+    private fun coresDaCapa(hex: String?, varias: List<String>? = null): Cores {
       val base = runCatching { Color.parseColor(hex) }.getOrNull()
         ?: return Cores(Color.parseColor("#5B3FD6"), Color.parseColor("#1A1240"), Color.parseColor("#B9A6FF"))
       val hsv = FloatArray(3).also { Color.colorToHSV(base, it) }
@@ -234,14 +235,56 @@ class MusicaWidget : AppWidgetProvider() {
         Color.HSVToColor(floatArrayOf(h, s, 0.62f)),
         Color.HSVToColor(floatArrayOf((h + 28f) % 360f, minOf(1f, s + 0.1f), 0.2f)),
         Color.HSVToColor(floatArrayOf(h, minOf(0.55f, s), 1f)),
+        tons(varias?.mapNotNull { runCatching { Color.parseColor(it) }.getOrNull() }.orEmpty().ifEmpty { listOf(base) }),
       )
     }
 
+    /**
+     * 09/12 — os 4 tons fundos do fundo (a mesma conta do `paletaViva` de src/widgets/icones.ts):
+     * capa de uma cor só ganha vizinhas pela roda de cores; cada tom escurece até o texto branco
+     * ter contraste ≥ 4,5.
+     */
+    private fun tons(cores: List<Int>): IntArray {
+      val hsvs = cores.map { FloatArray(3).also { h -> Color.colorToHSV(it, h) } }.toMutableList()
+      val p = hsvs[0]
+      for (giro in floatArrayOf(28f, -32f, 58f)) {
+        if (hsvs.size >= 4) break
+        hsvs.add(floatArrayOf((p[0] + giro + 360f) % 360f, p[1], p[2] * 0.9f))
+      }
+      return hsvs.take(4).map { c ->
+        val s = (c[1] * 1.15f).coerceIn(0.45f, 0.95f)
+        var v = c[2].coerceIn(0.3f, 0.62f)
+        var cor = Color.HSVToColor(floatArrayOf(c[0], s, v))
+        while (luminancia(cor) > 0.18 && v > 0.1f) { v -= 0.03f; cor = Color.HSVToColor(floatArrayOf(c[0], s, v)) }
+        cor
+      }.toIntArray()
+    }
+
+    private fun luminancia(cor: Int): Double {
+      fun canal(c: Int): Double { val k = c / 255.0; return if (k <= 0.03928) k / 12.92 else Math.pow((k + 0.055) / 1.055, 2.4) }
+      return 0.2126 * canal(Color.red(cor)) + 0.7152 * canal(Color.green(cor)) + 0.0722 * canal(Color.blue(cor))
+    }
+
+    private fun comAlfa(cor: Int, a: Int) = Color.argb(a, Color.red(cor), Color.green(cor), Color.blue(cor))
+
     private fun fundo(w: Int, h: Int, raio: Float, cores: Cores): Bitmap {
       val b = Bitmap.createBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-      val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), cores.de, cores.para, Shader.TileMode.CLAMP) }
+      // 09/12: várias paradas da capa em diagonal + dois brilhos radiais + sombra embaixo — rico,
+      // mas parado (widget não anima; o app sim).
+      val t = cores.tons
+      val ret = RectF(0f, 0f, w.toFloat(), h.toFloat())
       val tela = Canvas(b)
-      tela.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), raio, raio, p)
+      val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(t[0], t[1], t[3]), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+      }
+      tela.drawRoundRect(ret, raio, raio, p)
+      val r = maxOf(w, h).toFloat()
+      p.shader = RadialGradient(w * 0.85f, h * 0.1f, r * 0.75f, comAlfa(t[2], 190), comAlfa(t[2], 0), Shader.TileMode.CLAMP)
+      tela.drawRoundRect(ret, raio, raio, p)
+      p.shader = RadialGradient(w * 0.1f, h * 0.95f, r * 0.6f, comAlfa(t[1], 150), comAlfa(t[1], 0), Shader.TileMode.CLAMP)
+      tela.drawRoundRect(ret, raio, raio, p)
+      p.shader = LinearGradient(0f, h * 0.35f, 0f, h.toFloat(), Color.argb(0, 0, 0, 0), Color.argb(70, 0, 0, 0), Shader.TileMode.CLAMP)
+      tela.drawRoundRect(ret, raio, raio, p)
       // 07/12 (HyperOS 4): a borda de luz — 1 px por dentro, clara no alto, sumindo embaixo.
       val aro = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = maxOf(1f, w / 360f)

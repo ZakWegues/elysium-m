@@ -57,7 +57,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
   const [musicaPc, setMusicaPc] = useState<MusicaAgora | null>(null);
   const { cel, controlar } = useMidiaDoCelular(useAVista());
   const musica: MusicaAgora | null = cel && (cel.tocando || !musicaPc?.tocando)
-    ? { fonte: 'celular', faixa: cel.titulo, artista: cel.artista, tocando: cel.tocando, arte: cel.arte, cor: cel.cor }
+    ? { fonte: 'celular', faixa: cel.titulo, artista: cel.artista, tocando: cel.tocando, arte: cel.arte, cor: cel.cor, cores: cel.cores }
     : musicaPc;
   useEffect(() => { if (pedidoTarefas) setTarefasAbertas(true); }, [pedidoTarefas]);
 
@@ -79,7 +79,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
   const lerMusicaDoPc = useCallback(async () => {
     try {
       const { nowPlaying: n } = await callRpc(pairing, 'spotify.nowPlaying', {}, { timeoutMs: 8000 });
-      setMusicaPc(n?.track ? { fonte: 'pc', faixa: n.track, artista: n.artist, tocando: n.isPlaying, arte: n.albumArt, cor: n.cor } : null);
+      setMusicaPc(n?.track ? { fonte: 'pc', faixa: n.track, artista: n.artist, tocando: n.isPlaying, arte: n.albumArt, cor: n.cor, cores: n.cores } : null);
     } catch { setMusicaPc(null); }
   }, [pairing]);
 

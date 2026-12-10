@@ -6,13 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { coresDaCapa } from '../widgets/icones';
+import { paletaViva } from '../widgets/icones';
 import { useMidiaDoCelular, type MidiaCel } from '../lib/midiaCelular';
 import { Pairing } from '../lib/pairing';
 import { callRpc, NowPlaying } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
 import { useTheme } from '../theme';
-import { Text } from '../components/ui';
+import { GradienteVivo, Text } from '../components/ui';
 import { FolhaMusica } from '../components/musica/FolhaMusica';
 import { passarPara } from '../lib/musica';
 
@@ -263,9 +263,12 @@ export default function SpotifyPlayer({
 
   const progressPct = now?.durationMs ? (now.progressMs / now.durationMs) * 100 : 0;
   // 01/12: a cor da capa pinta o fundo e os destaques (PC 2.71.0+; antes, o verde de sempre).
+  // 09/12: e agora várias cores da capa, num fundo que vai e volta devagar enquanto toca.
   const corDaVez = doCelular ? cel?.cor : now?.cor;
-  const cores = corDaVez ? coresDaCapa(corDaVez) : null;
-  const destaque = cores?.de ?? SPOTIFY_GREEN;
+  const coresDaVez = doCelular ? cel?.cores : now?.cores;
+  const cores = corDaVez || coresDaVez?.length ? paletaViva(coresDaVez?.length ? coresDaVez : [corDaVez], SPOTIFY_GREEN) : null;
+  const tocandoAgora = doCelular ? !!cel?.tocando : !!now?.isPlaying;
+  const destaque = cores?.fundo[0] ?? SPOTIFY_GREEN;
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -280,12 +283,14 @@ export default function SpotifyPlayer({
         ]}
       >
         {cores && (
-          <LinearGradient
-            pointerEvents="none"
-            colors={[`${cores.de}D9`, `${cores.para}99`, palette.background]}
-            locations={[0, 0.55, 1]}
-            style={StyleSheet.absoluteFill}
-          />
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <GradienteVivo fundo={cores.fundo} brilho={cores.brilho} ativo={visible && tocandoAgora} style={StyleSheet.absoluteFill} />
+            <LinearGradient
+              colors={['transparent', `${palette.background}99`, palette.background]}
+              locations={[0.35, 0.72, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          </View>
         )}
         <View style={[styles.header, { paddingHorizontal: tokens.spacing.lg }]}>
           <Feather name="music" size={18} color={cores?.acento ?? SPOTIFY_GREEN} />

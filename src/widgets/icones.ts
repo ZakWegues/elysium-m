@@ -37,40 +37,63 @@ export function iconeTempo(c: CondicaoTempo, cor = '#FFFFFF', tam = 24): string 
   }
 }
 
-/** O visual do widget de tempo: o degradê e a cor do texto pela condição e pela temperatura. Pura. */
-export function visualDoTempo(c: CondicaoTempo, temp: number): { de: string; para: string; texto: string; suave: string; rotulo: string } {
-  // Frio manda no visual (o widget fica "gelado"), calor forte também.
-  if (c !== 'tempestade' && temp <= 14) return { de: '#BFE8FF', para: '#3D7FC4', texto: '#0B2540', suave: '#0B2540B3', rotulo: 'gelado' };
-  if ((c === 'sol' || c === 'nublado') && temp >= 31) return { de: '#FFB347', para: '#E2483D', texto: '#FFFFFF', suave: '#FFFFFFCC', rotulo: 'calor' };
-  switch (c) {
-    case 'sol': return { de: '#5CB8FF', para: '#2D6FE0', texto: '#FFFFFF', suave: '#FFFFFFCC', rotulo: 'sol' };
-    case 'noite': return { de: '#1E2A5A', para: '#0B0F26', texto: '#FFFFFF', suave: '#FFFFFFB3', rotulo: 'noite' };
-    case 'nublado': return { de: '#8C9BB0', para: '#4B5868', texto: '#FFFFFF', suave: '#FFFFFFCC', rotulo: 'nublado' };
-    case 'chuva': return { de: '#4E6A8C', para: '#1F2D44', texto: '#FFFFFF', suave: '#FFFFFFBF', rotulo: 'chuva' };
-    case 'tempestade': return { de: '#3B3355', para: '#120F1F', texto: '#FFFFFF', suave: '#FFFFFFBF', rotulo: 'tempestade' };
-    case 'neve': return { de: '#E8F4FF', para: '#9DB8D6', texto: '#14263D', suave: '#14263DB3', rotulo: 'neve' };
-    case 'neblina': return { de: '#B7BEC7', para: '#6E7782', texto: '#FFFFFF', suave: '#FFFFFFCC', rotulo: 'neblina' };
-  }
+// ── 09/12: o gradiente vivo ──────────────────────────────────────────────────
+
+type Hsv = { h: number; s: number; v: number };
+
+function hexParaHsv(hex: string): Hsv | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
 }
 
-/** A cor da capa "acesa" (o player do celular; o widget nativo faz a mesma conta): satura e ajusta o brilho. Pura. */
-export function coresDaCapa(hex: string | undefined): { de: string; para: string; acento: string } {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
-  if (!m) return { de: '#5B3FD6', para: '#1A1240', acento: '#B9A6FF' };
-  const n = parseInt(m[1], 16);
-  let r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  let h = 0;
-  const d = max - min;
-  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  h = (h * 60 + 360) % 360;
-  const sat = max ? d / max : 0;
-  const hsv = (hh: number, s: number, v: number) => {
-    const c = v * s, x = c * (1 - Math.abs(((hh / 60) % 2) - 1)), mm = v - c;
-    [r, g, b] = hh < 60 ? [c, x, 0] : hh < 120 ? [x, c, 0] : hh < 180 ? [0, c, x] : hh < 240 ? [0, x, c] : hh < 300 ? [x, 0, c] : [c, 0, x];
-    return `#${[r, g, b].map((v2) => Math.round((v2 + mm) * 255).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+function hsvParaHex({ h, s, v }: Hsv): string {
+  const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), mm = v - c;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return `#${[r, g, b].map((k) => Math.round((k + mm) * 255).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+}
+
+/** Luminância relativa (WCAG) de "#RRGGBB". Pura. */
+export function luminancia(hex: string): number {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const canal = (c: number) => { const k = c / 255; return k <= 0.03928 ? k / 12.92 : ((k + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * canal((n >> 16) & 255) + 0.7152 * canal((n >> 8) & 255) + 0.0722 * canal(n & 255);
+}
+
+/**
+ * 09/12 (o dono: "um gradiente mais agressivo, com mais tons, mais perspectiva, mais personalidade,
+ * a depender da música"): as cores da capa (até 4, do PC ou do celular) viram 4 tons fundos para o
+ * fundo, 2 claros para o brilho que anda e um acento. Capa com uma cor só ganha vizinhas pela roda
+ * de cores. Cada tom do fundo escurece até o texto branco ter contraste ≥ 4,5 — forte, mas
+ * maduro e legível. Pura.
+ */
+export function paletaViva(cores: (string | null | undefined)[] | null | undefined, reserva: string): {
+  fundo: [string, string, string, string]; brilho: [string, string]; acento: string;
+} {
+  const base = (cores ?? []).map((c) => (c ? hexParaHsv(c) : null)).filter((c): c is Hsv => !!c);
+  if (!base.length) base.push(hexParaHsv(reserva) ?? { h: 255, s: 0.7, v: 0.6 });
+  const p = base[0];
+  for (const giro of [28, -32, 58]) {
+    if (base.length >= 4) break;
+    base.push({ h: (p.h + giro + 360) % 360, s: p.s, v: p.v * 0.9 });
+  }
+  const funda = (c: Hsv): string => {
+    const s = Math.max(0.45, Math.min(0.95, c.s * 1.15));
+    let v = Math.max(0.3, Math.min(0.62, c.v));
+    let hex = hsvParaHex({ h: c.h, s, v });
+    while (luminancia(hex) > 0.18 && v > 0.1) { v -= 0.03; hex = hsvParaHex({ h: c.h, s, v }); }
+    return hex;
   };
-  // Capa cinza: um toque de cor para não ficar apagado.
-  const s = Math.max(0.45, Math.min(0.9, sat * 1.25));
-  return { de: hsv(h, s, 0.62), para: hsv((h + 28) % 360, Math.min(1, s + 0.1), 0.2), acento: hsv(h, Math.min(0.55, s), 1) };
+  const fundo = base.slice(0, 4).map(funda) as [string, string, string, string];
+  const clara = (c: Hsv) => hsvParaHex({ h: c.h, s: Math.max(0.4, Math.min(0.85, c.s)), v: 0.88 });
+  return {
+    fundo,
+    brilho: [clara(base[1] ?? p), clara(base[2] ?? p)],
+    acento: hsvParaHex({ h: p.h, s: Math.min(0.5, Math.max(0.25, p.s)), v: 1 }),
+  };
 }

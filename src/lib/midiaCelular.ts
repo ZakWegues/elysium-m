@@ -6,7 +6,7 @@ import { requireOptionalNativeModule } from 'expo';
  * notificações). Usado pelo player do ELYSIUM (02/12: o widget de música abre ele, e a música do
  * celular aparece ali também) e pela Hoje.
  */
-export type MidiaCel = { titulo: string; artista: string; app: string; pacote?: string; tocando: boolean; arte?: string | null; cor?: string | null };
+export type MidiaCel = { titulo: string; artista: string; app: string; pacote?: string; tocando: boolean; arte?: string | null; cor?: string | null; cores?: string[] | null };
 
 const nativo = requireOptionalNativeModule<{ tocandoAgora(): MidiaCel | null; controlarMidia(op: string): boolean }>('Notificacoes');
 

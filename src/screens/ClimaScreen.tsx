@@ -6,12 +6,13 @@ import Animated, {
   cancelAnimation, Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient as SvgGradiente, Path, Stop, SvgXml } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient as SvgGradiente, Path, Stop, SvgXml } from 'react-native-svg';
 import Feather from '@expo/vector-icons/Feather';
-import { Text } from '../components/ui';
+import { GradienteVivo, Text } from '../components/ui';
+import { ceuDaHora, nivelUv, pontoCardeal, posicaoDoSol } from '../lib/ceu';
 import { callRpc, type Clima } from '../lib/rpc';
 import type { Pairing } from '../lib/pairing';
-import { condicaoDoTempo, iconeTempo, visualDoTempo, type CondicaoTempo } from '../widgets/icones';
+import { condicaoDoTempo, iconeTempo, type CondicaoTempo } from '../widgets/icones';
 
 /**
  * 02/12 — a página de clima do celular. O dono: "uma página de clima completa; clico no clima da
@@ -50,14 +51,17 @@ export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pa
   useEffect(() => { if (visible) mexeu(); return () => { if (ocioso.current) clearTimeout(ocioso.current); }; }, [visible]);
 
   const cond: CondicaoTempo = c ? condicaoDoTempo(c.icone, c.descricao, new Date().getHours()) : 'nublado';
-  const v = visualDoTempo(cond, c?.temperatura ?? 20);
+  // 09/12: o céu segue o sol de verdade (lib/ceu.ts) e a condição pinta por cima.
+  const agora = new Date();
+  const ceu = ceuDaHora(agora.getHours() * 60 + agora.getMinutes(), c?.nascer, c?.porDoSol, cond, c?.temperatura ?? 20);
+  const v = { texto: ceu.texto, suave: ceu.suave };
   const claro = v.texto !== '#FFFFFF';
   const vidro = claro ? 'rgba(255,255,255,0.38)' : 'rgba(255,255,255,0.12)';
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1 }} onTouchStart={mexeu}>
-        <LinearGradient colors={[v.de, v.para]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
+        <GradienteVivo fundo={ceu.fundo} brilho={ceu.brilho} forca={0.6} duracaoMs={12_000} ativo={visible && vivo} style={StyleSheet.absoluteFill} />
         {c && <FundoDoTempo cond={cond} ativo={visible && vivo} cor={v.texto} />}
 
         <View style={[styles.cabeca, { paddingTop: insets.top + 8 }]}>
@@ -95,11 +99,35 @@ export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pa
               </Animated.View>
             )}
 
-            <Animated.View entering={FadeInDown.duration(380).delay(240)} style={styles.grade}>
-              {typeof c.umidade === 'number' && <Detalhe icone="droplet" rotulo="Umidade" valor={`${Math.round(c.umidade)}%`} fundo={vidro} texto={v.texto} suave={v.suave} />}
-              {typeof c.ventoKmh === 'number' && <Detalhe icone="wind" rotulo="Vento" valor={`${Math.round(c.ventoKmh)} km/h`} fundo={vidro} texto={v.texto} suave={v.suave} />}
-              {c.nascer && <Detalhe icone="sunrise" rotulo="Nascer do sol" valor={c.nascer} fundo={vidro} texto={v.texto} suave={v.suave} />}
-              {c.porDoSol && <Detalhe icone="sunset" rotulo="Pôr do sol" valor={c.porDoSol} fundo={vidro} texto={v.texto} suave={v.suave} />}
+            {c.nascer && c.porDoSol && (
+              <Animated.View entering={FadeInDown.duration(380).delay(240)} style={[styles.cartao, { backgroundColor: vidro }]}>
+                <Text variant="label" color={v.suave}>Sol</Text>
+                <ArcoDoSol nascer={c.nascer} por={c.porDoSol} agoraMin={agora.getHours() * 60 + agora.getMinutes()} texto={v.texto} suave={v.suave} />
+              </Animated.View>
+            )}
+
+            <Animated.View entering={FadeInDown.duration(380).delay(300)} style={styles.grade}>
+              {typeof c.sensacao === 'number' && (
+                <Detalhe icone="thermometer" rotulo="Sensação" valor={`${Math.round(c.sensacao)}°`} fundo={vidro} texto={v.texto} suave={v.suave}
+                  nota={Math.abs(c.sensacao - c.temperatura) < 1.5 ? 'igual à temperatura' : c.sensacao > c.temperatura ? 'parece mais quente' : 'parece mais frio'} />
+              )}
+              {typeof c.uv === 'number' && (
+                <Detalhe icone="sun" rotulo="Índice UV" valor={`${Math.round(c.uv)}`} fundo={vidro} texto={v.texto} suave={v.suave} nota={nivelUv(c.uv)}>
+                  <View style={[styles.trilhaUv, { backgroundColor: `${v.texto}22` }]}>
+                    <View style={[styles.marcaUv, { left: `${Math.min(100, (c.uv / 11) * 100)}%`, backgroundColor: v.texto }]} />
+                  </View>
+                </Detalhe>
+              )}
+              {typeof c.ventoKmh === 'number' && (
+                <Detalhe icone="wind" rotulo="Vento" valor={`${Math.round(c.ventoKmh)} km/h`} fundo={vidro} texto={v.texto} suave={v.suave}
+                  nota={typeof c.ventoDir === 'number' ? `vem do ${pontoCardeal(c.ventoDir)}` : undefined}>
+                  {typeof c.ventoDir === 'number' && <Bussola graus={c.ventoDir} texto={v.texto} suave={v.suave} />}
+                </Detalhe>
+              )}
+              {typeof c.umidade === 'number' && (
+                <Detalhe icone="droplet" rotulo="Umidade" valor={`${Math.round(c.umidade)}%`} fundo={vidro} texto={v.texto} suave={v.suave}
+                  nota={c.umidade >= 80 ? 'ar bem úmido' : c.umidade <= 30 ? 'ar seco — beba água' : 'confortável'} />
+              )}
             </Animated.View>
           </ScrollView>
         )}
@@ -202,11 +230,58 @@ function Dias({ c, texto, suave }: { c: Clima; texto: string; suave: string }) {
   );
 }
 
-function Detalhe({ icone, rotulo, valor, fundo, texto, suave }: { icone: keyof typeof Feather.glyphMap; rotulo: string; valor: string; fundo: string; texto: string; suave: string }) {
+function Detalhe({ icone, rotulo, valor, fundo, texto, suave, nota, children }: {
+  icone: keyof typeof Feather.glyphMap; rotulo: string; valor: string; fundo: string; texto: string; suave: string; nota?: string; children?: React.ReactNode;
+}) {
   return (
     <View style={[styles.detalhe, { backgroundColor: fundo }]}>
       <View style={styles.linha}><Feather name={icone} size={14} color={suave} /><Text variant="caption" color={suave}>{rotulo}</Text></View>
-      <Text variant="heading" color={texto}>{valor}</Text>
+      <View style={[styles.linha, { justifyContent: 'space-between' }]}>
+        <Text variant="heading" color={texto}>{valor}</Text>
+        {children}
+      </View>
+      {nota && <Text variant="caption" color={suave} numberOfLines={1}>{nota}</Text>}
+    </View>
+  );
+}
+
+/** 09/12: o arco do dia com o sol onde ele está agora (de noite, o arco apagado). */
+function ArcoDoSol({ nascer, por, agoraMin, texto, suave }: { nascer: string; por: string; agoraMin: number; texto: string; suave: string }) {
+  const t = posicaoDoSol(agoraMin, nascer, por);
+  // Quadrática de (20,96) a (280,96) com controle em (150,-24): o ponto em t.
+  const ponto = (k: number) => ({ x: (1 - k) ** 2 * 20 + 2 * (1 - k) * k * 150 + k * k * 280, y: (1 - k) ** 2 * 96 + 2 * (1 - k) * k * -24 + k * k * 96 });
+  const sol = t === null ? null : ponto(t);
+  let feito = '';
+  if (t !== null) {
+    feito = 'M 20 96';
+    for (let i = 1; i <= 24; i++) { const p = ponto((t * i) / 24); feito += ` L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`; }
+  }
+  return (
+    <View>
+      <Svg width="100%" height={104} viewBox="0 0 300 104">
+        <Line x1={8} y1={96} x2={292} y2={96} stroke={suave} strokeWidth={1} strokeOpacity={0.5} />
+        <Path d="M 20 96 Q 150 -24 280 96" stroke={texto} strokeOpacity={0.35} strokeWidth={1.5} strokeDasharray="4 5" fill="none" />
+        {feito ? <Path d={feito} stroke={texto} strokeWidth={2} fill="none" strokeLinecap="round" /> : null}
+        {sol && <Circle cx={sol.x} cy={sol.y} r={11} fill="#FFE89A" opacity={0.35} />}
+        {sol && <Circle cx={sol.x} cy={sol.y} r={6} fill="#FFE89A" />}
+      </Svg>
+      <View style={[styles.linha, { justifyContent: 'space-between' }]}>
+        <View style={styles.linha}><Feather name="sunrise" size={13} color={suave} /><Text variant="caption" color={texto}>{nascer}</Text></View>
+        <Text variant="caption" color={suave}>{t === null ? 'o sol já se pôs' : `${Math.round((1 - t) * 100)}% do dia pela frente`}</Text>
+        <View style={styles.linha}><Text variant="caption" color={texto}>{por}</Text><Feather name="sunset" size={13} color={suave} /></View>
+      </View>
+    </View>
+  );
+}
+
+/** A seta aponta para onde o vento vai (vem de `graus`). */
+function Bussola({ graus, texto, suave }: { graus: number; texto: string; suave: string }) {
+  return (
+    <View style={[styles.bussola, { borderColor: `${suave}` }]}>
+      <Text variant="caption" color={suave} style={styles.norte}>N</Text>
+      <View style={{ transform: [{ rotate: `${graus + 180}deg` }] }}>
+        <Feather name="navigation-2" size={16} color={texto} />
+      </View>
     </View>
   );
 }
@@ -233,6 +308,9 @@ function FundoDoTempo({ cond, ativo, cor }: { cond: CondicaoTempo; ativo: boolea
       {cond === 'sol' && <Sol ativo={ativo} largura={width} />}
       {(cond === 'nublado' || cond === 'neblina' || chuva) && [0, 1, 2].map((i) => (
         <Nuvem key={i} i={i} ativo={ativo} largura={width} y={60 + i * 110 + sorte(i, 5) * 40} cor={cor} />
+      ))}
+      {chuva && Array.from({ length: 7 }, (_, i) => (
+        <GotaNoVidro key={`v${i}`} i={i} ativo={ativo} altura={height} x={sorte(i, 12) * width} />
       ))}
       {cond === 'tempestade' && <Relampago ativo={ativo} />}
     </View>
@@ -264,6 +342,22 @@ function Queda({ i, ativo, altura, x, dur, estilo, balanca }: { i: number; ativo
     ],
   }));
   return <Animated.View style={[estilo, s]} />;
+}
+
+/** 09/12: gotas paradas no vidro que de vez em quando escorrem — devagar, poucas. */
+function GotaNoVidro({ i, ativo, altura, x }: { i: number; ativo: boolean; altura: number; x: number }) {
+  const t = useSharedValue(0);
+  const y0 = sorte(i, 13) * altura * 0.7;
+  useRepete(ativo, t, (v) => {
+    v.value = withDelay(sorte(i, 14) * 6000, withRepeat(withSequence(
+      withTiming(0, { duration: 0 }),
+      withTiming(0.04, { duration: 2600 + sorte(i, 15) * 3000, easing: Easing.linear, reduceMotion: ReduceMotion.System }),
+      withTiming(1, { duration: 2200 + sorte(i, 16) * 1400, easing: Easing.in(Easing.quad), reduceMotion: ReduceMotion.System }),
+    ), -1, false));
+  });
+  const tam = 5 + sorte(i, 17) * 5;
+  const s = useAnimatedStyle(() => ({ transform: [{ translateY: y0 + t.value * altura * 0.5 }], opacity: 1 - t.value * 0.8 }));
+  return <Animated.View style={[styles.gotaVidro, { left: x, width: tam, height: tam * 1.25, borderRadius: tam }, s]} />;
 }
 
 function Estrela({ i, ativo, x, y }: { i: number; ativo: boolean; x: number; y: number }) {
@@ -332,4 +426,9 @@ const styles = StyleSheet.create({
   faixaCheia: { position: 'absolute', top: 0, bottom: 0, borderRadius: 3 },
   gota: { position: 'absolute', width: 1.6, height: 22, borderRadius: 1 },
   floco: { position: 'absolute', width: 6, height: 6, borderRadius: 3 },
+  gotaVidro: { position: 'absolute', top: 0, backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.45)' },
+  trilhaUv: { width: 56, height: 6, borderRadius: 3 },
+  marcaUv: { position: 'absolute', top: -2, width: 4, height: 10, borderRadius: 2, marginLeft: -2 },
+  bussola: { width: 34, height: 34, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  norte: { position: 'absolute', top: -1, fontSize: 8, lineHeight: 10 },
 });

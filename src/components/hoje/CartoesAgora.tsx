@@ -1,12 +1,12 @@
 import { Image, Pressable, StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { SvgXml } from 'react-native-svg';
 import Feather from '@expo/vector-icons/Feather';
-import { Text } from '../ui';
+import { GradienteVivo, Text } from '../ui';
+import { ceuDaHora } from '../../lib/ceu';
 import { useTheme } from '../../theme';
 import type { Clima } from '../../lib/rpc';
-import { condicaoDoTempo, coresDaCapa, iconeTempo, visualDoTempo } from '../../widgets/icones';
+import { condicaoDoTempo, iconeTempo, paletaViva } from '../../widgets/icones';
 
 /**
  * 02/12 — a linha do topo da Hoje (o dono: "a música que está tocando à esquerda e, à direita, um
@@ -14,17 +14,18 @@ import { condicaoDoTempo, coresDaCapa, iconeTempo, visualDoTempo } from '../../w
  * abrem uma página (o player e a página de clima) e um leve afundar ao tocar.
  */
 
-export type MusicaAgora = { fonte: 'celular' | 'pc'; faixa: string; artista: string; tocando: boolean; arte?: string | null; cor?: string | null };
+export type MusicaAgora = { fonte: 'celular' | 'pc'; faixa: string; artista: string; tocando: boolean; arte?: string | null; cor?: string | null; cores?: string[] | null };
 
 const afunda = ({ pressed }: { pressed: boolean }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: pressed ? 0.92 : 1 });
 
 export function MiniPlayer({ m, onAbrir, onPlay }: { m: MusicaAgora | null; onAbrir: () => void; onPlay: () => void }) {
   const { palette } = useTheme();
-  const cores = coresDaCapa(m?.cor ?? palette.primary);
+  // 09/12: o fundo é das cores da capa e vai e volta devagar (components/ui/GradienteVivo).
+  const cores = paletaViva(m?.cores?.length ? m.cores : [m?.cor], palette.primary);
   return (
     <Animated.View entering={FadeIn.duration(260)} style={{ flex: 1 }}>
       <Pressable onPress={onAbrir} accessibilityRole="button" accessibilityLabel="Abrir o player de música" style={afunda}>
-        <LinearGradient colors={[cores.de, cores.para]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cartao}>
+        <GradienteVivo fundo={cores.fundo} brilho={cores.brilho} ativo={!!m?.tocando} style={styles.cartao}>
           <View style={styles.topo}>
             {m?.arte
               ? <Image source={{ uri: m.arte }} style={styles.capa} />
@@ -41,11 +42,11 @@ export function MiniPlayer({ m, onAbrir, onPlay }: { m: MusicaAgora | null; onAb
             </View>
             {m && (
               <Pressable onPress={onPlay} hitSlop={10} accessibilityRole="button" accessibilityLabel={m.tocando ? 'Pausar' : 'Tocar'} style={styles.play}>
-                <Feather name={m.tocando ? 'pause' : 'play'} size={15} color={cores.para} />
+                <Feather name={m.tocando ? 'pause' : 'play'} size={15} color={cores.fundo[0]} />
               </Pressable>
             )}
           </View>
-        </LinearGradient>
+        </GradienteVivo>
       </Pressable>
     </Animated.View>
   );
@@ -64,11 +65,13 @@ export function CartaoClima({ c, onAbrir }: { c: Clima | null; onAbrir: () => vo
     );
   }
   const cond = condicaoDoTempo(c.icone, c.descricao, new Date().getHours());
-  const v = visualDoTempo(cond, c.temperatura);
+  const agora = new Date();
+  const ceu = ceuDaHora(agora.getHours() * 60 + agora.getMinutes(), c.nascer, c.porDoSol, cond, c.temperatura);
+  const v = { texto: ceu.texto, suave: ceu.suave };
   return (
     <Animated.View entering={FadeIn.duration(260).delay(60)} style={{ flex: 1 }}>
       <Pressable onPress={onAbrir} accessibilityRole="button" accessibilityLabel={`Tempo: ${Math.round(c.temperatura)} graus, ${c.descricao}. Abrir a previsão`} style={afunda}>
-        <LinearGradient colors={[v.de, v.para]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cartao}>
+        <GradienteVivo fundo={ceu.fundo} brilho={ceu.brilho} forca={0.55} duracaoMs={12_000} style={styles.cartao}>
           <View style={styles.topo}>
             <SvgXml xml={iconeTempo(cond, v.texto)} width={30} height={30} />
             <View style={{ flex: 1 }} />
@@ -80,7 +83,7 @@ export function CartaoClima({ c, onAbrir }: { c: Clima | null; onAbrir: () => vo
               {c.descricao.charAt(0).toUpperCase() + c.descricao.slice(1)} · {Math.round(c.max)}°/{Math.round(c.min)}°
             </Text>
           </View>
-        </LinearGradient>
+        </GradienteVivo>
       </Pressable>
     </Animated.View>
   );

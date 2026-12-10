@@ -150,6 +150,7 @@ internal object Midia {
       "tocando" to f.tocando,
       "arte" to f.arte?.let(::dataUri),
       "cor" to f.arte?.let(::corDominante),
+      "cores" to f.arte?.let(::coresDominantes),
     )
   }
 
@@ -184,6 +185,31 @@ internal object Midia {
     }
     val cor = Color.rgb((r / peso).toInt(), (g / peso).toInt(), (bl / peso).toInt())
     return String.format("#%06X", 0xFFFFFF and cor)
+  }
+
+  /**
+   * 09/12 — até 4 cores da capa (o gradiente vivo do app e o fundo do widget). A mesma conta do
+   * coresDominantes do PC (src/services/corDaCapa.ts): 12 faixas de matiz, cada uma pesa pela
+   * vivacidade; as com presença (≥ 7%) viram uma cor cada, da mais forte para a mais fraca.
+   */
+  fun coresDominantes(b: Bitmap): List<String> {
+    val p = Bitmap.createScaledBitmap(b, 24, 24, true)
+    val r = DoubleArray(12); val g = DoubleArray(12); val bl = DoubleArray(12); val w = DoubleArray(12)
+    var total = 0.0
+    val hsv = FloatArray(3)
+    for (x in 0 until p.width) for (y in 0 until p.height) {
+      val px = p.getPixel(x, y)
+      if (Color.alpha(px) < 128) continue
+      Color.colorToHSV(px, hsv)
+      if (hsv[1] < 0.18f || hsv[2] < 40f / 255f) continue
+      val k = (hsv[0] / 30f).toInt().coerceIn(0, 11)
+      val peso = (hsv[1] * hsv[1] * (0.3f + hsv[2])).toDouble()
+      r[k] += Color.red(px) * peso; g[k] += Color.green(px) * peso; bl[k] += Color.blue(px) * peso; w[k] += peso; total += peso
+    }
+    if (total <= 0.0) return listOf(corDominante(b))
+    return (0 until 12).filter { w[it] / total >= 0.07 }.sortedByDescending { w[it] }.take(4).map {
+      String.format("#%06X", 0xFFFFFF and Color.rgb((r[it] / w[it]).toInt(), (g[it] / w[it]).toInt(), (bl[it] / w[it]).toInt()))
+    }.ifEmpty { listOf(corDominante(b)) }
   }
 
   // ── o widget acompanha a música ──────────────────────────────────────────

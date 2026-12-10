@@ -34,21 +34,11 @@ describe('Hoje mais cheia (01/12)', async () => {
 });
 
 describe('widgets novos (01/12)', async () => {
-  const { condicaoDoTempo, coresDaCapa, visualDoTempo } = await import('../src/widgets/icones');
-  it('o tempo vira uma condição e um visual (gelado manda)', () => {
+  const { condicaoDoTempo } = await import('../src/widgets/icones');
+  it('o tempo vira uma condição', () => {
     expect(condicaoDoTempo('sun', 'Céu limpo', 14)).toBe('sol');
     expect(condicaoDoTempo('sun', 'Céu limpo', 21)).toBe('noite');
     expect(condicaoDoTempo('droplet', 'Chuva fraca', 10)).toBe('chuva');
     expect(condicaoDoTempo('zap', 'Trovoada', 10)).toBe('tempestade');
-    expect(visualDoTempo('sol', 12).rotulo).toBe('gelado');
-    expect(visualDoTempo('sol', 33).rotulo).toBe('calor');
-    expect(visualDoTempo('chuva', 22).rotulo).toBe('chuva');
-  });
-  it('a cor da capa acesa, e capa sem cor ganha cor', () => {
-    const c = coresDaCapa('#C0392B');
-    expect(c.de).toMatch(/^#[0-9A-F]{6}$/);
-    expect(c.de).not.toBe(c.para);
-    expect(coresDaCapa(undefined).de).toBe('#5B3FD6');
-    expect(coresDaCapa('#808080').de).toMatch(/^#[0-9A-F]{6}$/);
   });
 });

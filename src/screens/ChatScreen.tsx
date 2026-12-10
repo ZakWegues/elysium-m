@@ -1337,12 +1337,14 @@ export default function ChatScreen({
                 styles.bubble,
                 {
                   alignSelf: item.from === 'me' ? 'flex-end' : 'flex-start',
+                  // 09/12 (design mais maduro): a Ely lê melhor mais larga; a minha, mais curta.
+                  maxWidth: minha ? '78%' : '88%',
                   borderRadius: raio,
                   ...(minha ? { borderBottomRightRadius: ponta } : { borderBottomLeftRadius: ponta }),
                   paddingVertical: 12,
                   paddingHorizontal: 15,
                   backgroundColor: bg,
-                  borderWidth: item.from === 'error' ? 0 : 1,
+                  borderWidth: item.from === 'error' ? 0 : StyleSheet.hairlineWidth,
                   borderColor: minha ? palette.bolhaMinhaBorda : palette.bolhaElaBorda,
                 },
               ]}

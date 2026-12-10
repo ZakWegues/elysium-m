@@ -1,9 +1,10 @@
 import React from 'react';
-import { FlexWidget, SvgWidget, TextWidget, type ColorProp } from 'react-native-android-widget';
+import { FlexWidget, OverlapWidget, SvgWidget, TextWidget, type ColorProp } from 'react-native-android-widget';
+import { ceuDaHora } from '../lib/ceu';
 import { svgDaEsfera } from '../lib/esferaLogica';
 import type { Palette } from '../theme/palettes';
 import { corComAlfa, pct, type Tamanho } from './medidas';
-import { condicaoDoTempo, iconeSeta, iconeTempo, visualDoTempo } from './icones';
+import { condicaoDoTempo, iconeSeta, iconeTempo } from './icones';
 
 /**
  * Os widgets do Android, reformulados (14/11): de 15 para 8, cada um mudando o que mostra com o
@@ -256,7 +257,7 @@ export function emojiDoClima(icone: string): string {
   return icone === 'sun' ? '☀️' : icone === 'droplet' ? '🌧️' : icone === 'zap' ? '⛈️' : icone === 'cloud' ? '☁️' : '🌤️';
 }
 
-export type ClimaWidget = { online: boolean; cidade?: string; temperatura?: number; descricao?: string; icone?: string; max?: number; min?: number; horas?: { hora: number; temp: number; icone: string; chuva?: boolean }[]; quando: string };
+export type ClimaWidget = { online: boolean; cidade?: string; temperatura?: number; descricao?: string; icone?: string; max?: number; min?: number; horas?: { hora: number; temp: number; icone: string; chuva?: boolean }[]; nascer?: string; porDoSol?: string; quando: string };
 
 /**
  * 01/12 — o widget de tempo: o visual muda com o tempo (gelado, calor, sol, nublado, chuva,
@@ -274,16 +275,25 @@ export function WidgetClima({ p, t, cl }: { p: Palette; t: Tamanho; cl: ClimaWid
       </FlexWidget>
     );
   }
-  const hora = new Date().getHours();
+  const agora = new Date();
+  const hora = agora.getHours();
   const cond = condicaoDoTempo(cl.icone ?? '', cl.descricao ?? '', hora);
-  const v = visualDoTempo(cond, cl.temperatura);
-  const fundo = { height: 'match_parent' as const, width: 'match_parent' as const, backgroundGradient: { from: c(v.de), to: c(v.para), orientation: 'TL_BR' as const }, borderRadius: 26, borderWidth: 1, borderColor: c('#FFFFFF2E') };
+  // 09/12: o céu da hora (lib/ceu.ts) em camadas — a diagonal do céu e um brilho vindo do canto. O
+  // widget só aceita degradê de duas cores, então a riqueza vem de empilhar; nada anima.
+  const ceu = ceuDaHora(hora * 60 + agora.getMinutes(), cl.nascer, cl.porDoSol, cond, cl.temperatura);
+  const v = { texto: ceu.texto, suave: ceu.suave };
+  const cheio = { height: 'match_parent' as const, width: 'match_parent' as const, borderRadius: 26 };
+  const fundo = { ...cheio };
   const nHoras = t.colunas >= 4 ? 3 : t.colunas === 3 ? 2 : 0;
   const horas = (cl.horas ?? []).slice(0, nHoras);
   const estreita = t.colunas <= 2;
   const maxMin = `${Math.round(cl.max ?? cl.temperatura)}° / ${Math.round(cl.min ?? cl.temperatura)}°`;
   return (
-    <FlexWidget style={{ ...fundo, flexDirection: 'row', alignItems: 'center', paddingHorizontal: estreita ? 10 : 14, flexGap: estreita ? 8 : 10 }} {...abrir}>
+    <OverlapWidget style={cheio} {...abrir}>
+    <FlexWidget style={{ ...cheio, backgroundGradient: { from: c(ceu.fundo[0]), to: c(ceu.fundo[3]), orientation: 'TL_BR' } }} />
+    <FlexWidget style={{ ...cheio, backgroundGradient: { from: c(corComAlfa(ceu.brilho[0], 0.42)), to: c('#00000000'), orientation: 'TR_BL' } }} />
+    <FlexWidget style={{ ...cheio, backgroundGradient: { from: c('#00000000'), to: c(corComAlfa(ceu.fundo[1], 0.55)), orientation: 'TOP_BOTTOM' } }} />
+    <FlexWidget style={{ ...fundo, borderWidth: 1, borderColor: c('#FFFFFF2E'), flexDirection: 'row', alignItems: 'center', paddingHorizontal: estreita ? 10 : 14, flexGap: estreita ? 8 : 10 }}>
       <SvgWidget svg={iconeTempo(cond, v.texto, 48)} style={{ width: estreita ? 30 : 38, height: estreita ? 30 : 38 }} />
       <FlexWidget style={{ flexDirection: 'column', ...(estreita ? { flex: 1 } : {}) }}>
         <TextWidget text={`${Math.round(cl.temperatura)}°`} style={{ fontSize: estreita ? 22 : 26, fontWeight: 'bold', color: c(v.texto) }} />
@@ -307,6 +317,7 @@ export function WidgetClima({ p, t, cl }: { p: Palette; t: Tamanho; cl: ClimaWid
       })}
       <Seta cor={v.suave} tam={estreita ? 14 : 16} />
     </FlexWidget>
+    </OverlapWidget>
   );
 }
 

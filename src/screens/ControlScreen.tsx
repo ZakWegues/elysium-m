@@ -20,7 +20,10 @@ import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { MOV } from '../lib/motion';
 import { openTelemetryStream, TelemetryFrame, TelemetryStatus } from '../lib/telemetry';
-import { findMetric } from '../lib/telemetryFormat';
+import Svg, { Path } from 'react-native-svg';
+import {
+  abertosDosInstalados, agruparProcessos, caminhoDoGrafico, empurrar, nomeDoProcesso, semSufixo, tamanhoMB, tempoLigado, velocidade,
+} from '../lib/pcPaineis';
 import { useTheme } from '../theme';
 import TrackpadFullscreen from './TrackpadFullscreen';
 import { ModoMesa, type Origem } from './ModoMesa';
@@ -30,22 +33,17 @@ import { MiniTrackpad } from '../components/MiniTrackpad';
 import SpotifyPlayer, { SpotifyBar } from './SpotifyPlayer';
 import { Sugestoes } from '../components/musica/Sugestoes';
 import { useAVista } from '../components/AbaViva';
+import { usePrevia, type Previa } from '../components/pc/usePrevia';
+import { useResumosPaineis } from '../components/pc/useResumosPaineis';
+import { QuadroDaPrevia } from '../components/pc/QuadroDaPrevia';
+import { PreviaTelaCheia } from '../components/pc/PreviaTelaCheia';
+import { ORDEM_QUALIDADE, QUALIDADES } from '../lib/previa';
 import { avisarTokenRecusado } from '../lib/erroRpc';
 import {
   Button, Card, GlassCircle, GlassModal, MetricBar, ScreenHeader, Text, Toque,
   useFolgaDoTopo, VidroSwitch,
   FundoVidro,
 } from '../components/ui';
-
-/**
- * Cadência do espelhamento. Medido no PC do dono: cada captura leva ~640 ms, e esse
- * custo é fixo do `desktopCapturer` — não muda com o tamanho pedido. O teto real é
- * ~1,5 quadro por segundo. Isto é "dar uma olhada na tela", não vídeo.
- */
-const REFRESH_MS = 1200;
-/** Como o tamanho não afeta a latência, vale pedir um quadro grande: só custa banda. */
-const MIRROR_MAX_WIDTH = 1100;
-const MIRROR_QUALITY = 60;
 
 type ErrorHandler = (err: unknown, context: string) => void;
 
@@ -120,6 +118,26 @@ export default function ControlScreen({
     Alert.alert(context, errMessage(err));
   }, [onUnpair]);
 
+  // 09/12: uma prévia só para a aba (topo, tela cheia e faixa do trackpad).
+  const aVista = useAVista();
+  const previa = usePrevia(pairing, aVista, handleError);
+  const resumos = useResumosPaineis(pairing, aVista);
+  const [telaCheia, setTelaCheia] = useState(false);
+  const [printando, setPrintando] = useState(false);
+  /** Salva um PNG na Área de Trabalho do PC — a prévia não guarda nada. */
+  const tirarPrint = useCallback(async () => {
+    setPrintando(true);
+    try {
+      const r = await callRpc(pairing, 'screen.screenshot', {}, { timeoutMs: 20000 });
+      haptica.sucesso();
+      Alert.alert('Print', r.message);
+    } catch (err) {
+      handleError(err, 'Falha ao tirar o print');
+    } finally {
+      setPrintando(false);
+    }
+  }, [pairing, handleError]);
+
   const fecharPainel = useCallback(() => setPainel(null), []);
   const tituloPainel = PAINEIS.find(p => p.id === painel)?.titulo;
 
@@ -127,8 +145,20 @@ export default function ControlScreen({
     <View style={{ flex: 1 }}>
       <ScreenHeader title="PC" flutuante />
 
-      <ScrollView onScroll={aoRolar} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: tokens.spacing.lg, paddingTop: folgaTopo, gap: tokens.spacing.md, paddingBottom: tokens.spacing.lg + folgaDaBarra }}>
-        <MirrorPanel pairing={pairing} onError={handleError} aoAbrirMesa={(origem) => setMesa({ aberta: true, origem })} />
+      <ScrollView onTouchStart={previa.tocou} onScroll={aoRolar} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: tokens.spacing.lg, paddingTop: folgaTopo, gap: tokens.spacing.md, paddingBottom: tokens.spacing.lg + folgaDaBarra }}>
+        <MirrorPanel
+          pairing={pairing}
+          previa={previa}
+          onError={handleError}
+          printando={printando}
+          aoPrint={tirarPrint}
+          aoTelaCheia={() => setTelaCheia(true)}
+          aoTrackpad={() => setTrackpadOpen(true)}
+          aoAbrirMesa={(origem) => setMesa({ aberta: true, origem })}
+        />
+
+        {/* 09/12: o trackpad colado na prévia (antes ficava lá embaixo, longe dela). */}
+        <MiniTrackpad pairing={pairing} onAbrir={() => setTrackpadOpen(true)} />
 
         {/* Só aparece quando há algo tocando. Toque abre o player em tela cheia. */}
         <SpotifyBar pairing={pairing} onOpen={() => setPlayerOpen(true)} />
@@ -136,9 +166,6 @@ export default function ControlScreen({
         <Card glass><Sugestoes pairing={pairing} quantas={3} /></Card>
 
         <BarraMidia pairing={pairing} onError={handleError} />
-
-        {/* Fase 22: botão grande + faixa que já move o cursor aqui mesmo. */}
-        <MiniTrackpad pairing={pairing} onAbrir={() => setTrackpadOpen(true)} />
 
         <View style={styles.grade}>
           {PAINEIS.map((p, i) => (
@@ -158,7 +185,7 @@ export default function ControlScreen({
                     <Feather name={p.icone} size={20} color={p.cor ?? palette.primary} />
                   </View>
                   <Text variant="label" numberOfLines={1}>{p.titulo}</Text>
-                  <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{p.resumo}</Text>
+                  <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{resumos[p.id] ?? p.resumo}</Text>
                 </Card>
               </Toque>
             </Animated.View>
@@ -171,7 +198,11 @@ export default function ControlScreen({
         visible={trackpadOpen}
         onClose={() => setTrackpadOpen(false)}
         onError={handleError}
+        previa={previa}
+        aoExpandirPrevia={() => { setTrackpadOpen(false); setTelaCheia(true); }}
       />
+
+      <PreviaTelaCheia previa={previa} visivel={telaCheia} aoFechar={() => setTelaCheia(false)} aoPrint={tirarPrint} />
 
       <SpotifyPlayer
         pairing={pairing}
@@ -201,63 +232,32 @@ export default function ControlScreen({
 
 // ── Espelho (sempre visível) ──────────────────────────────────────────────────
 
-function MirrorPanel({ pairing, onError, aoAbrirMesa }: { pairing: Pairing; onError: ErrorHandler; aoAbrirMesa: (origem: Origem | null) => void }) {
+function MirrorPanel({ pairing, previa, onError, printando, aoPrint, aoTelaCheia, aoTrackpad, aoAbrirMesa }: {
+  pairing: Pairing;
+  previa: Previa;
+  onError: ErrorHandler;
+  printando: boolean;
+  aoPrint: () => void;
+  aoTelaCheia: () => void;
+  aoTrackpad: () => void;
+  aoAbrirMesa: (origem: Origem | null) => void;
+}) {
   const { palette, tokens } = useTheme();
-  const [frame, setFrame] = useState<CapturedFrame | null>(null);
   const [screens, setScreens] = useState<ScreenInfo[]>([]);
-  const [sourceId, setSourceId] = useState<string | undefined>(undefined);
-  const [live, setLive] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [answer, setAnswer] = useState<string | null>(null);
 
-  // Evita empilhar requisições quando um quadro demora mais que o intervalo.
-  const inFlight = useRef(false);
-  const stopped = useRef(false);
-
-  const grab = useCallback(async () => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    try {
-      const f = await callRpc(
-        pairing,
-        'screen.capture',
-        { sourceId, maxWidth: MIRROR_MAX_WIDTH, quality: MIRROR_QUALITY },
-        { timeoutMs: 15000 }
-      );
-      if (!stopped.current) {
-        setFrame(f);
-        setError(null);
-      }
-    } catch (err) {
-      if (err instanceof AuthError) { onError(err, 'Espelho'); return; }
-      // Falha de quadro é comum e transitória (PC ocupado); mostra sem parar o loop.
-      if (!stopped.current) setError(errMessage(err));
-    } finally {
-      inFlight.current = false;
-    }
-  }, [pairing, sourceId, onError]);
-
   useEffect(() => {
-    stopped.current = false;
+    let vivo = true;
     callRpc(pairing, 'screen.list')
-      .then(r => setScreens(r.screens))
-      .catch(() => setScreens([]));
-    return () => { stopped.current = true; };
+      .then(r => { if (vivo) setScreens(r.screens); })
+      .catch(() => { if (vivo) setScreens([]); });
+    return () => { vivo = false; };
   }, [pairing]);
-
-  // Espelho só com a aba PC à vista (08/10): escondida, a aba fica montada mas não captura.
-  const ativa = useAVista();
-  useEffect(() => {
-    if (!live || !ativa) return;
-    grab();
-    const timer = setInterval(grab, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [live, ativa, grab]);
 
   /**
    * O PC captura a tela de novo e manda para o modelo de visão. Não reaproveitamos o
-   * quadro já baixado de propósito: o do espelho é comprimido para caber na rede, e
+   * quadro já baixado de propósito: o da prévia é comprimido para caber na rede, e
    * texto pequeno — que costuma ser justo o que se quer ler — não sobrevive a isso.
    */
   async function askScreen() {
@@ -275,68 +275,52 @@ function MirrorPanel({ pairing, onError, aoAbrirMesa }: { pairing: Pairing; onEr
     }
   }
 
-  /** Salva um PNG na Área de Trabalho do PC — o espelho não guarda nada. */
-  const [printando, setPrintando] = useState(false);
-  async function tirarPrint() {
-    setPrintando(true);
-    try {
-      const r = await callRpc(pairing, 'screen.screenshot', {}, { timeoutMs: 20000 });
-      haptica.sucesso();
-      Alert.alert('Print', r.message);
-    } catch (err) {
-      onError(err, 'Falha ao tirar o print');
-    } finally {
-      setPrintando(false);
-    }
-  }
-
-  const aspect = frame ? frame.width / Math.max(1, frame.height) : 16 / 9;
+  const proxima = ORDEM_QUALIDADE[(ORDEM_QUALIDADE.indexOf(previa.qualidade) + 1) % ORDEM_QUALIDADE.length];
+  const pilula = (ativo?: boolean) => [styles.pill, { borderRadius: tokens.radii.full, backgroundColor: ativo ? palette.primary : palette.primarySoft }];
 
   return (
     <View style={{ gap: tokens.spacing.sm }}>
-      {/* 25/11: o preview e o botão do Modo Mesa são um bloco só — a tela "desce" e vira botão. */}
+      {/* 25/11: a prévia e o botão do Modo Mesa são um bloco só — a tela "desce" e vira botão.
+          09/12: os dois jeitos de expandir ficam nos cantos de cima, em pílulas de vidro. */}
       <View>
-        {frame ? (
-          <View>
-            <Image
-              source={{ uri: `data:image/jpeg;base64,${frame.base64}` }}
-              style={{ width: '100%', aspectRatio: aspect, borderTopLeftRadius: tokens.radii.md, borderTopRightRadius: tokens.radii.md, backgroundColor: '#000' }}
-              resizeMode="contain"
-            />
-            <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.55)']} style={styles.descida} />
-          </View>
-        ) : (
-          <Card style={[styles.centerCard, { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }]}>
-            <ActivityIndicator color={palette.primary} />
-            <Text variant="caption" color={palette.textMuted} style={{ marginTop: tokens.spacing.sm }}>
-              Capturando a tela do PC…
-            </Text>
-          </Card>
-        )}
+        <View>
+          <QuadroDaPrevia previa={previa} style={{ borderTopLeftRadius: tokens.radii.md, borderTopRightRadius: tokens.radii.md }} />
+          <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.55)']} style={styles.descida} />
+          <Pressable onPress={aoTrackpad} accessibilityRole="button" accessibilityLabel="Abrir o trackpad com a prévia" hitSlop={6}
+            style={({ pressed }) => [styles.expandir, { left: 8, opacity: pressed ? 0.75 : 1 }]}>
+            <Feather name="mouse-pointer" size={13} color="#fff" />
+            <Text variant="caption" color="#fff">Trackpad</Text>
+          </Pressable>
+          <Pressable onPress={aoTelaCheia} accessibilityRole="button" accessibilityLabel="Prévia em tela cheia" hitSlop={6}
+            style={({ pressed }) => [styles.expandir, { right: 8, opacity: pressed ? 0.75 : 1 }]}>
+            <Feather name="maximize-2" size={13} color="#fff" />
+            <Text variant="caption" color="#fff">Tela cheia</Text>
+          </Pressable>
+        </View>
         <BotaoMesa aoAbrir={aoAbrirMesa} />
       </View>
 
       <View style={styles.toolbar}>
         <Pressable hitSlop={4} accessibilityRole="button"
-          onPress={() => setLive(v => !v)}
-          style={[styles.pill, { borderRadius: tokens.radii.full, backgroundColor: palette.primarySoft }]}
+          onPress={previa.pausada ? previa.iniciar : previa.pausar}
+          style={pilula()}
         >
-          <Feather name={live ? 'pause' : 'play'} size={14} color={palette.primary} />
-          <Text variant="caption" color={palette.primary}>{live ? 'Congelar' : 'Retomar'}</Text>
+          <Feather name={previa.pausada ? 'play' : 'pause'} size={14} color={palette.primary} />
+          <Text variant="caption" color={palette.primary}>{previa.pausada ? 'Iniciar prévia' : 'Pausar prévia'}</Text>
+        </Pressable>
+
+        <Pressable hitSlop={4} accessibilityRole="button" accessibilityLabel={`Qualidade: ${QUALIDADES[previa.qualidade].rotulo}. Toque para trocar.`}
+          onPress={() => { void haptica.leve(); previa.mudarQualidade(proxima); }}
+          style={pilula()}
+        >
+          <Feather name="sliders" size={14} color={palette.primary} />
+          <Text variant="caption" color={palette.primary}>{QUALIDADES[previa.qualidade].rotulo}</Text>
         </Pressable>
 
         <Pressable hitSlop={4} accessibilityRole="button"
-          onPress={grab}
-          style={[styles.pill, { borderRadius: tokens.radii.full, backgroundColor: palette.primarySoft }]}
-        >
-          <Feather name="refresh-cw" size={14} color={palette.primary} />
-          <Text variant="caption" color={palette.primary}>Atualizar</Text>
-        </Pressable>
-
-        <Pressable hitSlop={4} accessibilityRole="button"
-          onPress={tirarPrint}
+          onPress={aoPrint}
           disabled={printando}
-          style={[styles.pill, { borderRadius: tokens.radii.full, backgroundColor: palette.primarySoft }]}
+          style={pilula()}
         >
           {printando
             ? <ActivityIndicator size="small" color={palette.primary} />
@@ -347,7 +331,7 @@ function MirrorPanel({ pairing, onError, aoAbrirMesa }: { pairing: Pairing; onEr
         <Pressable hitSlop={4} accessibilityRole="button"
           onPress={askScreen}
           disabled={asking}
-          style={[styles.pill, { borderRadius: tokens.radii.full, backgroundColor: palette.primary }]}
+          style={pilula(true)}
         >
           {asking
             ? <ActivityIndicator size="small" color={palette.onPrimary} />
@@ -356,15 +340,12 @@ function MirrorPanel({ pairing, onError, aoAbrirMesa }: { pairing: Pairing; onEr
         </Pressable>
 
         {screens.length > 1 && screens.map(s => {
-          const active = (sourceId ?? screens[0]?.id) === s.id;
+          const active = (previa.sourceId ?? screens[0]?.id) === s.id;
           return (
             <Pressable hitSlop={4} accessibilityRole="button"
               key={s.id}
-              onPress={() => setSourceId(s.id)}
-              style={[
-                styles.pill,
-                { borderRadius: tokens.radii.full, backgroundColor: active ? palette.primary : palette.primarySoft },
-              ]}
+              onPress={() => previa.escolherTela(s.id)}
+              style={pilula(active)}
             >
               <Text variant="caption" color={active ? palette.onPrimary : palette.primary}>
                 {s.name}{s.isPrimary ? ' ★' : ''}
@@ -388,7 +369,7 @@ function MirrorPanel({ pairing, onError, aoAbrirMesa }: { pairing: Pairing; onEr
         </Card>
       )}
 
-      {error && <Text variant="caption" color={palette.error}>{error}</Text>}
+      {previa.erro && !previa.pausada && <Text variant="caption" color={palette.error}>{previa.erro}</Text>}
     </View>
   );
 }
@@ -672,20 +653,29 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
 
 // ── Monitor ───────────────────────────────────────────────────────────────────
 
+const numOuNull = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
 /**
- * O broadcast de telemetria só traz CPU, RAM e bateria — que num desktop é null. Discos
- * e processos vêm por RPC ao abrir o painel e preenchem o mesmo lugar.
+ * 09/12 (o dono: "a aba de monitoramento tá meio vazia"): quatro números grandes (CPU, RAM, GPU e
+ * rede), o gráfico dos últimos ~2 min, há quanto tempo o PC está ligado, os discos e quem mais
+ * consome — com o nome de gente. Tudo só com o painel à vista.
  */
 function PainelMonitor({ pairing }: { pairing: Pairing }) {
   const { palette, tokens } = useTheme();
   const [status, setStatus] = useState<TelemetryStatus>('connecting');
-  const [snapshot, setSnapshot] = useState<TelemetryFrame | null>(null);
+  const [snap, setSnap] = useState<TelemetryFrame | null>(null);
+  const [hist, setHist] = useState<{ cpu: number[]; ram: number[] }>({ cpu: [], ram: [] });
   const [discos, setDiscos] = useState<DiskEntry[]>([]);
   const [pesados, setPesados] = useState<ProcessEntry[]>([]);
+  const [largura, setLargura] = useState(0);
 
   const ativa = useAVista();
   useEffect(
-    () => (ativa ? openTelemetryStream(pairing, setSnapshot, setStatus) : undefined),
+    () => (ativa ? openTelemetryStream(pairing, (f) => {
+      setSnap(f);
+      const cpu = numOuNull(f.cpu_pct), ram = numOuNull(f.ram_pct);
+      if (cpu !== null && ram !== null) setHist((h) => ({ cpu: empurrar(h.cpu, cpu), ram: empurrar(h.ram, ram) }));
+    }, setStatus) : undefined),
     [ativa, pairing.activeIp, pairing.port, pairing.token],
   );
 
@@ -698,60 +688,86 @@ function PainelMonitor({ pairing }: { pairing: Pairing }) {
       } catch { /* segue */ }
       try {
         const r = await callRpc(pairing, 'system.processes');
-        if (vivo) setPesados(r.processes.slice().sort((a, b) => (b.cpu ?? 0) - (a.cpu ?? 0)).slice(0, 5));
+        if (vivo) setPesados(r.processes);
       } catch { /* segue */ }
     })();
     return () => { vivo = false; };
   }, [pairing]);
 
-  const known = snapshot
-    ? Object.entries(snapshot).filter(([k, v]) => findMetric(k) && typeof v === 'number')
-    : [];
+  const cpu = numOuNull(snap?.cpu_pct);
+  const ram = numOuNull(snap?.ram_pct);
+  const ramUsada = numOuNull(snap?.ram_used_gb), ramTotal = numOuNull(snap?.ram_total_gb);
+  const gpu = numOuNull(snap?.gpu_pct), gpuTemp = numOuNull(snap?.gpu_temp);
+  const desce = numOuNull(snap?.net_down_kbps), sobe = numOuNull(snap?.net_up_kbps);
+  const ligado = numOuNull(snap?.uptime_sec);
+  const bateria = numOuNull(snap?.battery_pct);
+  const grupos = agruparProcessos(pesados).slice(0, 5);
+  const ALT = 96;
+
+  const blocos: { rotulo: string; valor: string; nota: string; icone: keyof typeof Feather.glyphMap }[] = [
+    { rotulo: 'CPU', valor: cpu === null ? '—' : `${Math.round(cpu)}%`, nota: 'processador', icone: 'cpu' },
+    { rotulo: 'RAM', valor: ram === null ? '—' : `${Math.round(ram)}%`, nota: ramUsada !== null && ramTotal ? `${String(ramUsada).replace('.', ',')} de ${Math.round(ramTotal)} GB` : 'memória', icone: 'server' },
+    { rotulo: 'GPU', valor: gpu === null ? '—' : `${Math.round(gpu)}%`, nota: gpuTemp !== null ? `${Math.round(gpuTemp)} °C` : 'placa de vídeo', icone: 'monitor' },
+    { rotulo: 'Rede', valor: desce === null ? '—' : velocidade(desce), nota: sobe === null ? 'download' : `↑ ${velocidade(sobe)}`, icone: 'download' },
+  ];
 
   return (
     <View style={{ gap: tokens.spacing.md }}>
       <View style={styles.linhaAoVivo}>
         <View style={[styles.ponto, { backgroundColor: status === 'open' ? palette.success : palette.textMuted }]} />
         <Text variant="caption" color={palette.textMuted}>
-          {status === 'open' ? 'Ao vivo · a cada 5 s' : 'Conectando…'}
+          {status === 'open' ? `Ao vivo${ligado !== null ? ` · ligado há ${tempoLigado(ligado)}` : ''}` : 'Conectando…'}
         </Text>
       </View>
 
-      {known.length === 0 ? (
-        <Text variant="caption" color={palette.textMuted}>Esperando o primeiro broadcast…</Text>
-      ) : (
-        known.map(([key, value]) => {
-          const metric = findMetric(key)!;
-          const charging = key.startsWith('battery') && typeof snapshot?.battery_charging === 'boolean'
-            ? snapshot.battery_charging
-            : undefined;
-          const detail = charging !== undefined
-            ? `${Math.round(value as number)}%${charging ? ' · carregando' : ''}`
-            : undefined;
-          return (
-            <MetricBar key={key} icon={metric.icon} label={metric.label} percent={value as number} detail={detail} />
-          );
-        })
-      )}
+      <View style={styles.grid}>
+        {blocos.map((b) => (
+          <View key={b.rotulo} style={[styles.blocoMonitor, { borderRadius: tokens.radii.md, borderColor: palette.glassBorder, backgroundColor: palette.surface }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Feather name={b.icone} size={12} color={palette.textMuted} />
+              <Text variant="caption" color={palette.textMuted}>{b.rotulo}</Text>
+            </View>
+            <Text variant="heading" numberOfLines={1}>{b.valor}</Text>
+            <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{b.nota}</Text>
+          </View>
+        ))}
+      </View>
 
+      <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={[styles.grafico, { borderRadius: tokens.radii.md, borderColor: palette.glassBorder, backgroundColor: palette.surface }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text variant="caption" color={palette.textMuted} style={{ flex: 1 }}>Últimos 2 minutos</Text>
+          <View style={[styles.ponto, { backgroundColor: palette.primary }]} />
+          <Text variant="caption" color={palette.textMuted}>CPU</Text>
+          <View style={[styles.ponto, { backgroundColor: palette.success }]} />
+          <Text variant="caption" color={palette.textMuted}>RAM</Text>
+        </View>
+        {largura > 0 && (
+          <Svg width={largura - 24} height={ALT}>
+            {[0.25, 0.5, 0.75].map((f) => (
+              <Path key={f} d={`M0 ${ALT * f} H${largura - 24}`} stroke={palette.glassBorder} strokeWidth={1} />
+            ))}
+            <Path d={caminhoDoGrafico(hist.ram, largura - 24, ALT)} stroke={palette.success} strokeWidth={2} fill="none" strokeLinejoin="round" />
+            <Path d={caminhoDoGrafico(hist.cpu, largura - 24, ALT)} stroke={palette.primary} strokeWidth={2} fill="none" strokeLinejoin="round" />
+          </Svg>
+        )}
+        {hist.cpu.length < 2 && <Text variant="caption" color={palette.textMuted}>Juntando os primeiros pontos…</Text>}
+      </View>
+
+      {bateria !== null && (
+        <MetricBar icon="battery" label="Bateria" percent={bateria} detail={`${Math.round(bateria)}%${snap?.battery_charging ? ' · carregando' : ''}`} />
+      )}
       {discos.map(d => (
-        <MetricBar
-          key={d.name}
-          icon="hard-drive"
-          label={`Disco ${d.name}`}
-          percent={d.usedPct}
-          detail={`${d.freeGB} GB livres de ${d.totalGB}`}
-        />
+        <MetricBar key={d.name} icon="hard-drive" label={`Disco ${d.name}`} percent={d.usedPct} detail={`${d.freeGB} GB livres de ${d.totalGB}`} />
       ))}
 
-      {pesados.length > 0 && (
-        <View style={{ gap: 6, marginTop: tokens.spacing.sm }}>
+      {grupos.length > 0 && (
+        <View style={{ gap: 8, marginTop: tokens.spacing.xs }}>
           <Text variant="label" color={palette.textMuted}>Consumindo mais</Text>
-          {pesados.map(p => (
-            <View key={p.pid} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Feather name="cpu" size={13} color={palette.primary} />
-              <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>{p.name}</Text>
-              <Text variant="caption" color={palette.textMuted}>{Math.round(p.cpu ?? 0)}% · {p.ramMB}MB</Text>
+          {grupos.map(g => (
+            <View key={g.app} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Feather name={g.sistema ? 'shield' : 'box'} size={13} color={g.sistema ? palette.textMuted : palette.primary} />
+              <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>{g.app}</Text>
+              <Text variant="caption" color={palette.textMuted}>{Math.round(g.cpu)}% · {tamanhoMB(g.ramMB)}</Text>
             </View>
           ))}
         </View>
@@ -762,22 +778,23 @@ function PainelMonitor({ pairing }: { pairing: Pairing }) {
 
 // ── Processos ─────────────────────────────────────────────────────────────────
 
+/**
+ * 09/12 (o dono: "tem coisa tipo MS MP ENG, WMIPRVSE #2 — não faz sentido"): o nome de gente em
+ * cima e o executável pequeno embaixo; agrupado por programa (abre para ver as partes). Os do
+ * Windows levam um escudo e o aviso de encerrar é mais forte.
+ */
 function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: ErrorHandler }) {
   const { palette, tokens } = useTheme();
   const [processes, setProcesses] = useState<ProcessEntry[]>([]);
-  const [disks, setDisks] = useState<DiskEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [busca, setBusca] = useState('');
+  const [agrupar, setAgrupar] = useState(true);
+  const [aberto, setAberto] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      // Sequencial de propósito: cada chamada dispara um PowerShell no PC e as duas
-      // juntas competem por CPU justamente quando o usuário quer medir a CPU.
-      const procs = await callRpc(pairing, 'system.processes', {}, { timeoutMs: 20000 });
-      setProcesses(procs.processes);
-      const d = await callRpc(pairing, 'system.disks', {}, { timeoutMs: 20000 });
-      setDisks(d.disks);
+      setProcesses((await callRpc(pairing, 'system.processes', {}, { timeoutMs: 20000 })).processes);
     } catch (err) {
       onError(err, 'Falha ao ler processos');
     } finally {
@@ -789,9 +806,12 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
 
   async function kill(proc: ProcessEntry) {
     haptica.aviso();
+    const nome = nomeDoProcesso(proc);
     const confirmed = await confirmDestructive(
-      `Encerrar ${proc.name}?`,
-      `O processo ${proc.name} (PID ${proc.pid}) será encerrado à força. Trabalho não salvo se perde.`
+      `Encerrar ${nome}?`,
+      proc.isSystem
+        ? `É uma parte do Windows (${semSufixo(proc.name)}, PID ${proc.pid}). Encerrar pode travar o PC ou derrubar a sessão.`
+        : `${semSufixo(proc.name)} (PID ${proc.pid}) será encerrado à força. Trabalho não salvo se perde.`,
     );
     if (confirmed !== 'confirmed') return;
     try {
@@ -799,12 +819,29 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
       haptica.sucesso();
       setProcesses(prev => prev.filter(p => p.pid !== proc.pid));
     } catch (err) {
-      onError(err, 'Falha ao encerrar processo');
+      onError(err, `Falha ao encerrar ${nome}`);
     }
   }
 
   const filtro = busca.trim().toLowerCase();
-  const visiveis = filtro ? processes.filter(p => p.name.toLowerCase().includes(filtro)) : processes;
+  const visiveis = filtro
+    ? processes.filter(p => nomeDoProcesso(p).toLowerCase().includes(filtro) || p.name.toLowerCase().includes(filtro))
+    : processes;
+  const grupos = agruparProcessos(visiveis);
+
+  const linhaDoProcesso = (proc: ProcessEntry, recuo = false) => (
+    <View key={proc.pid} style={[styles.procRow, recuo && { paddingLeft: 26 }]}>
+      <View style={{ flex: 1 }}>
+        <Text variant="body" numberOfLines={1}>{recuo ? semSufixo(proc.name) : nomeDoProcesso(proc)}</Text>
+        <Text variant="caption" color={palette.textMuted} numberOfLines={1}>
+          {recuo ? '' : `${semSufixo(proc.name)} · `}PID {proc.pid} · {Math.round(proc.cpu)}% CPU · {tamanhoMB(proc.ramMB)}
+        </Text>
+      </View>
+      <Pressable accessibilityLabel="Encerrar o processo" accessibilityRole="button" onPress={() => kill(proc)} hitSlop={10}>
+        <Feather name="x-circle" size={20} color={proc.isSystem ? palette.textMuted : palette.error} />
+      </Pressable>
+    </View>
+  );
 
   return (
     <View style={{ gap: tokens.spacing.md }}>
@@ -824,32 +861,34 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
         </Pressable>
       </View>
 
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Text variant="label" style={{ flex: 1 }}>Agrupar por programa</Text>
+        <VidroSwitch value={agrupar} onValueChange={setAgrupar} accessibilityLabel="Agrupar por programa" />
+      </View>
+
       {loading && <ActivityIndicator color={palette.primary} />}
-
-      {disks.map(d => (
-        <MetricBar
-          key={d.name}
-          icon="hard-drive"
-          label={`Disco ${d.name}`}
-          percent={d.usedPct}
-          detail={`${d.freeGB} GB livres de ${d.totalGB} GB`}
-        />
-      ))}
-
       {!loading && visiveis.length === 0 && <Vazio icone="cpu" texto={filtro ? 'Nada com esse nome.' : 'Nenhum processo reportado.'} />}
-      {visiveis.map(proc => (
-        <View key={proc.pid} style={styles.procRow}>
-          <View style={{ flex: 1 }}>
-            <Text variant="body">{proc.name}</Text>
-            <Text variant="caption" color={palette.textMuted}>
-              PID {proc.pid} · {proc.cpu}% CPU · {proc.ramMB} MB{proc.isSystem ? ' · sistema' : ''}
-            </Text>
+
+      {agrupar
+        ? grupos.map(g => g.partes.length === 1 ? (
+          <View key={g.app} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Feather name={g.sistema ? 'shield' : 'box'} size={14} color={g.sistema ? palette.textMuted : palette.primary} />
+            <View style={{ flex: 1 }}>{linhaDoProcesso(g.partes[0])}</View>
           </View>
-          <Pressable accessibilityLabel="Encerrar o processo" accessibilityRole="button" onPress={() => kill(proc)} hitSlop={10}>
-            <Feather name="x-circle" size={20} color={palette.error} />
-          </Pressable>
-        </View>
-      ))}
+        ) : (
+          <View key={g.app} style={{ gap: 8 }}>
+            <Pressable onPress={() => setAberto(a => (a === g.app ? null : g.app))} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Feather name={g.sistema ? 'shield' : 'box'} size={14} color={g.sistema ? palette.textMuted : palette.primary} />
+              <View style={{ flex: 1 }}>
+                <Text variant="body" numberOfLines={1}>{g.app}</Text>
+                <Text variant="caption" color={palette.textMuted}>{g.partes.length} partes · {Math.round(g.cpu)}% CPU · {tamanhoMB(g.ramMB)}</Text>
+              </View>
+              <Feather name={aberto === g.app ? 'chevron-up' : 'chevron-down'} size={18} color={palette.textMuted} />
+            </Pressable>
+            {aberto === g.app && g.partes.map(p => linhaDoProcesso(p, true))}
+          </View>
+        ))
+        : visiveis.map(p => linhaDoProcesso(p))}
     </View>
   );
 }
@@ -1052,24 +1091,33 @@ function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: 
 
 // ── Programas ─────────────────────────────────────────────────────────────────
 
-/** Sem o `#2` dos contadores de desempenho e sem `.exe`, para casar catálogo com processo. */
-const normalizarApp = (x: string) => x.toLowerCase().replace(/#\d+$/, '').replace(/\.exe$/, '').replace(/[^a-z0-9]/g, '');
+type ItemPrograma = { nome: string; appId?: string; exe?: string };
 
+/** Ícones já pedidos ao PC (PNG em base64, ou null = fica a inicial). Vale para a sessão do app. */
+const ICONES = new Map<string, string | null>();
+
+/**
+ * 09/12 (o dono: "aparece BlueStacks e Câmera, que nem tenho mais"): a lista agora é o que está
+ * instalado de verdade no PC — o mesmo do Menu Iniciar — com o ícone de cada um. "Abertos agora"
+ * no topo, cruzando com os processos com janela; o X fecha pelo processo. Com um PC antigo
+ * (sem `instalados`), cai no catálogo de antes.
+ */
 function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: ErrorHandler }) {
   const { palette, tokens } = useTheme();
-  const [apps, setApps] = useState<AppEntry[]>([]);
-  const [abertos, setAbertos] = useState<AppEntry[] | null>(null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [itens, setItens] = useState<ItemPrograma[]>([]);
+  const [abertos, setAbertos] = useState<{ app: ItemPrograma; processo: string }[] | null>(null);
+  const [icones, setIcones] = useState<Record<string, string | null>>({});
+  const [ocupado, setOcupado] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busca, setBusca] = useState('');
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forcar = false) => {
     setLoading(true);
     try {
-      const res = await callRpc(pairing, 'apps.list');
-      setApps(res.apps);
+      const res = await callRpc(pairing, 'apps.list', forcar ? { forcar: true } : {}, { timeoutMs: 25000 });
+      setItens(res.instalados ?? res.apps.map((a) => ({ nome: a.key })));
     } catch (err) {
-      onError(err, 'Falha ao listar apps');
+      onError(err, 'Falha ao listar programas');
     } finally {
       setLoading(false);
     }
@@ -1077,72 +1125,91 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
 
   useEffect(() => { load(); }, [load]);
 
-  // Segunda fase, como no desktop: o catálogo é instantâneo, `apps.running` dispara um
-  // PowerShell. Cruzar os dois é o que dá "abertos agora" — só o catálogo não sabe o que
-  // está de pé, e um processo fora do catálogo não teria como ser reaberto depois.
+  // Segunda fase: o que está aberto (um PowerShell no PC) e os ícones, um de cada vez.
   useEffect(() => {
-    if (apps.length === 0) return;
+    if (itens.length === 0) return;
     let vivo = true;
     (async () => {
       try {
         const r = await callRpc(pairing, 'apps.running', {}, { timeoutMs: 20000 });
-        const rodando = new Set(r.apps.map(a => normalizarApp(a.name)));
-        const vistos = new Set<string>();
-        const lista = apps.filter(a => {
-          const exe = normalizarApp(a.command.split(/[\\/]/).pop()?.split(/\s+/)[0] ?? '');
-          const bate = rodando.has(normalizarApp(a.key)) || (exe && rodando.has(exe));
-          if (!bate || vistos.has(a.command)) return false;
-          vistos.add(a.command);
-          return true;
-        });
-        if (vivo) setAbertos(lista);
+        if (vivo) setAbertos(abertosDosInstalados(itens.map((i) => ({ nome: i.nome, appId: i.appId ?? '', exe: i.exe })), r.apps)
+          .map((a) => ({ app: itens.find((i) => i.nome === a.app.nome)!, processo: a.processo })));
       } catch { if (vivo) setAbertos([]); }
+      for (const i of itens) {
+        if (!vivo) return;
+        if (!i.appId || !i.exe) continue;
+        if (ICONES.has(i.appId)) continue;
+        try {
+          const { png } = await callRpc(pairing, 'apps.icone', { appId: i.appId }, { timeoutMs: 8000 });
+          ICONES.set(i.appId, png);
+        } catch { ICONES.set(i.appId, null); }
+        if (vivo) setIcones(Object.fromEntries(ICONES));
+      }
     })();
+    if (ICONES.size) setIcones(Object.fromEntries(ICONES));
     return () => { vivo = false; };
-  }, [apps, pairing]);
+  }, [itens, pairing]);
 
-  async function open(app: AppEntry) {
-    setBusyKey(app.key);
+  async function abrir(i: ItemPrograma) {
+    setOcupado(i.nome);
     try {
-      await callRpc(pairing, 'apps.open', { name: app.key }, { timeoutMs: 15000 });
+      await callRpc(pairing, 'apps.open', i.appId ? { appId: i.appId } : { name: i.nome }, { timeoutMs: 15000 });
       haptica.sucesso();
     } catch (err) {
-      onError(err, `Falha ao abrir ${app.key}`);
+      onError(err, `Falha ao abrir ${i.nome}`);
     } finally {
-      setBusyKey(null);
+      setOcupado(null);
     }
   }
 
-  async function close(app: AppEntry) {
+  async function fechar(a: { app: ItemPrograma; processo: string }) {
     haptica.aviso();
-    const confirmed = await confirmDestructive(`Fechar ${app.key}?`, 'O programa será encerrado à força no PC.');
+    const confirmed = await confirmDestructive(`Fechar ${a.app.nome}?`, 'O programa será encerrado à força no PC. Trabalho não salvo se perde.');
     if (confirmed !== 'confirmed') return;
-    setBusyKey(app.key);
+    setOcupado(a.app.nome);
     try {
-      await callRpc(pairing, 'apps.close', { name: app.key }, { confirmed: true, timeoutMs: 15000 });
+      await callRpc(pairing, 'apps.close', a.app.appId ? { processo: a.processo, name: a.app.nome } : { name: a.app.nome }, { confirmed: true, timeoutMs: 15000 });
       haptica.sucesso();
+      setAbertos((l) => (l ?? []).filter((x) => x.app.nome !== a.app.nome));
     } catch (err) {
-      onError(err, `Falha ao fechar ${app.key}`);
+      onError(err, `Falha ao fechar ${a.app.nome}`);
     } finally {
-      setBusyKey(null);
+      setOcupado(null);
     }
   }
 
   const filtro = busca.trim().toLowerCase();
-  const visiveis = filtro ? apps.filter(a => a.key.toLowerCase().includes(filtro)) : apps;
+  const visiveis = filtro ? itens.filter((i) => i.nome.toLowerCase().includes(filtro)) : itens;
+
+  const icone = (i: ItemPrograma, tam = 30) => {
+    const png = i.appId ? icones[i.appId] : null;
+    return png
+      ? <Image source={{ uri: `data:image/png;base64,${png}` }} style={{ width: tam, height: tam }} />
+      : (
+        <View style={{ width: tam, height: tam, borderRadius: tam / 3, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.primarySoft }}>
+          <Text variant="label" color={palette.primary}>{i.nome.charAt(0).toUpperCase()}</Text>
+        </View>
+      );
+  };
 
   return (
     <View style={{ gap: tokens.spacing.md }}>
-      <View style={[styles.campoBusca, { borderRadius: tokens.radii.md, borderColor: palette.border, backgroundColor: palette.surface }]}>
-        <Feather name="search" size={15} color={palette.textMuted} />
-        <TextInput
-          value={busca}
-          onChangeText={setBusca}
-          placeholder="Buscar programa…"
-          placeholderTextColor={palette.textMuted}
-          style={{ flex: 1, color: palette.text, paddingVertical: 0 }}
-        />
+      <View style={styles.procRow}>
+        <View style={[styles.campoBusca, { borderRadius: tokens.radii.md, borderColor: palette.border, backgroundColor: palette.surface }]}>
+          <Feather name="search" size={15} color={palette.textMuted} />
+          <TextInput
+            value={busca}
+            onChangeText={setBusca}
+            placeholder="Buscar programa…"
+            placeholderTextColor={palette.textMuted}
+            style={{ flex: 1, color: palette.text, paddingVertical: 0 }}
+          />
+        </View>
+        <Pressable accessibilityLabel="Atualizar a lista" accessibilityRole="button" onPress={() => load(true)} hitSlop={8}>
+          <Feather name="refresh-cw" size={18} color={palette.textMuted} />
+        </Pressable>
       </View>
+
       {!loading && (
         <View style={{ gap: tokens.spacing.sm }}>
           <Text variant="label" color={palette.textMuted}>Abertos agora</Text>
@@ -1152,17 +1219,18 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
               <Text variant="caption" color={palette.textMuted}>Procurando o que está aberto…</Text>
             </View>
           ) : abertos.length === 0 ? (
-            <Text variant="caption" color={palette.textMuted}>Nenhum programa conhecido aberto.</Text>
+            <Text variant="caption" color={palette.textMuted}>Nenhum programa aberto.</Text>
           ) : (
             <View style={styles.grid}>
               {abertos.map(a => (
-                <View key={a.command} style={[styles.chipAberto, { borderRadius: tokens.radii.full, backgroundColor: palette.primarySoft }]}>
+                <View key={a.app.nome} style={[styles.chipAberto, { borderRadius: tokens.radii.full, backgroundColor: palette.primarySoft }]}>
                   <FundoVidro cor={palette.primarySoft} />
-                  <Text variant="caption" color={palette.primary}>{a.key}</Text>
-                  {busyKey === a.key
+                  {icone(a.app, 18)}
+                  <Text variant="caption" color={palette.primary} numberOfLines={1} style={{ maxWidth: 150 }}>{a.app.nome}</Text>
+                  {ocupado === a.app.nome
                     ? <ActivityIndicator size="small" color={palette.primary} />
                     : (
-                      <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={() => close(a)} hitSlop={8}>
+                      <Pressable accessibilityLabel={`Fechar ${a.app.nome}`} accessibilityRole="button" onPress={() => fechar(a)} hitSlop={8}>
                         <Feather name="x" size={14} color={palette.error} />
                       </Pressable>
                     )}
@@ -1172,23 +1240,19 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
           )}
         </View>
       )}
-      <Dica texto="Toque no nome para abrir · X fecha à força" />
+
+      <Text variant="label" color={palette.textMuted}>{loading ? 'Instalados' : `Instalados · ${itens.length}`}</Text>
       {loading && <ActivityIndicator color={palette.primary} />}
       {!loading && visiveis.length === 0 && <Vazio icone="grid" texto="Nenhum programa com esse nome." />}
-      {visiveis.map(app => (
-        <View key={app.key} style={styles.procRow}>
-          <Pressable style={{ flex: 1 }} onPress={() => open(app)} disabled={busyKey === app.key}>
-            <Text variant="body">{app.key}</Text>
-            <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{app.command}</Text>
-          </Pressable>
-          {busyKey === app.key ? (
-            <ActivityIndicator size="small" color={palette.primary} />
-          ) : (
-            <Pressable accessibilityLabel="Fechar o programa" accessibilityRole="button" onPress={() => close(app)} hitSlop={10}>
-              <Feather name="x-circle" size={20} color={palette.error} />
-            </Pressable>
-          )}
-        </View>
+      {visiveis.map(i => (
+        <Pressable key={i.appId ?? i.nome} onPress={() => abrir(i)} disabled={ocupado === i.nome} accessibilityRole="button" accessibilityLabel={`Abrir ${i.nome}`}
+          style={({ pressed }) => [styles.procRow, { opacity: pressed ? 0.6 : 1 }]}>
+          {icone(i)}
+          <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>{i.nome}</Text>
+          {ocupado === i.nome
+            ? <ActivityIndicator size="small" color={palette.primary} />
+            : <Feather name="arrow-up-right" size={16} color={palette.textMuted} />}
+        </Pressable>
       ))}
     </View>
   );
@@ -1352,6 +1416,10 @@ function Vazio({ icone, texto }: { icone: keyof typeof Feather.glyphMap; texto: 
 const styles = StyleSheet.create({
   centerCard: { alignItems: 'center', paddingVertical: 40 },
   descida: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 28 },
+  expandir: {
+    position: 'absolute', top: 8, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6,
+    borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.28)',
+  },
   mesa: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 60, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderTopWidth: 0 },
   fioMesa: { position: 'absolute', top: 0, left: 14, right: 14, height: StyleSheet.hairlineWidth * 2, opacity: 0.55 },
   iconeMesa: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
@@ -1380,6 +1448,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 9,
   },
   linhaAoVivo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  blocoMonitor: { width: '48%', flexGrow: 1, gap: 2, padding: 12, borderWidth: StyleSheet.hairlineWidth },
+  grafico: { gap: 8, padding: 12, borderWidth: StyleSheet.hairlineWidth },
   ponto: { width: 7, height: 7, borderRadius: 4 },
   vazio: { alignItems: 'center', gap: 8 },
 });

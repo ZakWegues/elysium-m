@@ -25,6 +25,10 @@
       "destructive": true
     },
     {
+      "method": "apps.icone",
+      "destructive": false
+    },
+    {
       "method": "apps.list",
       "destructive": false
     },

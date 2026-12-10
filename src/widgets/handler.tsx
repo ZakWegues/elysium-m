@@ -104,7 +104,7 @@ async function lerClima(pairing: Pairing | null): Promise<ClimaWidget> {
   try {
     const cl = await callRpc(pairing, 'weather.now', {}, { timeoutMs: 8000 });
     if (!cl || typeof (cl as { temperatura?: unknown }).temperatura !== 'number') return { online: false, quando: agora() };
-    return { online: true, cidade: cl.cidade, temperatura: cl.temperatura, descricao: cl.descricao, icone: cl.icone, max: cl.max, min: cl.min, horas: cl.horas, quando: agora() };
+    return { online: true, cidade: cl.cidade, temperatura: cl.temperatura, descricao: cl.descricao, icone: cl.icone, max: cl.max, min: cl.min, horas: cl.horas, nascer: cl.nascer, porDoSol: cl.porDoSol, quando: agora() };
   } catch {
     return { online: false, quando: agora() };
   }

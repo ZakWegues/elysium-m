@@ -15,6 +15,11 @@ import { MOV } from '../lib/motion';
 import { haptica } from '../lib/haptica';
 import { definirNotificacoesAtivas, notificacoesAtivas, pedirPermissao } from '../lib/notificacoes';
 import { listarPcs, Pairing } from '../lib/pairing';
+import { IP_DA_PONTE } from '../lib/ponte';
+import { useEstadoPc } from '../lib/estadoPc';
+import { modoDaIlha } from '../lib/ilha';
+import { resumoDaEly, resumoDaMemoria, resumoDoPareamento, resumoDoPc, resumoDosAvisos } from '../lib/resumosAjustes';
+import type { GrupoAjustesPc } from '../lib/rpc';
 import { callRpc, EstadoHermes, Perfil, PushCategory, PushPrefs } from '../lib/rpc';
 import { pushAvailability, registerForPush } from '../lib/pushNotifications';
 import { errMessage } from '../lib/errors';
@@ -56,28 +61,47 @@ const FAMILIA_OPTIONS: { value: FamiliaEscolha; label: string; icon: keyof typeo
  * "Desparear" no fim de tudo. Agora a gaveta abre num hub; cada azulejo mostra o valor que
  * está valendo e abre a seção, com uma seta para voltar.
  */
-type Secao = 'pc' | 'aparencia' | 'voz' | 'conversa' | 'modos' | 'memoria' | 'avisos' | 'pareamento' | 'sobre';
+// 09/12 (o dono: "não faz sentido a Ely flutuante e a Hyper Island em Jeito de responder; tem 9
+// blocos e um buraco"): 8 blocos, 2×4. Voz e Jeito de responder viraram "Ely"; a Ely flutuante e
+// a ilha moram em "Notificações e ilha"; o Cérebro (Hermes) foi para os Ajustes do PC.
+type Secao = 'pc' | 'aparencia' | 'ely' | 'modos' | 'memoria' | 'avisos' | 'pareamento' | 'sobre';
 
 export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicionarPc }: { pairing: Pairing; onUnpair: () => void; onTrocarPc: (id: string) => void; onAdicionarPc: () => void }) {
   const { palette, tokens, familiaResolvida, name } = useTheme();
   const [secao, setSecao] = useState<Secao | null>(null);
   const [avisos, setAvisos] = useState(false);
   const modo = useModo();
+  const bolha = useBolha();
+  const estadoPc = useEstadoPc();
   useEffect(() => { notificacoesAtivas().then(setAvisos); }, [secao]);
 
+  // 09/12: o que cada bloco mostra vem do que está valendo — lido uma vez ao abrir os Ajustes.
+  const [ajustesPc, setAjustesPc] = useState<GrupoAjustesPc[] | null>(null);
+  const [estilo, setEstilo] = useState<string | null>(null);
+  const [nFatos, setNFatos] = useState<number | null>(null);
+  const [nPcs, setNPcs] = useState(1);
+  useEffect(() => {
+    if (secao) return;
+    let vivo = true;
+    callRpc(pairing, 'pc.ajustes', {}, { timeoutMs: 8000 }).then((r) => { if (vivo) setAjustesPc(r.grupos); }).catch(() => {});
+    callRpc(pairing, 'perfil.get', {}, { timeoutMs: 8000 }).then((p) => { if (vivo) setEstilo(p.estiloResposta); }).catch(() => {});
+    callRpc(pairing, 'memory.list', {}, { timeoutMs: 8000 }).then((m) => { if (vivo) setNFatos(m.facts.length); }).catch(() => {});
+    listarPcs().then((l) => { if (vivo) setNPcs(l.length); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [pairing, secao]);
+
   const cor = getPalette(name, familiaResolvida);
-  const azulejos: { id: Secao; titulo: string; icone: keyof typeof Feather.glyphMap; resumo: string }[] = [
+  const azulejos: { id: Secao; titulo: string; icone: keyof typeof Feather.glyphMap; resumo: string; bolinhas?: string[] }[] = [
     // 12/11: os Ajustes do PC (Cérebro, sem censura, voz do PC…) — primeiro, que é o que mais se procura.
-    { id: 'pc', titulo: 'Ajustes do PC', icone: 'cpu', resumo: 'Cérebro, sem censura, voz do PC' },
-    { id: 'aparencia', titulo: 'Aparência', icone: 'droplet', resumo: cor.rotulo.startsWith(ROTULO_FAMILIA[familiaResolvida]) ? cor.rotulo : `${ROTULO_FAMILIA[familiaResolvida]} · ${cor.rotulo}` },
-    { id: 'voz', titulo: 'Voz', icone: 'volume-2', resumo: 'Voz neural do PC' },
-    { id: 'conversa', titulo: 'Jeito de responder', icone: 'message-circle', resumo: 'Tamanho e instruções' },
-    { id: 'modos', titulo: 'Modos', icone: 'layers', resumo: modo ? `Ligado: ${modo.nome}` : 'Matemática, inglês… e os seus' },
+    { id: 'pc', titulo: 'Ajustes do PC', icone: 'cpu', resumo: resumoDoPc(ajustesPc) },
+    { id: 'aparencia', titulo: 'Aparência', icone: 'droplet', resumo: cor.rotulo.startsWith(ROTULO_FAMILIA[familiaResolvida]) ? cor.rotulo : `${ROTULO_FAMILIA[familiaResolvida]} · ${cor.rotulo}`, bolinhas: [cor.primary, cor.background, cor.text] },
+    { id: 'ely', titulo: 'Ely', icone: 'message-circle', resumo: resumoDaEly(ajustesPc, estilo) },
+    { id: 'modos', titulo: 'Modos', icone: 'layers', resumo: modo ? `Ligado: ${modo.nome}` : 'Nenhum ligado' },
     // Fase 23: a memória da Ely também mora aqui (é o mesmo painel da aba PC).
-    { id: 'memoria', titulo: 'O que a Ely sabe', icone: 'bookmark', resumo: 'Ver, corrigir e esquecer' },
-    { id: 'avisos', titulo: 'Notificações', icone: 'bell', resumo: avisos ? 'Avisando neste celular' : 'Desligadas' },
-    { id: 'pareamento', titulo: 'Pareamento', icone: 'wifi', resumo: `${pairing.activeIp}:${pairing.port}` },
-    { id: 'sobre', titulo: 'Sobre', icone: 'info', resumo: `Versão ${versaoInstalada()} · atualizações` },
+    { id: 'memoria', titulo: 'O que a Ely sabe', icone: 'bookmark', resumo: resumoDaMemoria(nFatos) },
+    { id: 'avisos', titulo: 'Notificações e ilha', icone: 'bell', resumo: resumoDosAvisos(avisos, modoDaIlha() !== 'desligado', TEM_BOLHA && bolha.ligada) },
+    { id: 'pareamento', titulo: 'Pareamento', icone: 'wifi', resumo: resumoDoPareamento(estadoPc.online, pairing.activeIp === IP_DA_PONTE, nPcs) },
+    { id: 'sobre', titulo: 'Sobre', icone: 'info', resumo: `Versão ${versaoInstalada()}` },
   ];
 
   if (!secao) {
@@ -91,7 +115,12 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
                   <Feather name={a.icone} size={19} color={palette.primary} />
                 </View>
                 <Text variant="label" numberOfLines={1}>{a.titulo}</Text>
-                <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{a.resumo}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  {a.bolinhas?.map((b, k) => (
+                    <View key={k} style={[styles.bolinhaAzulejo, { backgroundColor: b, borderColor: palette.glassBorder }]} />
+                  ))}
+                  <Text variant="caption" color={palette.textMuted} numberOfLines={1} style={{ flexShrink: 1 }}>{a.resumo}</Text>
+                </View>
               </Card>
             </Toque>
           </Animated.View>
@@ -106,13 +135,20 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
         <Feather name="chevron-left" size={18} color={palette.primary} />
         <Text variant="label" color={palette.primary}>{azulejos.find(a => a.id === secao)?.titulo}</Text>
       </Pressable>
+      {secao === 'pc' && <CerebroHermes pairing={pairing} />}
       {secao === 'pc' && <SecaoAjustesPc pairing={pairing} />}
       {secao === 'aparencia' && <SecaoAparencia />}
-      {secao === 'voz' && <VozSection />}
-      {secao === 'conversa' && <SecaoConversa pairing={pairing} />}
+      {secao === 'ely' && <VozSection />}
+      {secao === 'ely' && <SecaoConversa pairing={pairing} />}
       {secao === 'modos' && <SecaoModos pairing={pairing} />}
       {secao === 'memoria' && <PainelMemoria pairing={pairing} onError={(err, ctx) => Alert.alert(ctx, errMessage(err))} />}
       {/* Fase 22: uma seção só — o aviso local e o push do PC no mesmo cartão. */}
+      {secao === 'avisos' && (
+        <View style={{ gap: tokens.spacing.sm }}>
+          <CartaoBolha />
+          <CartaoIlha pairing={pairing} />
+        </View>
+      )}
       {secao === 'avisos' && <SecaoNotificacoes pairing={pairing} />}
       {secao === 'avisos' && (
         <Card glass style={{ gap: tokens.spacing.md }}>
@@ -132,7 +168,7 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
  * Mora na config do PC (dado pessoal fica nos dados do app, não no código) — o celular
  * só lê e grava pelo RPC.
  */
-/** 01/12: a Ely flutuante por cima dos apps (o nativo é o modules/bolha). Mora junto da conversa com a Ely. */
+/** 01/12: a Ely flutuante por cima dos apps (o nativo é o modules/bolha). 09/12: mora em "Notificações e ilha". */
 function CartaoBolha() {
   const { palette, tokens } = useTheme();
   const bolha = useBolha();
@@ -181,9 +217,6 @@ function SecaoConversa({ pairing }: { pairing: Pairing }) {
   ];
   return (
     <View style={{ gap: tokens.spacing.sm }}>
-      <CartaoBolha />
-      <CartaoIlha pairing={pairing} />
-      <CerebroHermes pairing={pairing} />
       <Text variant="subheading">Tamanho das respostas</Text>
       {estilos.map(o => {
         const sel = perfil.estiloResposta === o.valor;
@@ -948,8 +981,9 @@ function PushSection({ pairing }: { pairing: Pairing }) {
 
 const styles = StyleSheet.create({
   hub: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  celula: { width: '48%' },
-  azulejo: { gap: 6, paddingVertical: 14 },
+  celula: { width: '48%', flexGrow: 1 },
+  azulejo: { gap: 6, paddingVertical: 14, minHeight: 118 },
+  bolinhaAzulejo: { width: 10, height: 10, borderRadius: 5, borderWidth: StyleSheet.hairlineWidth },
   iconeAzulejo: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
   voltar: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   linhaEndereco: { flexDirection: 'row', alignItems: 'center', gap: 10 },

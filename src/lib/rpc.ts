@@ -103,6 +103,7 @@ export type RpcMethod =
   | 'apps.running'
   | 'apps.open'
   | 'apps.close'
+  | 'apps.icone'
   | 'clipboard.get'
   | 'clipboard.set'
   | 'power.control'
@@ -273,6 +274,8 @@ export type NowPlaying = {
   albumArt: string | null;
   /** 01/12 (PC 2.71.0+): a cor que manda na capa, #RRGGBB. */
   cor?: string | null;
+  /** 09/12 (PC 2.75.0+): até 4 cores da capa, da mais forte para a mais fraca. */
+  cores?: string[] | null;
   progressMs: number;
   durationMs: number;
   device: string | null;
@@ -396,6 +399,9 @@ export type ProcessEntry = {
   cpu: number;
   ramMB: number;
   isSystem: boolean;
+  /** 09/12 (PC 2.75.0+): o nome de gente ("Antivírus do Windows (Defender)") e a descrição do executável. */
+  app?: string;
+  descricao?: string;
 };
 
 export type DiskEntry = {
@@ -406,6 +412,8 @@ export type DiskEntry = {
 };
 
 export type AppEntry = { key: string; command: string };
+/** 09/12 (PC 2.75.0+): programa instalado de verdade (o que o Menu Iniciar mostra). */
+export type AppInstalado = { nome: string; appId: string; exe?: string };
 /** Processo com janela principal — o que "aberto" significa para quem olha a tela. */
 export type RunningApp = { name: string; pid: number; title: string };
 
@@ -447,6 +455,9 @@ export type Clima = {
   amanha?: { max: number; min: number; icone: string };
   umidade?: number;
   ventoKmh?: number;
+  /** 09/12 (PC 2.75.0+): índice UV agora e de onde vem o vento (graus). */
+  uv?: number;
+  ventoDir?: number;
   /** Os próximos dias (até 6), data local "AAAA-MM-DD". */
   dias?: { data: string; max: number; min: number; icone: string; chuvaProb?: number }[];
   /** 02/12 (PC 2.72.0+): as próximas 24 horas com a chance de chuva (%). */
@@ -708,10 +719,11 @@ export type RpcResults = {
   'system.processes': { processes: ProcessEntry[] };
   'system.disks': { disks: DiskEntry[] };
   'system.killProcess': { ok: true };
-  'apps.list': { apps: AppEntry[] };
+  'apps.list': { apps: AppEntry[]; instalados?: AppInstalado[] };
   'apps.running': { apps: RunningApp[] };
   'apps.open': { ok: true; message: string };
   'apps.close': { ok: true; message: string };
+  'apps.icone': { png: string | null };
   'clipboard.get': { text: string };
   'clipboard.set': { ok: true; length: number };
   'power.control': { ok: true; message: string };

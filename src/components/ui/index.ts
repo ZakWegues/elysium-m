@@ -12,4 +12,5 @@ export { Toque } from './Toque';
 export { FundoVidro } from './FundoVidro';
 export { VidroSwitch } from './VidroSwitch';
 export { Esqueleto } from './Esqueleto';
+export { GradienteVivo } from './GradienteVivo';
 export { Snackbar, useDesfazer, type EstadoDesfazer } from './Snackbar';
