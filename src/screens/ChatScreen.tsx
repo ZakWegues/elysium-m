@@ -59,6 +59,9 @@ import { paraFala, textoPuro } from '../lib/markdown';
 import * as Clipboard from 'expo-clipboard';
 import { avisarTokenRecusado } from '../lib/erroRpc';
 import { sincronizarModo, trocarModo, useModo } from '../lib/modo';
+import { definirModoEly, proximoModo, respondeSozinha, responderSozinha, ROTULO_MODO, temChaves, useModoEly, type Fala } from '../lib/elySozinha';
+import { useEstadoPc } from '../lib/estadoPc';
+import { aoVivoDisponivel, iniciarAoVivo, type EstadoAoVivo } from '../lib/liveGemini';
 import type { ModoDaLista } from '../lib/rpc';
 import { encerrarIlha, ilhaDaEly, ilhaDaTela, ilhaDeEscuta, useAcaoDaIlha } from '../lib/ilha';
 
@@ -172,6 +175,11 @@ export default function ChatScreen({
   const [sending, setSendingEstado] = useState(false);
   /** 21/10: a conexão caiu no meio de uma resposta — mostra "Reconectando…" em vez de erro. */
   const [conexao, setConexao] = useState<EstadoConexao>('conectado');
+  // 10/12: a Ely do celular sem o PC (lib/elySozinha.ts).
+  const modoEly = useModoEly();
+  const onlinePc = useEstadoPc().online;
+  const [comChaves, setComChaves] = useState(false);
+  useEffect(() => { void temChaves().then(setComChaves); }, [modoEly, onlinePc]);
   /** 27/11: em que pé está a mensagem (mandando, o PC recebeu, o que a Ely está fazendo). */
   const [etapa, setEtapa] = useState<Etapa | null>(null);
   /** O pareamento ATUAL: a conexão reabre sempre no endereço que está valendo agora. */
@@ -644,9 +652,8 @@ export default function ChatScreen({
     // Fase 21: "modo live" digitado liga a conversa contínua pelo microfone do celular.
     if (ehEntradaDoLive(text) && micStatus === 'ready' && !turnoRef.current) {
       setDraft('');
-      setLive(true);
-      haptica.medio();
-      turnoDeVoz();
+      // 10/12: com o módulo nativo e a chave do Gemini, o ao vivo de verdade; senão o de turnos.
+      void ligarAoVivo().then((ok) => { if (!ok) { setLive(true); haptica.medio(); turnoDeVoz(); } });
       return;
     }
     // Comando de IA pela barra (bloco 137).
@@ -674,7 +681,16 @@ export default function ChatScreen({
 
     const bolha = bolhaEmPedacos();
     bolhaAtualRef.current = bolha;
+    // 10/12: sem o PC (ou "Só celular"), a Ely do celular responde daqui.
+    const responderAqui = async () => {
+      const hist: Fala[] = messages.filter((m) => m.from !== 'error').slice(-8).map((m) => ({ de: m.from === 'me' ? 'me' : 'ely', texto: m.text }));
+      const r = await responderSozinha(text, hist);
+      if (paradoRef.current) return;
+      bolha.fechar(r.texto, r.fontes, false);
+      if (await lerRespostasEscritas()) speakReply(paraFala(r.texto));
+    };
     try {
+      if (!opcoes.refazer && respondeSozinha(modoEly, onlinePc, await temChaves())) { await responderAqui(); return; }
       // WebSocket primeiro: é o único caminho que traz a resposta em pedaços. Se ele não
       // abrir (PC de pé mas WS bloqueado, por exemplo), o HTTP de sempre continua valendo
       // — resposta inteira de uma vez, como antes do bloco 59.
@@ -745,6 +761,10 @@ export default function ChatScreen({
       // Erro de resposta do servidor (comando chegou e falhou lá) não entra na fila —
       // repetir não conserta.
       if (err instanceof TimeoutError || err instanceof TypeError) {
+        // 10/12: no Automático, com as chaves no celular, ela mesma responde em vez de guardar.
+        if (modoEly === 'auto' && await temChaves()) {
+          try { await responderAqui(); return; } catch { /* nenhum provedor: guarda como antes */ }
+        }
         const q = await enqueueCommand(text);
         setMessages((prev) => [
           ...prev,
@@ -1233,12 +1253,44 @@ export default function ChatScreen({
   const [maisAberto, setMaisAberto] = useState(false);
   const [presetsAbertos, setPresetsAbertos] = useState(false);
   function alternarLive() {
+    if (aoVivo) { desligarAoVivo(); return; }
     if (liveRef.current) { cancelarTurno(); return; }
     if (micStatus !== 'ready' || turnoRef.current || enviandoRef.current) return;
-    haptica.medio();
-    setLive(true);
-    turnoDeVoz();
+    void ligarAoVivo().then((ok) => { if (!ok) { haptica.medio(); setLive(true); turnoDeVoz(); } });
   }
+
+  // 10/12: voz ao vivo com o Gemini Live (lib/liveGemini.ts) — fala por cima, resposta na hora, sem o PC.
+  const [aoVivo, setAoVivo] = useState<EstadoAoVivo | null>(null);
+  const desligarAoVivoRef = useRef<(() => void) | null>(null);
+  async function ligarAoVivo(): Promise<boolean> {
+    if (!(await aoVivoDisponivel())) return false;
+    setAoVivo('conectando');
+    try {
+      desligarAoVivoRef.current = await iniciarAoVivo({
+        estado: (e) => {
+          if (e !== 'fim' && e !== 'erro') { setAoVivo(e); return; }
+          desligarAoVivoRef.current = null;
+          setAoVivo(null);
+          if (e === 'erro') setMessages((prev) => [...prev, { id: `err-${Date.now()}`, from: 'error', text: 'A conversa ao vivo caiu.', ts: Date.now() }]);
+        },
+        fala: (quem, texto, fim) => {
+          if (fim && texto.trim()) setMessages((prev) => [...prev, { id: `${quem}-${Date.now()}`, from: quem === 'eu' ? 'me' : 'reply', text: texto.trim(), ts: Date.now(), voz: quem === 'eu' }]);
+        },
+      });
+      haptica.medio();
+      return true;
+    } catch {
+      setAoVivo(null);
+      return false;
+    }
+  }
+  function desligarAoVivo() {
+    desligarAoVivoRef.current?.();
+    desligarAoVivoRef.current = null;
+    setAoVivo(null);
+    haptica.leve();
+  }
+  useEffect(() => () => { desligarAoVivoRef.current?.(); }, []);
   // Sobre o campo de texto, no máximo DUAS faixas — eram até sete empilhadas. Pela ordem de
   // importância: o "/" aberto, a voz em curso, o modo ligado. (22.1: sugestões e perguntas de
   // partida saíram — eram ruído e, num ScrollView horizontal sem flexGrow: 0, ficavam gigantes.)
@@ -1460,6 +1512,33 @@ export default function ChatScreen({
               <Feather name="x" size={14} color={palette.textMuted} />
             </Pressable>
           </View>
+        </View>
+      )}
+
+      {aoVivo && (
+        <View style={[styles.faixaVoz, { backgroundColor: palette.primarySoft, borderColor: palette.glassBorder }]}>
+          <Feather name={aoVivo === 'falando' ? 'volume-2' : aoVivo === 'conectando' ? 'loader' : 'mic'} size={15} color={palette.primary} />
+          <Text variant="caption" color={palette.primary} style={{ flex: 1 }}>
+            {aoVivo === 'conectando' ? 'Ligando o ao vivo…' : aoVivo === 'falando' ? 'Ao vivo · pode falar por cima' : 'Ao vivo · pode falar'}
+          </Text>
+          <Pressable onPress={desligarAoVivo} hitSlop={10} accessibilityLabel="Sair do ao vivo">
+            <Feather name="x" size={16} color={palette.primary} />
+          </Pressable>
+        </View>
+      )}
+
+      {/* 10/12: de onde vem a resposta, só quando não é o de sempre. Tocar troca o modo. */}
+      {comChaves && (modoEly !== 'auto' || onlinePc === false) && (
+        <View style={[styles.starters, { paddingHorizontal: tokens.spacing.md }]}>
+          <Pressable onPress={() => { haptica.leve(); definirModoEly(proximoModo(modoEly)); }}
+            style={[styles.chipModo, VIDRO_BOTAO, { borderColor: palette.glassBorder, borderRadius: tokens.radii.full }]}
+            accessibilityLabel={`Ely: ${ROTULO_MODO[modoEly]}. Toque para trocar`}>
+            <FundoVidro />
+            <Feather name={modoEly === 'pc' ? 'monitor' : 'smartphone'} size={13} color={palette.textMuted} />
+            <Text variant="caption" color={palette.textMuted}>
+              {modoEly === 'celular' ? 'Só no celular' : modoEly === 'pc' ? 'Só pelo PC' : 'PC fora · respondo daqui'}
+            </Text>
+          </Pressable>
         </View>
       )}
 

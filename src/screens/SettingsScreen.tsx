@@ -17,6 +17,7 @@ import { definirNotificacoesAtivas, notificacoesAtivas, pedirPermissao } from '.
 import { listarPcs, Pairing } from '../lib/pairing';
 import { IP_DA_PONTE } from '../lib/ponte';
 import { useEstadoPc } from '../lib/estadoPc';
+import { buscarChavesDoPc, definirModoEly, esquecerChaves, ROTULO_MODO, temChaves, useModoEly, type ModoEly } from '../lib/elySozinha';
 import { modoDaIlha } from '../lib/ilha';
 import { resumoDaEly, resumoDaMemoria, resumoDoPareamento, resumoDoPc, resumoDosAvisos } from '../lib/resumosAjustes';
 import type { GrupoAjustesPc } from '../lib/rpc';
@@ -463,6 +464,7 @@ function SecaoPareamento({ pairing, onUnpair, onTrocarPc, onAdicionarPc }: { pai
           Cada PC tem as próprias conversas e recados neste celular. Até 5 PCs.
         </Text>
       </View>
+      <ElySemOPc pairing={pairing} />
       {/* 21/10: o Android fecha app "economizando bateria" e a conversa caía no fundo. */}
       {Platform.OS === 'android' && (
         <View style={{ gap: tokens.spacing.xs }}>
@@ -1019,3 +1021,47 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
 });
+
+/** 10/12: a Ely do celular sem o PC (lib/elySozinha.ts): modo e chaves. */
+function ElySemOPc({ pairing }: { pairing: Pairing }) {
+  const { palette, tokens } = useTheme();
+  const modo = useModoEly();
+  const [comChaves, setComChaves] = useState<boolean | null>(null);
+  const [buscando, setBuscando] = useState(false);
+  useEffect(() => { void temChaves().then(setComChaves); }, []);
+  const buscar = async () => {
+    setBuscando(true);
+    try {
+      const vieram = await buscarChavesDoPc(pairing);
+      setComChaves(vieram.length > 0);
+      Alert.alert('Pronto', vieram.length ? `A Ely do celular já responde sem o PC (${vieram.join(', ')}).` : 'O PC não tem chave nenhuma salva.');
+    } catch (e) {
+      Alert.alert('Não deu', e instanceof Error ? e.message : 'O PC não respondeu.');
+    } finally { setBuscando(false); }
+  };
+  return (
+    <View style={{ gap: tokens.spacing.xs }}>
+      <Text variant="subheading">Ely sem o PC</Text>
+      <View style={{ flexDirection: 'row', gap: tokens.spacing.xs }}>
+        {(['auto', 'celular', 'pc'] as ModoEly[]).map((m) => (
+          <View key={m} style={{ flex: 1 }}>
+            <Button title={ROTULO_MODO[m]} variant={m === modo ? 'primary' : 'secondary'} onPress={() => definirModoEly(m)} />
+          </View>
+        ))}
+      </View>
+      <Text variant="caption" color={palette.textMuted}>
+        {modo === 'auto' ? 'Usa o PC quando ele responde; com ele desligado ou fora de alcance, a Ely responde daqui (conversa, pesquisa e lembranças).'
+          : modo === 'celular' ? 'Sempre daqui, mesmo com o PC ligado. Ações no PC ficam de fora.'
+          : 'Só pelo PC. Com ele fora, o pedido fica guardado para mandar depois.'}
+      </Text>
+      {comChaves
+        ? <Button title="Esquecer as chaves deste celular" variant="secondary" onPress={() => { void esquecerChaves().then(() => setComChaves(false)); }} />
+        : <Button title="Buscar chaves do PC" variant="secondary" loading={buscando} onPress={buscar} />}
+      {!comChaves && (
+        <Text variant="caption" color={palette.textMuted}>
+          Antes, no PC: Ajustes → Gemini → “Mandar chaves ao celular” (vale 10 min). Elas ficam guardadas no cofre do Android.
+        </Text>
+      )}
+    </View>
+  );
+}

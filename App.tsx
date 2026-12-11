@@ -37,6 +37,7 @@ import { useConnection } from './src/lib/useConnection';
 import { enderecoMudou } from './src/lib/notificacoesLidas';
 import { useKeyboard } from './src/lib/useKeyboard';
 import { flushQueue, listQueue } from './src/lib/commandQueue';
+import { copiarMemoriaDoPc, subirLembrancas } from './src/lib/elySozinha';
 import { syncChats } from './src/lib/chatSync';
 import { useCompartilharDoAndroid, useShareIntent } from './src/lib/shareIntent';
 import { FolhaCompartilhar } from './src/components/FolhaCompartilhar';
@@ -343,6 +344,8 @@ function AppInner() {
   useEffect(() => {
     if (status !== 'online' || !pairing) return;
     let cancelled = false;
+    // 10/12: o que a Ely do celular anotou sem o PC sobe, e a cópia da memória se atualiza.
+    void subirLembrancas(pairing).then(() => copiarMemoriaDoPc(pairing)).catch(() => {});
     (async () => {
       const pending = await listQueue();
       if (cancelled || pending.length === 0) return;

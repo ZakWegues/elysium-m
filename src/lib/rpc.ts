@@ -56,6 +56,10 @@ export type RpcMethod =
   | 'pc.ajustes'
   | 'pc.ajustes.set'
   | 'groq.modelos'
+  | 'celular.chaves'
+  | 'cerebro.status'
+  | 'cerebro.medir'
+  | 'aoVivo.testar'
   | 'ui.gerar'
   | 'hoje.painel'
   | 'habitos.list'
@@ -651,6 +655,13 @@ export type RpcResults = {
   'hermes.status': EstadoHermes;
   /** 22/10: modelos da Groq (bancada das telas). */
   'groq.modelos': { modelos: string[] };
+  /** 10/12: as chaves para a Ely do celular sem o PC (só depois do OK nos Ajustes do PC). */
+  'celular.chaves': { chaves: Record<string, string> };
+  /** 10/12: os provedores do PC — uso do dia, quem está fora e o ranking medido. */
+  'cerebro.status': { usos: Record<string, { ok: number; falhas: number }>; fora: { modelo: string; motivo: string; ate: number }[]; ranking: Record<string, { ms: number | null; ferramentas?: boolean }> };
+  'cerebro.medir': { medidas: { elo: string; ms: number | null; ferramentas: boolean; erro?: string }[] };
+  /** 10/12: bancada do Gemini Live no PC. */
+  'aoVivo.testar': { ok: boolean; modelo?: string; msSetup?: number; msPrimeiroAudio?: number; transcricao?: string; erro?: string };
   /** 22/10: gera uma tela inteligente sob pedido (bancada; o chat usa o frame `ui` do stream). */
   'ui.gerar': { tela: { programa: string; tentativas: number; ms: number; provedor: string; modelo: string | null; declaracoes: number } | null; registro: unknown[] };
   'hermes.set': EstadoHermes;

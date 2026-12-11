@@ -17,6 +17,10 @@
       "destructive": false
     },
     {
+      "method": "aoVivo.testar",
+      "destructive": false
+    },
+    {
       "method": "aparelho.adotar",
       "destructive": false
     },
@@ -58,6 +62,18 @@
     },
     {
       "method": "cartoes.responder",
+      "destructive": false
+    },
+    {
+      "method": "celular.chaves",
+      "destructive": false
+    },
+    {
+      "method": "cerebro.medir",
+      "destructive": false
+    },
+    {
+      "method": "cerebro.status",
       "destructive": false
     },
     {
