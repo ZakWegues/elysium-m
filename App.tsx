@@ -38,6 +38,9 @@ import { enderecoMudou } from './src/lib/notificacoesLidas';
 import { useKeyboard } from './src/lib/useKeyboard';
 import { flushQueue, listQueue } from './src/lib/commandQueue';
 import * as SystemUI from 'expo-system-ui';
+import { ModalNovidades } from './src/components/ModalNovidades';
+import { guardarNotasDoPc, marcarNovidadeDoPcVista, novidadeDoPc, type Novidade } from './src/lib/novidades';
+import { marcarNovidadesVistas, novidadesPendentes, situacaoAtualizacao } from './src/lib/atualizacao';
 import { subirLembretesLocais } from './src/lib/lembreteLocal';
 import { copiarMemoriaDoPc, definirModoEly, subirLembrancas, temChaves as temChavesEly, useModoEly } from './src/lib/elySozinha';
 import { syncChats } from './src/lib/chatSync';
@@ -337,6 +340,28 @@ function AppInner() {
   // 09/11: a pílula/cartão da conexão flutua acima da barra e tampava o campo do Chat; entra na folga.
   // A pílula de "reconectando" só pisca na volta ao app: não conta, senão o campo pularia a cada volta.
   const [alturaMedida, setAlturaAvisos] = useState(0);
+  // 13/12: o pop-up da versão nova (celular e PC), depois da abertura. "Ver depois" volta na próxima.
+  const [novidades, setNovidades] = useState<Novidade[] | null>(null);
+  const [novidadesFechadas, setNovidadesFechadas] = useState(false);
+  useEffect(() => {
+    if (abrindo || novidadesFechadas) return;
+    let vivo = true;
+    (async () => {
+      const lista: Novidade[] = [];
+      const cel = await novidadesPendentes();
+      if (cel) lista.push({ de: 'celular', versao: cel.versao, notas: cel.notas });
+      if (pairing && estadoConexao === 'conectado') {
+        try {
+          const s = await situacaoAtualizacao(pairing);
+          if (s.pcNova?.notas) await guardarNotasDoPc(s.pcNova.versao, s.pcNova.notas);
+          const pc = await novidadeDoPc(s.pcAtual);
+          if (pc) lista.push(pc);
+        } catch { /* PC fora: só as do celular */ }
+      }
+      if (vivo && lista.length) setNovidades(lista);
+    })();
+    return () => { vivo = false; };
+  }, [abrindo, novidadesFechadas, pairing, estadoConexao]);
   const avisoFixo = scanning || ota.pendente || estadoConexao === 'offline' || estadoConexao === 'token' || estadoConexao === 'bloqueado';
   const alturaAvisos = avisoFixo ? alturaMedida : 0;
 
@@ -785,6 +810,11 @@ function AppInner() {
       <FolhaCompartilhar />
       {/* 26/10: a esfera se formando enquanto conecta; some quando a conexão sai (teto 2,5 s). */}
       {abrindo && <Abertura pronto={estadoConexao === 'conectado'} aoSumir={() => setAbrindo(false)} />}
+      {!abrindo && novidades && (
+        <ModalNovidades lista={novidades}
+          aoEntender={() => { void marcarNovidadesVistas(); void marcarNovidadeDoPcVista(); setNovidades(null); setNovidadesFechadas(true); }}
+          aoAdiar={() => { setNovidades(null); setNovidadesFechadas(true); }} />
+      )}
     </View>
     </SobreposicaoContext.Provider>
     </AjustesProvider>

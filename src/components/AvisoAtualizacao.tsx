@@ -5,13 +5,13 @@ import { useTheme } from '../theme';
 import { Button, Card, Text } from './ui';
 import type { Pairing } from '../lib/pairing';
 import {
-  abrirPermissaoDeInstalar, adiada, adiar, baixarEInstalar, cancelarDownload, instalarNoPc, marcarNovidadesVistas, notasLimpas,
-  novidadesPendentes, situacaoAtualizacao, versaoInstalada, type SituacaoAtualizacao,
+  abrirPermissaoDeInstalar, adiada, adiar, baixarEInstalar, cancelarDownload, instalarNoPc, situacaoAtualizacao, versaoInstalada, type SituacaoAtualizacao,
 } from '../lib/atualizacao';
 import { confirmDestructive } from '../lib/confirm';
 import { emFluxoExterno } from '../lib/atualizacaoOta';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
+import { resumoDasNotas } from '../lib/novidades';
 
 /**
  * Versões novas (bloco 95).
@@ -131,9 +131,10 @@ export default function AvisoAtualizacao({ pairing, modo }: { pairing: Pairing; 
           </Pressable>
         )}
       </View>
-      {!!notasLimpas(apk.notas) && (
+      {/* 13/12: os tópicos das notas, sem os "##" crus. */}
+      {!!resumoDasNotas(apk.notas) && (
         <Text variant="caption" color={palette.textMuted} numberOfLines={modo === 'inicio' ? 3 : 12}>
-          {notasLimpas(apk.notas)}
+          {resumoDasNotas(apk.notas)}
         </Text>
       )}
       {progresso !== null ? (
@@ -181,29 +182,6 @@ export default function AvisoAtualizacao({ pairing, modo }: { pairing: Pairing; 
         <Button title="Procurar versão nova" variant="secondary" onPress={() => conferir(true)} />
       </Card>
     </View>
-  );
-}
-
-/**
- * "Novidades da x.y.z" (fase 12): na primeira abertura depois de atualizar pelo cartão acima,
- * a Início mostra uma vez o que mudou.
- */
-export function NovidadesCelular() {
-  const { palette, tokens } = useTheme();
-  const [n, setN] = useState<{ versao: string; notas: string } | null>(null);
-  useEffect(() => { novidadesPendentes().then(setN); }, []);
-  if (!n) return null;
-  return (
-    <Card glass style={{ gap: tokens.spacing.sm, borderColor: palette.primary, borderWidth: 1 }}>
-      <View style={styles.linha}>
-        <Feather name="star" size={18} color={palette.primary} />
-        <Text variant="label" style={{ flex: 1 }}>Novidades da {n.versao}</Text>
-        <Pressable hitSlop={10} onPress={() => { setN(null); void marcarNovidadesVistas(); }}>
-          <Text variant="caption" color={palette.primary}>Entendi</Text>
-        </Pressable>
-      </View>
-      <Text variant="caption" color={palette.textMuted}>{n.notas}</Text>
-    </Card>
   );
 }
 
