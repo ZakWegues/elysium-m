@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated as RNAnimated, AppState, Keyboard, PanResponder, Pressable, StyleSheet, TextInput, ToastAndroid, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
-import { SvgXml } from 'react-native-svg';
 import { useAudioRecorder, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 import { prepararGravador } from '../lib/gravador';
 import { useTheme } from '../theme';
 import { Text } from './ui';
-import { svgDaEsfera } from '../lib/esferaLogica';
+import { Planeta } from './Planeta';
+import { nivelDaBolota } from '../lib/bolota';
 import { openVoiceConnection, type VoiceConnection } from '../lib/stream';
 import { callRpc } from '../lib/rpc';
 import { falar } from '../lib/falar';
@@ -64,7 +64,8 @@ export function BolotaDoApp({ pairing, visivel, onAbrirChat }: { pairing: Pairin
   const geracao = useRef(0);
   const ouvindoRef = useRef(false);
   ouvindoRef.current = fase === 'ouvindo';
-  const esfera = useMemo(() => svgDaEsfera(palette.primary, 160), [palette.primary]);
+  // 13/12: o planeta da logo no lugar da esfera de pontos (os toques continuam os mesmos).
+  const estadoPlaneta = fase === 'ouvindo' ? 'ouvindo' as const : fase === 'pensando' ? 'pensando' as const : fase === 'respondendo' ? 'falando' as const : 'dormindo' as const;
 
   useEffect(() => () => {
     geracao.current++;
@@ -261,7 +262,7 @@ export function BolotaDoApp({ pairing, visivel, onAbrirChat }: { pairing: Pairin
         onAccessibilityAction={soltarDoCanto}
         style={[styles.canto, { left: canto.x, top: canto.y, backgroundColor: palette.surfaceRaised, borderColor: palette.border }]}
       >
-        <SvgXml xml={esfera} width={MINI} height={MINI} />
+        <Planeta tamanho={MINI} claro={palette.claro} ativo={false} />
       </Pressable>
     );
   }
@@ -321,7 +322,7 @@ export function BolotaDoApp({ pairing, visivel, onAbrirChat }: { pairing: Pairin
         accessibilityLabel={fase === 'ouvindo' ? 'Mandar o que falei' : 'Falar com a Ely (segure para escrever)'}
         style={[styles.bola, { borderColor: fase === 'ouvindo' ? palette.accent : 'transparent' }]}
       >
-        <SvgXml xml={esfera} width={TAM} height={TAM} />
+        <Planeta tamanho={TAM} estado={estadoPlaneta} nivel={nivelDaBolota} claro={palette.claro} />
       </Pressable>
     </RNAnimated.View>
     </>

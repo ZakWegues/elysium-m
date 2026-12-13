@@ -1,105 +1,115 @@
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import Animated, { Easing, runOnJS, useAnimatedProps, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
+import { StyleSheet, useWindowDimensions } from 'react-native';
+import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
+import Animated, { Easing, runOnJS, useAnimatedProps, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../../theme';
 import { Text } from '../ui';
 import { reduzirUI } from '../../lib/motion';
+import { OURO, meiaElipse } from '../Planeta';
 
 /**
- * A abertura (26/10, pedido do dono): enquanto o app conecta ao PC, os pontos da esfera da Ely
- * vêm de longe e se juntam numa esfera que gira; quando a conexão sai (ou no teto de 2,5 s), ela
- * encolhe e some, e o app aparece por baixo sem corte. Cobre a carência inicial da conexão — a
- * pessoa vê a Ely se formando, não um "Procurando o PC…".
- *
- * Mesma geometria do `Esfera3D` (Fibonacci, projeção num worklet, um Path só). Com "reduzir
- * movimento", só um fade.
+ * A abertura. 26/10: os pontos da esfera vinham de longe e se juntavam. 13/12 (o dono: "ajuste a
+ * animação ao entrar no app para combinar" com o planeta): a poeira dourada vem de longe e cai no
+ * planeta, que se acende; o anel se DESENHA em volta (as duas metades, a de trás por baixo da
+ * esfera); no fim o planeta encolhe e o app aparece por baixo. Teto de 2,5 s como antes. Com
+ * "reduzir movimento", só um fade.
  */
 
-const N = 160;
+const N = 90;
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-function pontos(): { esfera: number[]; longe: number[] } {
-  const esfera: number[] = [];
-  const longe: number[] = [];
+/** De onde vem e para onde vai cada grão (dentro do disco do planeta). Pura. */
+function graos(): number[] {
+  const g: number[] = [];
   const ouro = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < N; i++) {
-    const y = 1 - (i / (N - 1)) * 2;
-    const r = Math.sqrt(1 - y * y);
-    esfera.push(Math.cos(ouro * i) * r, y, Math.sin(ouro * i) * r);
-    // De onde cada ponto vem: a mesma direção, bem mais longe, com um giro — parece poeira se
-    // juntando, não pontos voando em linha reta.
-    const giro = 1.2 + (i % 7) * 0.15;
-    const dist = 2.4 + ((i * 37) % 11) / 6;
-    longe.push(Math.cos(ouro * i + giro) * r * dist, y * dist, Math.sin(ouro * i + giro) * r * dist);
+    const a = ouro * i * 7.3, dist = 1.6 + ((i * 37) % 13) / 8;
+    const ra = Math.sqrt((i + 0.5) / N) * 0.9, aa = ouro * i;
+    g.push(Math.cos(a) * dist, Math.sin(a) * dist, Math.cos(aa) * ra, Math.sin(aa) * ra);
   }
-  return { esfera, longe };
+  return g;
 }
 
 export function Abertura({ pronto, aoSumir }: { pronto: boolean; aoSumir: () => void }) {
   const { palette } = useTheme();
   const { width, height } = useWindowDimensions();
-  const tamanho = Math.min(width, height) * 0.62;
-  const meio = tamanho / 2;
-  const { esfera, longe } = useMemo(pontos, []);
+  const S = Math.min(width, height) * 0.56;
+  const c = S / 2, rEsfera = S * 0.3, rx = S * 0.46, ry = S * 0.065;
+  // Meio perímetro da elipse (Ramanujan), para o traço do anel se desenhar.
+  const meioAnel = (Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)))) / 2;
+  const g = useMemo(graos, []);
   const juntar = useSharedValue(0);
-  const t = useSharedValue(0);
+  const anel = useSharedValue(0);
   const saida = useSharedValue(0);
   const [tetoPassou, setTetoPassou] = useState(false);
-  const cor = palette.primary;
 
   useEffect(() => {
-    juntar.value = withTiming(1, { duration: reduzirUI.value ? 0 : 1300, easing: Easing.out(Easing.cubic) });
+    const rapido = reduzirUI.value;
+    juntar.value = withTiming(1, { duration: rapido ? 0 : 900, easing: Easing.out(Easing.cubic) });
+    anel.value = withDelay(rapido ? 0 : 650, withTiming(1, { duration: rapido ? 0 : 700, easing: Easing.inOut(Easing.cubic) }));
     const teto = setTimeout(() => setTetoPassou(true), 2500);
     return () => clearTimeout(teto);
-  }, [juntar]);
+  }, [juntar, anel]);
 
-  // Sai quando a conexão está de pé (depois de a esfera se formar) ou no teto.
+  // Sai quando a conexão está de pé (depois do anel fechar) ou no teto.
   useEffect(() => {
     if (!pronto && !tetoPassou) return;
     const espera = setTimeout(() => {
-      saida.value = withTiming(1, { duration: reduzirUI.value ? 160 : 520, easing: Easing.inOut(Easing.cubic) }, (fim) => {
+      saida.value = withTiming(1, { duration: reduzirUI.value ? 160 : 480, easing: Easing.inOut(Easing.cubic) }, (fim) => {
         if (fim) runOnJS(aoSumir)();
       });
-    }, pronto ? 350 : 0);
+    }, pronto ? 900 : 0);
     return () => clearTimeout(espera);
   }, [pronto, tetoPassou, saida, aoSumir]);
 
-  useFrameCallback((f) => {
-    t.value += Math.min(0.05, (f.timeSincePreviousFrame ?? 16) / 1000);
-  });
-
   const r1 = (v: number) => { 'worklet'; return Math.round(v * 10) / 10; };
-  const caminho = useDerivedValue(() => {
+  const poeira = useDerivedValue(() => {
     const k = juntar.value;
-    const R = tamanho * 0.3;
-    const rot = t.value * 0.5;
-    const sy = Math.sin(rot), cy = Math.cos(rot);
-    const sx = Math.sin(0.42), cx = Math.cos(0.42);
     let d = '';
     for (let i = 0; i < N; i++) {
-      const x0 = longe[i * 3] + (esfera[i * 3] - longe[i * 3]) * k;
-      const y0 = longe[i * 3 + 1] + (esfera[i * 3 + 1] - longe[i * 3 + 1]) * k;
-      const z0 = longe[i * 3 + 2] + (esfera[i * 3 + 2] - longe[i * 3 + 2]) * k;
-      const x1 = x0 * cy + z0 * sy, z1 = -x0 * sy + z0 * cy;
-      const y2 = y0 * cx - z1 * sx, z2 = y0 * sx + z1 * cx;
-      const f = 2.8 / (2.8 - Math.max(-2.2, Math.min(2.2, z2)));
-      const X = meio + x1 * R * f, Y = meio + y2 * R * f;
-      const rr = r1(Math.max(0.4, (0.8 + (z2 + 1) * 0.7) * f));
-      d += `M${r1(X - rr)} ${r1(Y)}a${rr} ${rr} 0 1 0 ${r1(2 * rr)} 0a${rr} ${rr} 0 1 0 ${r1(-2 * rr)} 0`;
+      const x = c + (g[i * 4] + (g[i * 4 + 2] - g[i * 4]) * k) * rEsfera;
+      const y = c + (g[i * 4 + 1] + (g[i * 4 + 3] - g[i * 4 + 1]) * k) * rEsfera;
+      const rr = r1(1 + (i % 3) * 0.6);
+      d += `M${r1(x - rr)} ${r1(y)}a${rr} ${rr} 0 1 0 ${r1(2 * rr)} 0a${rr} ${rr} 0 1 0 ${r1(-2 * rr)} 0`;
     }
     return d;
   });
-  const props = useAnimatedProps(() => ({ d: caminho.value, opacity: 0.35 + juntar.value * 0.6 }));
+  const poeiraProps = useAnimatedProps(() => ({ d: poeira.value, opacity: 0.9 * (1 - Math.max(0, juntar.value - 0.7) / 0.3) }));
+  const tracoTras = useAnimatedProps(() => ({ strokeDashoffset: meioAnel * (1 - anel.value) }));
+  const tracoFrente = useAnimatedProps(() => ({ strokeDashoffset: meioAnel * (1 - anel.value) }));
+  const corpo = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, (juntar.value - 0.35) / 0.5)),
+    transform: [{ scale: 0.82 + 0.18 * juntar.value }],
+  }));
   const camada = useAnimatedStyle(() => ({ opacity: 1 - saida.value }));
-  const esferaEstilo = useAnimatedStyle(() => ({ transform: [{ scale: 1 - saida.value * 0.35 }] }));
-  const nome = useAnimatedStyle(() => ({ opacity: juntar.value * (1 - saida.value), transform: [{ translateY: (1 - juntar.value) * 8 }] }));
+  const planeta = useAnimatedStyle(() => ({ transform: [{ scale: 1 - saida.value * 0.45 }, { rotate: `${-6 * (1 - anel.value)}deg` }] }));
+  const nome = useAnimatedStyle(() => ({ opacity: anel.value * (1 - saida.value), transform: [{ translateY: (1 - anel.value) * 8 }] }));
 
+  const corAnel = palette.claro ? OURO.anelNoClaro : OURO.anel;
+  const traco = Math.max(2, S * 0.018);
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.caixa, { backgroundColor: palette.background }, camada]} pointerEvents="none">
-      <Animated.View style={[{ width: tamanho, height: tamanho }, esferaEstilo]}>
-        <Svg width={tamanho} height={tamanho}>
-          <AnimatedPath animatedProps={props} fill={cor} />
+      <Animated.View style={[{ width: S, height: S }, planeta]}>
+        <Svg width={S} height={S} style={StyleSheet.absoluteFill}>
+          <AnimatedPath fill="none" stroke={corAnel} strokeWidth={traco} strokeLinecap="round" d={meiaElipse(c, rx, ry, 18, true)}
+            strokeDasharray={`${meioAnel} ${meioAnel}`} animatedProps={tracoTras} />
+        </Svg>
+        <Animated.View style={[StyleSheet.absoluteFill, corpo]}>
+          <Svg width={S} height={S}>
+            <Defs>
+              <RadialGradient id="aberturaCorpo" cx="38%" cy="32%" r="72%">
+                <Stop offset="0" stopColor={OURO.claro} />
+                <Stop offset="0.45" stopColor={OURO.meio} />
+                <Stop offset="1" stopColor={OURO.fundo} />
+              </RadialGradient>
+            </Defs>
+            <Circle cx={c} cy={c} r={rEsfera} fill="url(#aberturaCorpo)" />
+          </Svg>
+        </Animated.View>
+        <Svg width={S} height={S} style={StyleSheet.absoluteFill}>
+          <AnimatedPath fill={OURO.meio} animatedProps={poeiraProps} />
+          <AnimatedPath fill="none" stroke={corAnel} strokeWidth={traco} strokeLinecap="round" d={meiaElipse(c, rx, ry, 18, false)}
+            strokeDasharray={`${meioAnel} ${meioAnel}`} animatedProps={tracoFrente} />
         </Svg>
       </Animated.View>
       <Animated.View style={nome}>
