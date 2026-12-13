@@ -7,7 +7,7 @@ import { ENTRA, LAYOUT, SAI, tempo } from '../../lib/motion';
 
 /** O card que se arrasta e se redimensiona (bloco 81: saiu do HomeScreen, sem mudar). */
 export default function CardArrastavel({
-  indice, ativo, largura, alturaFixa, cresce, onMover, onArrastando, onRedimensionar, onFimRedimensionar, children,
+  indice, ativo, editando, largura, alturaFixa, cresce, onMover, onArrastando, onRedimensionar, onFimRedimensionar, children,
 }: {
   indice: number;
   ativo: boolean;
@@ -17,6 +17,8 @@ export default function CardArrastavel({
   alturaFixa: number | null;
   /** 23/11: a altura escolhida vira o mínimo — conteúdo que cresce não é cortado. */
   cresce?: boolean;
+  /** 13/12: a Início em modo de edição (só então os cards animam a troca de lugar). */
+  editando?: boolean;
   onMover: (de: number, para: number) => void;
   onArrastando: (v: boolean) => void;
   onRedimensionar: (alt: number | null, col: number) => void;
@@ -160,7 +162,11 @@ export default function CardArrastavel({
 
   return (
     <Animated.View
-      layout={LAYOUT}
+      // 13/12 (o dono: "o primeiro widget sempre fica gigantesco da primeira vez que eu entro"):
+      // a transição de layout ficava presa numa medida velha na 1ª montagem (o card desenhado do
+      // tamanho da tela e o "Personalizar" por cima do card de baixo). Ela só serve para a troca de
+      // lugar — fica ligada só editando.
+      layout={editando ? LAYOUT : undefined}
       entering={ENTRA}
       exiting={SAI}
       onLayout={e => { altura.value = e.nativeEvent.layout.height + 12; }}

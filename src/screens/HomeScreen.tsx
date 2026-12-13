@@ -517,6 +517,7 @@ export default function HomeScreen({
                 key={id}
                 indice={i}
                 ativo={editando && !fixos.includes(id)}
+                editando={editando}
                 largura={t?.col ?? 1}
                 alturaFixa={t?.alt ?? null}
                 cresce={CARDS[id].cresce}

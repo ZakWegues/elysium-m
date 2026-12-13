@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { Text } from './ui';
-import Animated, { FadeIn, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useFala } from '../lib/falar';
 import { useTheme } from '../theme';
 import { envelopeDoTrecho, estadoDaBolota, nivelDaBolota, palavrasDoTrecho, useFaseDaBolota } from '../lib/bolota';
@@ -15,7 +15,13 @@ import { Planeta } from './Planeta';
  * meio, com a saudação embaixo; com conversa, menor e apagado atrás do texto.
  */
 /** A caixa do planeta no Chat e os textos de boas-vindas. */
-export function Esfera3D({ vazio, titulo, dica }: { vazio: boolean; titulo?: string; dica?: string }) {
+export function Esfera3D({ vazio, titulo, dica, giro, energia, aoPosicionar }: {
+  vazio: boolean; titulo?: string; dica?: string;
+  /** 13/12 noite: o dedo girando o planeta e ele digitando (ChatScreen). */
+  giro?: SharedValue<number>; energia?: SharedValue<number>;
+  /** Onde o planeta está (para o Chat pôr a área de arrastar por cima da lista). */
+  aoPosicionar?: (r: { top: number; left: number; tamanho: number }) => void;
+}) {
   const [caixa, setCaixa] = useState({ w: 0, h: 0 });
   const { palette } = useTheme();
   const tamanho = Math.max(1, Math.min(caixa.w, caixa.h) * (vazio ? 0.62 : 0.7));
@@ -25,11 +31,13 @@ export function Esfera3D({ vazio, titulo, dica }: { vazio: boolean; titulo?: str
   };
   // Vazio: um pouco acima do meio (o campo de texto ocupa o rodapé). Com conversa: no meio.
   const topo = caixa.h * (vazio ? 0.4 : 0.5) - tamanho / 2;
+  const esquerda = (caixa.w - tamanho) / 2;
+  useEffect(() => { if (caixa.h > 0) aoPosicionar?.({ top: topo, left: esquerda, tamanho }); }, [topo, esquerda, tamanho, caixa.h, aoPosicionar]);
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.caixa]} onLayout={aoMedir}>
       {caixa.h > 0 && (
-        <View style={{ position: 'absolute', top: topo, left: (caixa.w - tamanho) / 2, width: tamanho, height: tamanho }}>
-          <PlanetaDoChat vazio={vazio} tamanho={tamanho} />
+        <View style={{ position: 'absolute', top: topo, left: esquerda, width: tamanho, height: tamanho }}>
+          <PlanetaDoChat vazio={vazio} tamanho={tamanho} giro={giro} energia={energia} />
         </View>
       )}
       {caixa.h > 0 && vazio && titulo ? (
@@ -43,7 +51,7 @@ export function Esfera3D({ vazio, titulo, dica }: { vazio: boolean; titulo?: str
   );
 }
 
-function PlanetaDoChat({ vazio, tamanho }: { vazio: boolean; tamanho: number }) {
+function PlanetaDoChat({ vazio, tamanho, giro, energia }: { vazio: boolean; tamanho: number; giro?: SharedValue<number>; energia?: SharedValue<number> }) {
   const fala = useFala();
   const fase = useFaseDaBolota();
   const estado = estadoDaBolota(fase, fala.falando);
@@ -66,7 +74,7 @@ function PlanetaDoChat({ vazio, tamanho }: { vazio: boolean; tamanho: number }) 
   }, [fala.falando, fala.pausada, fala.trecho, ativa, nivel]);
   return (
     <Planeta tamanho={tamanho} estado={estado === 'dormindo' ? 'dormindo' : estado} nivel={nivel}
-      opacidade={vazio ? 1 : 0.14} claro={palette.claro} ativo={ativa} />
+      opacidade={vazio ? 1 : 0.14} claro={palette.claro} ativo={ativa} giro={giro} energia={energia} lua />
   );
 }
 

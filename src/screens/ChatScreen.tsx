@@ -9,8 +9,9 @@ import { aoChegarImagem, pegarImagemPendente } from '../lib/imagemParaEly';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CHAVE_NOME, saudacao } from './inicio/tipos';
 import AnimatedReanimated, {
-  FadeInDown, ReduceMotion, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming,
+  FadeInDown, ReduceMotion, runOnJS, useAnimatedStyle, useSharedValue, withDecay, withDelay, withRepeat, withSequence, withSpring, withTiming,
 } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { abrirFalaAntecipada, falaAntecipadaLigada, falar, FalaAntecipada, lerRespostasEscritas, pararDeFalar } from '../lib/falar';
 import { definirFaseDaBolota, nivelDaBolota } from '../lib/bolota';
 import { CICLO_PENSANDO_MS } from '../lib/esferaLogica';
@@ -130,6 +131,29 @@ export default function ChatScreen({
   const [nomeDono, setNomeDono] = useState('');
   useEffect(() => { AsyncStorage.getItem(CHAVE_NOME).then(n => { if (n) setNomeDono(n); }).catch(() => {}); }, []);
   const [draft, setDraft] = useState('');
+  // 13/12 noite (o dono: "o planeta do fundo mais interativo e mais animado"): arrastar o planeta
+  // (com o Chat vazio) gira o anel e leva a luz, com inércia, e volta devagar; digitar acelera o
+  // anel e acorda a luz; enviar dá um pulso.
+  const giroPlaneta = useSharedValue(0);
+  const energiaPlaneta = useSharedValue(0);
+  const [posPlaneta, setPosPlaneta] = useState<{ top: number; left: number; tamanho: number } | null>(null);
+  const aoPosicionarPlaneta = useCallback((r: { top: number; left: number; tamanho: number }) => {
+    setPosPlaneta((p) => (p && p.top === r.top && p.left === r.left && p.tamanho === r.tamanho ? p : r));
+  }, []);
+  const arrastarPlaneta = useMemo(() => Gesture.Pan()
+    .minDistance(4)
+    .onBegin(() => { runOnJS(haptica.leve)(); })
+    .onChange((e) => { giroPlaneta.value += e.changeX * 0.6 + e.changeY * 0.15; })
+    .onEnd((e) => {
+      giroPlaneta.value = withSequence(
+        withDecay({ velocity: e.velocityX * 0.6, deceleration: 0.996 }),
+        withSpring(0, { damping: 18, stiffness: 12 }),
+      );
+    }), [giroPlaneta]);
+  function pulsoNoPlaneta(dur: number) {
+    energiaPlaneta.value = withSequence(withTiming(1, { duration: 120 }), withTiming(0, { duration: dur }));
+  }
+  useEffect(() => { if (draft) pulsoNoPlaneta(1600); }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
   const [alturaCampo, setAlturaCampo] = useState(0);
   // 21/10: o rascunho sobrevive se o Android fechar o app no fundo.
   const rascunhoLido = useRef(false);
@@ -668,6 +692,7 @@ export default function ChatScreen({
       if (alvo) { rodarComandoIa(comandoEscolhido, alvo); return; }
     }
     setDraft('');
+    pulsoNoPlaneta(2400);
     // 31/10: "Editar" na última pergunta — ela troca de texto, o que veio depois sai e o PC
     // desfaz o turno antigo (o mesmo `refazer` do bloco 130).
     const editando = texto === undefined && !opcoes.refazer ? editandoRef.current : null;
@@ -1338,7 +1363,8 @@ export default function ChatScreen({
           22.1: só fundo (sem toque). Chat vazio = ela sozinha no meio, como no PC. */}
       {/* 09/11: o aviso de conexão empurra o campo para cima; a esfera e a saudação sobem junto. */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { bottom: alturaAvisos + Math.max(0, alturaCampo - folgaDaBarra - 70) }]}>
-        <Esfera3D vazio={messages.length === 0} titulo={nomeDono ? `${saudacao()}, ${nomeDono}.` : `${saudacao()}.`} dica="Pergunte, peça, mande abrir. Segure o microfone para falar." />
+        <Esfera3D vazio={messages.length === 0} titulo={nomeDono ? `${saudacao()}, ${nomeDono}.` : `${saudacao()}.`} dica="Pergunte, peça, mande abrir. Segure o microfone para falar."
+          giro={giroPlaneta} energia={energiaPlaneta} aoPosicionar={aoPosicionarPlaneta} />
       </View>
       {/* 31/10: "Continuar do PC" — a conversa que acabou de acontecer lá, a um toque. */}
       {chatVazio && doPc && (
@@ -1510,6 +1536,12 @@ export default function ChatScreen({
       />
 
       {semCabecalho && messages.length ? <SumirNoTopo altura={folgaTopo} /> : null}
+      {/* A área de arrastar o planeta, por cima da lista vazia (com conversa, a lista é de quem rola). */}
+      {chatVazio && posPlaneta && (
+        <GestureDetector gesture={arrastarPlaneta}>
+          <View accessible={false} style={{ position: 'absolute', top: posPlaneta.top + posPlaneta.tamanho * 0.15, left: posPlaneta.left + posPlaneta.tamanho * 0.1, width: posPlaneta.tamanho * 0.8, height: posPlaneta.tamanho * 0.7 }} />
+        </GestureDetector>
+      )}
       <IrAoFim visivel={longe} novas={novas} acima={alturaCampo + 12} aoTocar={() => { coladoNoFim.current = true; setNovas(false); listRef.current?.scrollToEnd({ animated: true }); }} />
 
       {/* Encostadas na barra de escrita, porque é de lá que a próxima mensagem sai. */}
