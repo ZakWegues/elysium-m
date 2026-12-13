@@ -33,10 +33,11 @@ class AudioAoVivoModule : Module() {
     }
 
     Function("parar") {
-      val ctx = appContext.reactContext ?: return@Function
-      AoVivoServico.sessao?.parar()
+      val s = AoVivoServico.sessao
       AoVivoServico.sessao = null
-      ctx.stopService(Intent(ctx, AoVivoServico::class.java))
+      s?.parar()
+      appContext.reactContext?.let { it.stopService(Intent(it, AoVivoServico::class.java)) }
+      Unit
     }
 
     Function("mudo") { mudo: Boolean -> AoVivoServico.sessao?.mudo = mudo }
