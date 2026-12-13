@@ -19,7 +19,7 @@ import { callRpc } from './rpc';
 export type ModoEly = 'auto' | 'celular' | 'pc';
 export type Provedor = 'groq' | 'gemini' | 'openrouter';
 export type Fala = { de: 'me' | 'ely'; texto: string };
-export type Chaves = Partial<Record<Provedor | 'mistral', string>>;
+export type Chaves = Partial<Record<Provedor, string>>;
 
 const CHAVE_MODO = 'ely-sozinha-modo';
 const CHAVE_COFRE = 'ely-sozinha-chaves';
@@ -68,7 +68,7 @@ export async function temChaves(): Promise<boolean> {
 export async function buscarChavesDoPc(pairing: Pairing): Promise<string[]> {
   const r = await callRpc(pairing, 'celular.chaves', {});
   const c: Chaves = {};
-  for (const p of ['groq', 'gemini', 'openrouter', 'mistral'] as const) if (typeof r.chaves[p] === 'string' && r.chaves[p]) c[p] = r.chaves[p];
+  for (const p of ['groq', 'gemini', 'openrouter'] as const) if (typeof r.chaves[p] === 'string' && r.chaves[p]) c[p] = r.chaves[p];
   await SecureStore.setItemAsync(CHAVE_COFRE, JSON.stringify(c));
   chavesEmMemoria = c;
   return Object.keys(c);
