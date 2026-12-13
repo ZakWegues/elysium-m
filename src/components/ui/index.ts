@@ -4,7 +4,7 @@ export { Card } from './Card';
 export { ScreenHeader, AjustesProvider, TopoFlutuante, useFolgaDoTopo } from './ScreenHeader';
 export { MetricBar } from './MetricBar';
 export { GlassModal, SobreposicaoContext } from './GlassModal';
-export { GlassFill, GlassCircle, VIDRO_BOTAO } from './GlassSurface';
+export { GlassFill, GlassCircle, VIDRO_BOTAO, useVidroBotao } from './GlassSurface';
 export { AppBackground } from './AppBackground';
 export { BarraBlurProvider, BlurTargetProvider, useBlurDaBarra, useBlurTarget } from './BlurTarget';
 export { default as Popover } from './Popover';

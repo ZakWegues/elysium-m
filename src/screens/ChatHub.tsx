@@ -6,7 +6,7 @@ import { Pairing } from '../lib/pairing';
 import { getActiveSessionId, setActiveSessionId } from '../lib/mailboxStore';
 import { MOV } from '../lib/motion';
 import { useTheme } from '../theme';
-import { GlassCircle, ScreenHeader, Text, VIDRO_BOTAO } from '../components/ui';
+import { GlassCircle, ScreenHeader, Text, useVidroBotao } from '../components/ui';
 import { VidroNativo, VIDRO_NATIVO } from '../components/vidro/VidroNativo';
 import { AbaViva, useAbaAtiva } from '../components/AbaViva';
 import ChatScreen from './ChatScreen';
@@ -193,6 +193,7 @@ function SwitchModo({
   /** Resposta da IA que chegou enquanto ele estava no PC. */
   novidadeIa: boolean;
 }) {
+  const vidroBotao = useVidroBotao();
   const { palette, tokens, familiaResolvida } = useTheme();
   // 01/11: a pílula também é vidro líquido nativo, e a gota da lente segue o polegar.
   const lente = !VIDRO_NATIVO || familiaResolvida === 'stark' ? 0 : 12;
@@ -222,14 +223,14 @@ function SwitchModo({
   return (
     <View
       onLayout={e => setLargura(e.nativeEvent.layout.width)}
-      style={[styles.switch, VIDRO_BOTAO, { borderRadius: tokens.radii.full }, lente ? { backgroundColor: 'transparent', overflow: 'hidden' } : null]}
+      style={[styles.switch, vidroBotao, { borderRadius: tokens.radii.full }, lente ? { backgroundColor: 'transparent', overflow: 'hidden' } : null]}
     >
       {lente > 0 && largura > 0 && (() => {
         const w = largura / 2 - 3;
         return (
           <VidroNativo alvo={null} lente={lente} brilho={0.4} segueAparelho={false}
             seletor={[3 + w / 2 + (modo === 'pc' ? w : 0), w / 2 - 4, 1]}
-            reserva={<View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: VIDRO_BOTAO.backgroundColor }]} />} />
+            reserva={<View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: vidroBotao.backgroundColor }]} />} />
         );
       })()}
       {/* O polegar é um irmão atrás dos dois botões: o texto ativo não precisa de fundo

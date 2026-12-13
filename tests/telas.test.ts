@@ -75,7 +75,7 @@ describe("telas inteligentes no celular: protocolo (22/10)", () => {
     const { getPalette } = await import("../src/theme/palettes");
     const vars = (f: "dark" | "glass" | "stark"): Record<string, string> => temaDaPaleta(getPalette("mare", f)).vars;
     expect(vars("glass")["--iui-chart-2"]).toBe("#3fe0c8");
-    expect(vars("dark")["--iui-surface"]).toBe("#0c101c");
+    expect(vars("dark")["--iui-surface"]).toBe("#1c1c1c");
     expect(vars("stark")["--iui-surface"]).toBeUndefined();
     for (const f of ["dark", "glass", "stark"] as const) {
       for (const [k, v] of Object.entries(temaDaPaleta(getPalette("mare", f)).vars)) {

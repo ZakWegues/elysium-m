@@ -24,7 +24,7 @@ import type { GrupoAjustesPc } from '../lib/rpc';
 import { callRpc, EstadoHermes, Perfil, PushCategory, PushPrefs } from '../lib/rpc';
 import { pushAvailability, registerForPush } from '../lib/pushNotifications';
 import { errMessage } from '../lib/errors';
-import { useTheme, palettes, getPalette, ROTULO_FAMILIA, FamiliaEscolha, ThemeName } from '../theme';
+import { useTheme, palettes, getPalette, ROTULO_FAMILIA, ROTULO_APARENCIA, FamiliaEscolha, ThemeName } from '../theme';
 import { PAPEIS, type PapelId } from '../theme/fundo';
 import { escolherImagemDeFundo } from '../theme/fundoGaleria';
 import { Button, Card, Text, Toque, VidroSwitch } from '../components/ui';
@@ -51,7 +51,7 @@ import type { ModoDaLista } from '../lib/rpc';
  * Agora a pergunta é a mesma que o desktop faz, com o mesmo vocabulário.
  */
 const FAMILIA_OPTIONS: { value: FamiliaEscolha; label: string; icon: keyof typeof Feather.glyphMap; nota: string }[] = [
-  { value: 'dark', label: ROTULO_FAMILIA.dark, icon: 'moon', nota: 'Preto puro, superfícies chapadas e um acento frio' },
+  { value: 'dark', label: ROTULO_FAMILIA.dark, icon: 'circle', nota: 'Limpo e chapado, claro ou escuro, com o dourado do ELYSIUM' },
   { value: 'glass', label: ROTULO_FAMILIA.glass, icon: 'droplet', nota: 'Vidro líquido flutuando sobre orbes coloridas' },
   { value: 'stark', label: ROTULO_FAMILIA.stark, icon: 'cpu', nota: 'HUD escuro, em três cores de reator' },
 ];
@@ -519,7 +519,7 @@ function SecaoPareamento({ pairing, onUnpair, onTrocarPc, onAdicionarPc }: { pai
 }
 
 function SecaoAparencia() {
-  const { name, palette, tokens, familia, familiaResolvida, setTheme, setFamilia } = useTheme();
+  const { name, palette, tokens, familia, familiaResolvida, setTheme, setFamilia, aparencia, setAparencia, claro } = useTheme();
   const segue = useBrilhoSegueAparelho();
   const bolota = useAjusteDaBolota();
   const barraDeVidro = useBarraVidro();
@@ -529,7 +529,7 @@ function SecaoAparencia() {
       <View style={{ gap: tokens.spacing.sm }}>
         <Text variant="subheading">Estilo</Text>
         <Text variant="caption" color={palette.textMuted}>
-          Dark, Glass ou Stark.
+          Básico, Soft Glass ou Stark.
         </Text>
         {FAMILIA_OPTIONS.map((opt) => {
           const selected = opt.value === familia;
@@ -563,6 +563,28 @@ function SecaoAparencia() {
         })}
       </View>
 
+      {/* 13/12: o Básico tem claro, escuro e automático (segue o celular). */}
+      {familia === 'dark' && (
+        <View style={{ gap: tokens.spacing.sm }}>
+          <Text variant="subheading">Modo</Text>
+          <View style={[styles.segmento, { borderRadius: tokens.radii.full, backgroundColor: palette.surface3 }]}>
+            {(['auto', 'claro', 'escuro'] as const).map((a) => {
+              const sel = a === aparencia;
+              return (
+                <Pressable key={a} onPress={() => setAparencia(a)} accessibilityRole="button" accessibilityState={{ selected: sel }}
+                  style={[styles.segmentoOpcao, { borderRadius: tokens.radii.full, backgroundColor: sel ? palette.surface : 'transparent' }]}>
+                  <Feather name={a === 'auto' ? 'smartphone' : a === 'claro' ? 'sun' : 'moon'} size={14} color={sel ? palette.text : palette.textMuted} />
+                  <Text variant="label" color={sel ? palette.text : palette.textMuted}>{ROTULO_APARENCIA[a]}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {aparencia === 'auto' && (
+            <Text variant="caption" color={palette.textMuted}>Agora {claro ? 'claro' : 'escuro'}, como o celular.</Text>
+          )}
+        </View>
+      )}
+
       <View style={{ gap: tokens.spacing.sm }}>
         <Text variant="subheading">Cor</Text>
         <Text variant="caption" color={palette.textMuted}>
@@ -573,7 +595,7 @@ function SecaoAparencia() {
             // Do modo ATUAL, não das paletas claras: as duas caras de um tema são bem
             // diferentes, e mostrar a clara no escuro faria a amostra mentir sobre o que
             // vai acontecer ao tocar nela.
-            const p = getPalette(key, familiaResolvida);
+            const p = getPalette(key, familiaResolvida, claro);
             const selected = key === name;
             return (
               <Pressable
@@ -1000,6 +1022,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   pairedIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  segmento: { flexDirection: 'row', padding: 4, gap: 4 },
+  segmentoOpcao: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 9 },
   swatchRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

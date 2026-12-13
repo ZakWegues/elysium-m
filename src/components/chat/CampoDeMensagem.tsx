@@ -38,7 +38,7 @@ export const CampoDeMensagem = forwardRef<TextInput, {
 
   return (
     <View style={{ flex: 1, minHeight: 44 }}>
-    <View style={[styles.caixa, cartao ? { marginBottom: 52 } : { marginLeft: larguraEsquerda, marginRight: larguraDireita }, { borderColor: cartao ? palette.bolhaMinhaBorda : palette.border, borderRadius: cartao ? 20 : 22, backgroundColor: palette.bolhaEla }]}>
+    <View style={[styles.caixa, cartao ? { marginBottom: 52 } : { marginLeft: larguraEsquerda, marginRight: larguraDireita }, { borderColor: cartao ? palette.bolhaMinhaBorda : palette.border, borderRadius: cartao ? 20 : 22, backgroundColor: palette.familia === 'dark' ? palette.surface3 : palette.bolhaEla }]}>
       <RNText
         style={[fonte, styles.espelho, { right: cartao ? 40 : 16 }]}
         accessible={false}

@@ -12,7 +12,7 @@ import { falar, pararDeFalar, useFala } from '../../lib/falar';
 import { useTheme } from '../../theme';
 import { SpotifyBar } from '../SpotifyPlayer';
 import { Sugestoes } from '../../components/musica/Sugestoes';
-import { MetricBar, Text, VIDRO_BOTAO, FundoVidro } from '../../components/ui';
+import { MetricBar, Text, useVidroBotao, FundoVidro } from '../../components/ui';
 import type { DefCard } from './tipos';
 
 /**
@@ -540,6 +540,7 @@ function Atalhos({
   navegar: (t: 'chat' | 'control' | 'rotinas') => void;
   abrirPlayer: () => void;
 }) {
+  const vidroBotao = useVidroBotao();
   const { palette, tokens } = useTheme();
   // Fase 22: Rotinas saiu das abas; daqui abre a gaveta.
   const itens = [
@@ -555,7 +556,7 @@ function Atalhos({
           key={i.chave}
           onPress={i.acao}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.ladrilho, VIDRO_BOTAO, { borderRadius: tokens.radii.lg, opacity: pressed ? 0.75 : 1 }]}
+          style={({ pressed }) => [styles.ladrilho, vidroBotao, { borderRadius: tokens.radii.lg, opacity: pressed ? 0.75 : 1 }]}
         >
           <Feather name={i.icone} size={20} color={palette.primary} />
           <Text variant="label" color={palette.primary}>{i.label}</Text>

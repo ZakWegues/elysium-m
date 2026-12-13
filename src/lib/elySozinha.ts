@@ -395,6 +395,22 @@ export async function responderSozinha(texto: string, historico: Fala[], aoTexto
         ? corredorOpenAI('https://api.groq.com/openai/v1/chat/completions', c.groq!, async () => 'openai/gpt-oss-120b', msgs, { reasoning_effort: 'low' })
         : corredorOpenAI('https://openrouter.ai/api/v1/chat/completions', c.openrouter!, modeloOpenRouter, msgs, {}, { 'X-Title': 'ELYSIUM' }),
   }));
-  const r = await correr(corredores, aoTexto, { sinal });
-  return { texto: r.texto, fontes: r.fontes, provedor: r.nome };
+  try {
+    const r = await correr(corredores, aoTexto, { sinal });
+    return { texto: r.texto, fontes: r.fontes, provedor: r.nome };
+  } catch (e) {
+    throw new Error(fraseDoErro(e));
+  }
+}
+
+/** O erro dos provedores em português (e nunca um TypeError, que o Chat trataria como "PC fora"). Pura. */
+export function fraseDoErro(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  if (/HTTP 40[13]/.test(m)) return 'As chaves da Ely do celular foram recusadas. Busque de novo em Ajustes → Pareamento, com o PC ligado.';
+  if (/HTTP 429/.test(m)) return 'Os provedores grátis estão no limite agora. Tenta de novo em um minuto.';
+  if (/a tempo/.test(m)) return 'Nenhum provedor respondeu a tempo. A internet do celular pode estar lenta.';
+  if (/parado/.test(m)) return 'parado';
+  if (/sem chaves/.test(m)) return 'A Ely do celular ainda não tem chaves. Busque em Ajustes → Pareamento, com o PC ligado.';
+  if (e instanceof TypeError || /network|fetch/i.test(m)) return 'Sem internet no celular agora.';
+  return `Não consegui responder daqui (${m.slice(0, 60)}).`;
 }

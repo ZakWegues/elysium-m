@@ -275,6 +275,12 @@ export function PapelDeParede({ id, largura, altura }: { id: PapelId; largura: n
 }
 
 export function AppBackground() {
+  const { palette, fundo } = useTheme();
+  // 13/12: o Básico é liso (como o Claude/ChatGPT) — sem manchas, aurora, feixes nem poeira. O papel
+  // de parede ou a foto escolhidos continuam valendo.
+  if (palette.familia === 'dark' && fundo.tipo === 'animado') {
+    return <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.background }]} pointerEvents="none" />;
+  }
   return FUNDO_VIVO ? <FundoNativo /> : <FundoEmJs />;
 }
 

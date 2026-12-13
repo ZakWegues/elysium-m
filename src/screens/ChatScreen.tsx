@@ -39,7 +39,7 @@ import { conversaParaContinuar, deriveTitle, Fonte, listSessions, MusicasDaRespo
 import { syncChats } from '../lib/chatSync';
 import { MOV } from '../lib/motion';
 import { useTheme } from '../theme';
-import { GlassCircle, GlassFill, GlassModal, ScreenHeader, Text, useFolgaDoTopo, VIDRO_BOTAO, FundoVidro } from '../components/ui';
+import { GlassCircle, GlassFill, GlassModal, ScreenHeader, Text, useFolgaDoTopo, useVidroBotao, FundoVidro } from '../components/ui';
 import PresetsPopover from './PresetsPopover';
 import { Markdown } from '../components/Markdown';
 import { botoesDasRapidas, type Rapidas } from '../lib/respostasRapidas';
@@ -110,7 +110,10 @@ export default function ChatScreen({
   /** Um pedido terminou (23/11): o hub avisa quando ele está do outro lado. */
   onRespondeu?: () => void;
 }) {
+  const vidroBotao = useVidroBotao();
+  // 13/12: no Básico o Chat é o do ChatGPT/Claude — ícones neutros, enviar e ao vivo em círculo sólido.
   const { palette, tokens } = useTheme();
+  const basicoUi = palette.familia === 'dark';
   const folgaDaBarra = useFolgaDaBarra();
   const alturaAvisos = useContext(AlturaAvisosContext);
   const folgaTopo = useFolgaDoTopo();
@@ -1322,7 +1325,7 @@ export default function ChatScreen({
       {chatVazio && doPc && (
         <View style={styles.continuarPc} pointerEvents="box-none">
           <Pressable onPress={() => { haptica.leve(); onSessionChange(doPc.id); }} accessibilityRole="button" accessibilityLabel={`Continuar do PC: ${doPc.title}`}
-            style={({ pressed }) => [styles.sugestao, VIDRO_BOTAO, { borderRadius: tokens.radii.full, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 }]}>
+            style={({ pressed }) => [styles.sugestao, vidroBotao, { borderRadius: tokens.radii.full, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 }]}>
             <Feather name="monitor" size={14} color={palette.primary} />
             <Text variant="caption" color={palette.text} numberOfLines={1} style={{ maxWidth: 240 }}>Continuar do PC: {doPc.title}</Text>
           </Pressable>
@@ -1385,8 +1388,11 @@ export default function ChatScreen({
           const bg = minha ? palette.bolhaMinha : item.from === 'error' ? palette.errorSoft : palette.bolhaEla;
           const color = item.from === 'error' ? palette.error : palette.text;
           // 29/10: o rabinho das bolhas do design — canto de baixo menor do lado de quem fala.
-          const raio = palette.familia === 'glass' ? 26 : palette.familia === 'dark' ? 20 : tokens.radii.lg;
-          const ponta = palette.familia === 'glass' ? 8 : palette.familia === 'dark' ? 6 : tokens.radii.lg;
+          // 13/12: no Básico, como o ChatGPT — a minha numa bolha redonda, a da Ely solta, sem bolha.
+          const basico = palette.familia === 'dark';
+          const raio = palette.familia === 'glass' ? 26 : basico ? 22 : tokens.radii.lg;
+          const ponta = palette.familia === 'glass' ? 8 : basico ? 22 : tokens.radii.lg;
+          const solta = basico && item.from === 'reply';
           const ultima = messages[messages.length - 1]?.id === item.id;
           return (
             <>
@@ -1397,11 +1403,11 @@ export default function ChatScreen({
                 {
                   alignSelf: item.from === 'me' ? 'flex-end' : 'flex-start',
                   // 09/12 (design mais maduro): a Ely lê melhor mais larga; a minha, mais curta.
-                  maxWidth: minha ? '78%' : '88%',
+                  maxWidth: minha ? '78%' : solta ? '100%' : '88%',
                   borderRadius: raio,
                   ...(minha ? { borderBottomRightRadius: ponta } : { borderBottomLeftRadius: ponta }),
                   paddingVertical: 12,
-                  paddingHorizontal: 15,
+                  paddingHorizontal: solta ? 2 : 15,
                   backgroundColor: bg,
                   borderWidth: item.from === 'error' ? 0 : StyleSheet.hairlineWidth,
                   borderColor: minha ? palette.bolhaMinhaBorda : palette.bolhaElaBorda,
@@ -1493,13 +1499,13 @@ export default function ChatScreen({
         <View style={[styles.starters, { paddingHorizontal: tokens.spacing.md }]}>
           {(modosLista ?? []).filter(m => `modo ${m.nome}`.toLowerCase().includes(barra.trim())).map(m => (
             <Pressable key={`modo-${m.id}`} onPress={() => escolherModo(m.id)} accessibilityLabel={`Ligar o modo ${m.nome}`}
-              style={[styles.sugestao, VIDRO_BOTAO, { borderRadius: tokens.radii.lg }, modo?.id === m.id && { borderColor: palette.primary }]}>
+              style={[styles.sugestao, vidroBotao, { borderRadius: tokens.radii.lg }, modo?.id === m.id && { borderColor: palette.primary }]}>
               <Text variant="caption" color={palette.text}>{m.icone} Modo {m.nome}</Text>
             </Pressable>
           ))}
           {(comandosIa ?? []).filter(c => c.nome.toLowerCase().includes(barra.trim())).map(c => (
             <Pressable key={c.id} onPress={() => setDraft(`/${c.nome} `)}
-              style={[styles.sugestao, VIDRO_BOTAO, { borderRadius: tokens.radii.lg }]}>
+              style={[styles.sugestao, vidroBotao, { borderRadius: tokens.radii.lg }]}>
               <Text variant="caption" color={palette.text}>{c.nome}</Text>
             </Pressable>
           ))}
@@ -1510,7 +1516,7 @@ export default function ChatScreen({
       {/* Fase 20: o modo ligado. O ✕ sai; tocar no nome abre a lista pelo "/". */}
       {modo && faixas.includes('modo') && (
         <View style={[styles.starters, { paddingHorizontal: tokens.spacing.md }]}>
-          <View style={[styles.chipModo, VIDRO_BOTAO, { borderColor: palette.primary, borderRadius: tokens.radii.full }]}>
+          <View style={[styles.chipModo, vidroBotao, { borderColor: palette.primary, borderRadius: tokens.radii.full }]}>
             <FundoVidro />
             <Pressable onPress={() => setDraft('/modo ')} accessibilityLabel={`Modo ${modo.nome} ligado. Toque para trocar`}>
               <Text variant="caption" color={palette.text}>{modo.icone}  Modo {modo.nome}</Text>
@@ -1538,7 +1544,7 @@ export default function ChatScreen({
       {comChaves && (modoEly !== 'auto' || onlinePc === false) && (
         <View style={[styles.starters, { paddingHorizontal: tokens.spacing.md }]}>
           <Pressable onPress={() => { haptica.leve(); definirModoEly(proximoModo(modoEly)); }}
-            style={[styles.chipModo, VIDRO_BOTAO, { borderColor: palette.glassBorder, borderRadius: tokens.radii.full }]}
+            style={[styles.chipModo, vidroBotao, { borderColor: palette.glassBorder, borderRadius: tokens.radii.full }]}
             accessibilityLabel={`Ely: ${ROTULO_MODO[modoEly]}. Toque para trocar`}>
             <FundoVidro />
             <Feather name={modoEly === 'pc' ? 'monitor' : 'smartphone'} size={13} color={palette.textMuted} />
@@ -1584,7 +1590,7 @@ export default function ChatScreen({
           que viram vidro de verdade — são três regiões de 44 px, fixas. */}
       {/* 31/10: a faixa vai até o fim da tela; a barra de abas flutua por cima da folga. */}
       <View style={{ overflow: 'hidden', paddingBottom: folgaDaBarra }} onLayout={(e) => setAlturaCampo(e.nativeEvent.layout.height)}>
-        <GlassFill intensity={40} strong edge={false} blur={false} />
+        <GlassFill intensity={40} strong edge={false} blur={false} tintColor={basicoUi ? palette.background : undefined} />
         <View
           style={[
             styles.inputRow,
@@ -1602,7 +1608,7 @@ export default function ChatScreen({
           larguraDireita={102}
           esquerda={(
             <GlassCircle size={40} ativo={maisAberto} onPress={() => { haptica.leve(); setMaisAberto(v => !v); }} accessibilityLabel="Mais opções">
-              <Feather name={maisAberto ? 'x' : 'plus'} size={20} color={palette.primary} />
+              <Feather name={maisAberto ? 'x' : 'plus'} size={20} color={basicoUi ? palette.text : palette.primary} />
             </GlassCircle>
           )}
           direita={(
@@ -1619,7 +1625,7 @@ export default function ChatScreen({
                 <Feather
                   name="mic"
                   size={20}
-                  color={recording ? palette.error : micStatus !== 'ready' ? palette.textMuted : palette.primary}
+                  color={recording ? palette.error : micStatus !== 'ready' ? palette.textMuted : basicoUi ? palette.text : palette.primary}
                 />
               </GlassCircle>
               {sending ? (
@@ -1627,15 +1633,17 @@ export default function ChatScreen({
                   <Feather name="square" size={17} color={palette.error} />
                 </GlassCircle>
               ) : draft.trim() ? (
-                <GlassCircle size={40} ativo onPress={() => handleSend()} accessibilityLabel="Enviar">
-                  <Feather name="arrow-up" size={20} color={palette.primary} />
+                <GlassCircle size={40} ativo={!basicoUi} onPress={() => handleSend()} accessibilityLabel="Enviar"
+                  style={basicoUi ? { backgroundColor: palette.botaoForte, borderColor: palette.botaoForte } : undefined}>
+                  <Feather name="arrow-up" size={20} color={basicoUi ? palette.onBotaoForte : palette.primary} />
                 </GlassCircle>
               ) : (
                 // Fase 22: o LIVE é um botão — aceso (com anel) enquanto a conversa contínua está ligada.
                 <View style={[styles.anelLive, live && { borderColor: palette.primary }]}>
-                  <GlassCircle size={40} ativo={live} pulsando={live} onPress={alternarLive}
+                  <GlassCircle size={40} ativo={live && !basicoUi} pulsando={live} onPress={alternarLive}
+                    style={basicoUi ? { backgroundColor: palette.botaoForte, borderColor: palette.botaoForte } : undefined}
                     disabled={micStatus !== 'ready'} accessibilityLabel={live ? 'Sair do modo live' : 'Modo live: conversa contínua'}>
-                    <Feather name="activity" size={19} color={live ? palette.primary : palette.textMuted} />
+                    <Feather name="activity" size={19} color={basicoUi ? palette.onBotaoForte : live ? palette.primary : palette.textMuted} />
                   </GlassCircle>
                 </View>
               )}

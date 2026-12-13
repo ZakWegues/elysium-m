@@ -3,6 +3,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { useTheme } from '../../theme';
 import { Text } from '../ui';
 import type { Previa } from './usePrevia';
+import { useEstadoPc } from '../../lib/estadoPc';
 
 /**
  * 09/12 — o quadro da prévia, igual nos três lugares (aba PC, tela cheia, faixa do trackpad).
@@ -17,6 +18,8 @@ export function QuadroDaPrevia({ previa, style, compacto, encher }: {
   encher?: boolean;
 }) {
   const { palette } = useTheme();
+  // 13/12: com o PC fora, "Capturando…" girando para sempre não dizia nada.
+  const pcFora = useEstadoPc().online === false;
   const f = previa.frame;
   const aspect = f ? f.width / Math.max(1, f.height) : 16 / 9;
   return (
@@ -27,6 +30,11 @@ export function QuadroDaPrevia({ previa, style, compacto, encher }: {
           style={[StyleSheet.absoluteFill, previa.pausada && { opacity: 0.35 }]}
           resizeMode="contain"
         />
+      ) : !previa.pausada && pcFora ? (
+        <View style={styles.centro}>
+          <Feather name="power" size={18} color="#FFFFFF99" />
+          {!compacto && <Text variant="caption" color="#FFFFFFB3">O PC está fora. A prévia volta quando ele ligar.</Text>}
+        </View>
       ) : !previa.pausada ? (
         <View style={styles.centro}>
           <ActivityIndicator color={palette.primary} />

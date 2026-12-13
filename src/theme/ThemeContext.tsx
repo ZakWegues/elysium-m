@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
+import { useColorScheme } from 'react-native';
 import {
-  getPalette, resolverNomeDeTema, resolverFamiliaEscolhida,
-  Familia, FamiliaEscolha, Palette, ThemeName,
+  familiaEscura, getPalette, resolverAparencia, resolverNomeDeTema, resolverFamiliaEscolhida,
+  Aparencia, Familia, FamiliaEscolha, Palette, ThemeName,
 } from './palettes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { spacing, radii, RAIOS_SOFT_GLASS, fontSize, fontWeight, shadow } from './tokens';
@@ -16,6 +17,8 @@ const STORAGE_KEY = 'elysium_theme';
 const FAMILIA_KEY = 'elysium_color_scheme';
 /** 30/10: o fundo escolhido (animado, papel de parede ou imagem da galeria), em JSON. */
 const FUNDO_KEY = 'elysium_fundo';
+/** 13/12: claro, escuro ou automático (só o Básico usa). */
+const APARENCIA_KEY = 'elysium_aparencia';
 
 type ThemeContextValue = {
   name: ThemeName;
@@ -29,22 +32,39 @@ type ThemeContextValue = {
   setFamilia: (familia: FamiliaEscolha) => void;
   fundo: Fundo;
   setFundo: (fundo: Fundo) => void;
+  /** 13/12: o que ele escolheu (auto segue o celular) e o que está valendo agora. */
+  aparencia: Aparencia;
+  setAparencia: (a: Aparencia) => void;
+  claro: boolean;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 /** 29/10: o design novo vira o padrão UMA vez (Dark); escolher outro depois é respeitado. */
 const CHAVE_DESIGN = 'elysium_tema_design_2910_aplicado';
+/** 13/12: o Básico vira o padrão UMA vez (o dono pediu); escolher outro depois é respeitado. */
+const CHAVE_BASICO = 'elysium_tema_basico_1312_aplicado';
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [name, setName] = useState<ThemeName>('mare');
+  // 13/12 (o dono: "escolhe as cores do ELYSIUM, as do ícone"): o dourado do planeta é o padrão.
+  const [name, setName] = useState<ThemeName>('elisio');
   const [familia, setFamiliaState] = useState<FamiliaEscolha>('dark');
   const [fundo, setFundoState] = useState<Fundo>(FUNDO_PADRAO);
+  const [aparencia, setAparenciaState] = useState<Aparencia>('auto');
+  const sistema = useColorScheme();
   const fontesProntas = useFontes();
 
   useEffect(() => {
-    AsyncStorage.multiGet([STORAGE_KEY, FAMILIA_KEY, CHAVE_DESIGN, FUNDO_KEY])
-      .then(([[, storedTheme], [, storedFamilia], [, designFeito], [, storedFundo]]) => {
+    AsyncStorage.multiGet([STORAGE_KEY, FAMILIA_KEY, CHAVE_DESIGN, FUNDO_KEY, APARENCIA_KEY, CHAVE_BASICO])
+      .then(([[, storedTheme], [, storedFamilia], [, designFeito], [, storedFundo], [, storedAparencia], [, basicoFeito]]) => {
         setFundoState(lerFundo(storedFundo));
+        setAparenciaState(resolverAparencia(storedAparencia));
+        if (!basicoFeito) {
+          setFamiliaState('dark');
+          // A cor vira o dourado da logo (Elísio) junto; trocar depois é respeitado.
+          setName('elisio');
+          AsyncStorage.multiSet([[FAMILIA_KEY, 'dark'], [STORAGE_KEY, 'elisio'], [CHAVE_DESIGN, '1'], [CHAVE_BASICO, '1']]).catch(() => { /* tenta de novo na próxima */ });
+          return;
+        }
         // Traduz tema aposentado em vez de ignorar: o disco para de carregar um id que não existe mais.
         const resolvido = resolverNomeDeTema(storedTheme);
         if (resolvido) {
@@ -78,6 +98,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     );
   }
 
+  function setAparencia(next: Aparencia) {
+    setAparenciaState(next);
+    AsyncStorage.setItem(APARENCIA_KEY, next).catch(() => { /* best-effort */ });
+  }
+
   function setFundo(next: Fundo) {
     setFundoState(next);
     AsyncStorage.setItem(FUNDO_KEY, JSON.stringify(next)).catch((err) =>
@@ -86,10 +111,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }
 
   // Sem as fontes carregadas, o texto fica na do sistema (nome de fonte desconhecido avisa no iOS).
+  const claro = !familiaEscura(familia, aparencia, sistema === 'light');
   const palette = useMemo(() => {
-    const p = getPalette(name, familia);
+    const p = getPalette(name, familia, claro);
     return fontesProntas ? p : { ...p, fontes: null };
-  }, [name, familia, fontesProntas]);
+  }, [name, familia, fontesProntas, claro]);
 
   const value: ThemeContextValue = {
     name,
@@ -102,6 +128,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setFamilia,
     fundo,
     setFundo,
+    aparencia,
+    setAparencia,
+    claro,
   };
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

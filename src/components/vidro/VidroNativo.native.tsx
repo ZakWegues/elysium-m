@@ -5,6 +5,8 @@ import { diagTela } from '../../lib/telaDiag';
 import { movimentoReduzido } from '../../lib/motion';
 import { useBrilhoSegueAparelho } from '../../lib/brilhoAparelho';
 import type { PropsVidroNativo } from './VidroNativo';
+import { useTheme } from '../../theme';
+import { semVidro } from '../../theme/palettes';
 
 /**
  * 31/10 (APK 2.7.0): o vidro líquido nativo (modules/vidro) — a barra desenha o que está ATRÁS
@@ -42,6 +44,7 @@ let confirmado = false;
 export function VidroNativo({ alvo, lente, seletor = [0, 0, 0], raio = 0, brilho = 1, perfil = 0, tinta = [0.086, 0.086, 0.1, 0.3], inclina = 0, segueAparelho = true, reserva }: PropsVidroNativo & { reserva?: ReactNode }) {
   const [id, setId] = useState<number | null>(null);
   const segueNosAjustes = useBrilhoSegueAparelho();
+  const { palette } = useTheme();
   const [desenhando, setDesenhando] = useState(confirmado);
   useEffect(() => {
     // O alvo é montado antes da barra (App.tsx); o id do nó nativo dele só existe depois do 1º quadro.
@@ -66,7 +69,8 @@ export function VidroNativo({ alvo, lente, seletor = [0, 0, 0], raio = 0, brilho
     }, 500);
     return () => clearInterval(timer);
   }, [id]);
-  if (!VidroLiquidoView) return <>{reserva}</>;
+  // 13/12: o Básico não tem vidro — fica a reserva (chapada no tema).
+  if (!VidroLiquidoView || semVidro(palette.familia)) return <>{reserva}</>;
   return (
     <>
       {!desenhando && reserva}

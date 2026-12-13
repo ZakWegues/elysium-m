@@ -7,6 +7,7 @@ import { useTheme } from '../../theme';
 import { useBlurTarget } from './BlurTarget';
 import { VidroNativo, VIDRO_NATIVO } from '../vidro/VidroNativo';
 import { useAperto } from './aperto';
+import { semVidro } from '../../theme/palettes';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -72,6 +73,16 @@ export const VIDRO_BOTAO = {
 } as const;
 
 /**
+ * 13/12: o mesmo botão no tema da vez — no Básico, um cinza chapado (o círculo do Claude/ChatGPT),
+ * claro ou escuro; nos outros, o vidro de sempre.
+ */
+export function useVidroBotao(): { backgroundColor: string; borderWidth: number; borderColor: string } {
+  const { palette } = useTheme();
+  if (!semVidro(palette.familia)) return VIDRO_BOTAO;
+  return { backgroundColor: palette.surface3, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border };
+}
+
+/**
  * 30/10 — o vidro sem véu branco (o dono: "leitoso, parece tinta branca por cima"):
  *
  * · **Dark** e **Stark**: painel quase sólido da cor do tema, com um desfoque mínimo (a
@@ -101,6 +112,10 @@ export function GlassFill({
   const alvoPadrao = useBlurTarget();
   const blurTarget = alvo ?? alvoPadrao;
   const vidro = palette.familia === 'glass';
+  // 13/12: o Básico não tem vidro — superfície chapada, nada de desfoque.
+  if (semVidro(palette.familia)) {
+    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tintColor ?? (strong ? palette.glassSurfaceStrong : palette.glassSurface) }]} />;
+  }
   // Com `alvo` (a barra de abas) o desfoque é forte em todos os temas: ela fica por cima das
   // telas, e com o mínimo da noite o texto que passa por baixo brigaria com os ícones.
   // 07/12 (Soft Glass): um pouco mais de desfoque — o fosco da HyperOS 4.
@@ -201,7 +216,8 @@ export function GlassCircle({
   // 01/11: o mesmo vidro líquido nativo da barra de abas, com pouco brilho. No topo flutuante ele
   // dobra o que rola por baixo; dentro das telas, o fundo. Stark e Android < 13: o vidro de antes.
   const raio = size / 2;
-  const lente = !VIDRO_NATIVO || familiaResolvida === 'stark' ? 0 : size >= 40 ? 12 : 9;
+  const lente = !VIDRO_NATIVO || familiaResolvida === 'stark' || semVidro(familiaResolvida) ? 0 : size >= 40 ? 12 : 9;
+  const botao = useVidroBotao();
   // Apertar acende a gota no meio: o que está atrás amplia um pouco.
   const [gota, setGota] = React.useState(false);
 
@@ -242,7 +258,7 @@ export function GlassCircle({
           height: size,
           // 04/11: redondo (o dono pediu os botões redondos, como os da Glisse).
           borderRadius: raio,
-          ...VIDRO_BOTAO,
+          ...botao,
           ...(lente ? { backgroundColor: 'transparent' } : null),
           ...(anel ? { borderColor: anel, borderWidth: 1.5 } : null),
           alignItems: 'center',
@@ -261,7 +277,7 @@ export function GlassCircle({
       )}
       {/* Vidro dos botões; aceso, ganha a tinta da cor do tema. */}
       {ativo && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.primarySoft }]} />}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.09)' }, estiloRealce]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.claro ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.09)' }, estiloRealce]} />
       {children}
     </AnimatedPressable>
   );

@@ -51,11 +51,17 @@ describe("temas (design de 29/10)", () => {
     for (const alvo of Object.values(TEMAS_APOSENTADOS)) expect(getPalette(alvo, "stark").name).toBe(alvo);
   });
 
-  it("três famílias em três cores: Dark é a noite de antes, Glass tem vidro escuro (sem véu branco)", () => {
+  it("três famílias em quatro cores: o Básico (13/12) é chapado e neutro, Glass tem vidro escuro (sem véu branco)", () => {
     const d = getPalette("elisio", "dark");
-    expect(d.primary).toBe("#d9b168");
-    expect(d.rotulo).toBe("Dark — Campos Elísios");
-    expect(d.fontes?.texto[500]).toBe("Manrope_500Medium");
+    expect(d.primary).toBe("#c9a25b");
+    expect(d.rotulo).toBe("Básico — Elísio");
+    expect(d.fontes).toBeNull();
+    expect(d.claro).toBe(false);
+    const c = getPalette("elisio", "dark", true);
+    expect(c.claro).toBe(true);
+    expect(c.background).toBe("#faf9f7");
+    // O claro só existe no Básico.
+    expect(getPalette("elisio", "glass", true).claro).toBe(false);
     const g = getPalette("crepusculo", "glass");
     expect(g.rotulo).toBe("Soft Glass — Crepúsculo"); // 07/12: o Glass virou Soft Glass
     // A tinta do vidro é escura: nenhum canal acima de 128.
@@ -92,7 +98,7 @@ describe("compartilhar do Android (fase 23)", () => {
 describe("fundo igual ao do PC (fase 23.1)", () => {
   it("as manchas usam as cores `blobs` do THEMES do desktop", () => {
     expect(getPalette("mare", "stark").blobs).toEqual(["#0f3a52", "#123047", "#3a2a12"]);
-    expect(getPalette("elisio", "dark").blobs).toEqual(["#8a6a2e", "#2f5d57", "#4a3f6b"]);
+    expect(getPalette("elisio", "glass").blobs).toEqual(["#d2692e", "#c9971f", "#a8326e"]);
   });
 });
 

@@ -37,6 +37,7 @@ import { useConnection } from './src/lib/useConnection';
 import { enderecoMudou } from './src/lib/notificacoesLidas';
 import { useKeyboard } from './src/lib/useKeyboard';
 import { flushQueue, listQueue } from './src/lib/commandQueue';
+import * as SystemUI from 'expo-system-ui';
 import { subirLembretesLocais } from './src/lib/lembreteLocal';
 import { copiarMemoriaDoPc, definirModoEly, subirLembrancas, temChaves as temChavesEly, useModoEly } from './src/lib/elySozinha';
 import { syncChats } from './src/lib/chatSync';
@@ -124,6 +125,8 @@ export default function App() {
 
 function AppInner() {
   const { palette } = useTheme();
+  // 13/12: a janela (atrás da barra de gestos e do teclado) acompanha o tema — no Básico claro era preta.
+  useEffect(() => { SystemUI.setBackgroundColorAsync(palette.background).catch(() => {}); }, [palette.background]);
   const [loading, setLoading] = useState(true);
   const [pairing, setPairing] = useState<Pairing | null>(null);
   /** Lendo o QR de um PC a mais (bloco 121) — o atual continua pareado até dar certo. */
@@ -619,7 +622,7 @@ function AppInner() {
     return (
       <View style={[styles.center, { backgroundColor: palette.background }]}>
         <ActivityIndicator color={palette.primary} />
-        <StatusBar style="light" />
+        <StatusBar style={palette.claro ? "dark" : "light"} />
       </View>
     );
   }
@@ -628,7 +631,7 @@ function AppInner() {
     return (
       <>
         <PairingScreen onPaired={handlePaired} onCancel={pairing ? () => setAdicionandoPc(false) : undefined} />
-        <StatusBar style="light" />
+        <StatusBar style={palette.claro ? "dark" : "light"} />
       </>
     );
   }
@@ -756,7 +759,7 @@ function AppInner() {
       {/* 14/11: a bolota da Ely (como a do PC) por cima das abas; no Chat já tem a esfera dele. */}
       {/* 23/11: no Chat ela só se esconde; desmontar cortava a resposta que estava chegando. */}
       {pairing ? <BolotaDoApp pairing={pairing} visivel={screen !== 'chat' && !telaMandada} onAbrirChat={() => setScreen('chat')} /> : null}
-      <StatusBar style="light" />
+      <StatusBar style={palette.claro ? "dark" : "light"} />
 
       <SpotifyPlayer pairing={pairing} visible={playerOpen} onClose={() => setPlayerOpen(false)} />
       <ClimaScreen pairing={pairing} visible={climaAberto} onClose={() => setClimaAberto(false)} />

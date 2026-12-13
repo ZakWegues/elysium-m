@@ -155,18 +155,22 @@ export function temaDaPaleta(
 function varsDaFamilia(p: Palette): Record<string, string> {
   if (p.familia === 'stark') return {};
   const vidro = p.familia === 'glass';
+  // 13/12: o Básico (id `dark`) é chapado e pode ser claro: fios pela cor do texto, gráficos com
+  // cores próprias (as manchas dele são cinza) e a fonte do sistema.
+  const basico = p.familia === 'dark';
+  const claro = !!p.claro;
   return {
     '--iui-surface': vidro ? 'rgba(255,255,255,0.06)' : cor(p.surfaceRaised, '#0e1220'),
     '--iui-surface-strong': vidro ? 'rgba(255,255,255,0.10)' : cor(p.surface3, '#1c1f27'),
     '--iui-border': cor(p.border, 'rgba(255,255,255,0.10)'),
-    '--iui-border-strong': vidro ? 'rgba(255,255,255,0.20)' : 'rgba(255,255,255,0.16)',
+    '--iui-border-strong': claro ? 'rgba(0,0,0,0.16)' : vidro ? 'rgba(255,255,255,0.20)' : 'rgba(255,255,255,0.16)',
     '--iui-radius-lg': '14px',
     '--iui-radius-xl': '16px',
     '--iui-success': cor(p.success, '#4ade80'),
     '--iui-chart-2': cor(p.accent, '#9fd8cf'),
-    '--iui-chart-3': cor(p.blobs[0], '#8a6a2e'),
-    '--iui-chart-4': cor(p.blobs[2], '#4a3f6b'),
-    '--iui-font': vidro ? 'Figtree, system-ui, sans-serif' : 'Manrope, system-ui, sans-serif',
+    '--iui-chart-3': basico ? (claro ? '#2f6f9f' : '#7fb0d8') : cor(p.blobs[0], '#8a6a2e'),
+    '--iui-chart-4': basico ? (claro ? '#b0601c' : '#e0a060') : cor(p.blobs[2], '#4a3f6b'),
+    '--iui-font': basico ? 'system-ui, sans-serif' : vidro ? 'Figtree, system-ui, sans-serif' : 'Manrope, system-ui, sans-serif',
   };
 }
 

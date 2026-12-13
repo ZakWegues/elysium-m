@@ -157,7 +157,17 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
         refreshControl={<RefreshControl refreshing={atualizando} onRefresh={puxar} tintColor={palette.primary} colors={[palette.primary]} />}
       >
         {!painel && !erro && <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />}
-        {erro && <Text variant="caption" color={palette.error}>{erro}</Text>}
+        {/* 13/12: PC fora não é erro vermelho — o Hoje mora no PC e volta com ele. */}
+        {erro && !painel && (
+          <View style={{ alignItems: 'center', gap: 8, marginTop: 48, paddingHorizontal: 24 }}>
+            <Feather name="sun" size={22} color={palette.textMuted} />
+            <Text variant="label">O Hoje mora no PC</Text>
+            <Text variant="caption" color={palette.textMuted} style={{ textAlign: 'center' }}>
+              Ele está fora agora. As tarefas, a agenda e o resumo voltam quando ele ligar. Enquanto isso, a Ely responde pelo Chat.
+            </Text>
+          </View>
+        )}
+        {erro && painel && <Text variant="caption" color={palette.textMuted}>{erro}</Text>}
 
         {painel && (
           <Animated.View entering={FadeIn.duration(260)} style={{ gap: 4 }}>

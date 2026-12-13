@@ -1,3 +1,4 @@
+import { semVidro } from '../theme/palettes';
 import { useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -85,12 +86,15 @@ export function TabBar({
     };
   }), [badges, fonte, palette.error]);
 
-  const cores = useMemo(() => ({
-    surface: '#16161a', selectedSurface: palette.primary, activeContent: palette.onPrimary, inactiveContent: palette.textMuted,
-  }), [palette.primary, palette.onPrimary, palette.textMuted]);
+  // 13/12: no Básico a barra é chapada — o ícone ativo numa pílula cinza, como no app do Claude.
+  const basico = semVidro(palette.familia);
+  const cores = useMemo(() => (basico
+    ? { surface: palette.surface, selectedSurface: palette.surface3, activeContent: palette.text, inactiveContent: palette.textMuted }
+    : { surface: '#16161a', selectedSurface: palette.primary, activeContent: palette.onPrimary, inactiveContent: palette.textMuted }
+  ), [basico, palette.surface, palette.surface3, palette.text, palette.primary, palette.onPrimary, palette.textMuted]);
 
   // 25/11: a barra com liquid glass, quando ligada em Ajustes e o Android aguenta.
-  const vidro = useMostrarBarraVidro() && BARRA_VIDRO;
+  const vidro = useMostrarBarraVidro() && BARRA_VIDRO && !basico;
   const abas = useMemo(() => TABS.map((t) => {
     const n = badges?.[t.screen] ?? 0;
     return { rotulo: t.label, cheio: t.desenho.cheio, contorno: t.desenho.contorno, acessivel: `${t.label}${n > 0 ? `, ${n} não lido${n === 1 ? '' : 's'}` : ''}`, ...(n > 0 ? { aviso: n > 9 ? '9+' : String(n) } : {}) };
@@ -121,7 +125,7 @@ export function TabBar({
           onTabPress={aoTocar}
           maxWidth={400}
           colors={cores}
-          opacity={{ surface: 0.6 }}
+          opacity={{ surface: basico ? 1 : 0.6 }}
           backdrop={<GlassFill intensity={55} edge={false} tintColor="transparent" alvo={alvoDoDesfoque} />}
           touchFeedbackColor={palette.accent}
           config={CONFIG}

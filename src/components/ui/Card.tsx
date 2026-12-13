@@ -12,7 +12,8 @@ import { CantosHud } from './Ornamentos';
  */
 export function Card({ glass = false, blur = false, style, children, ...rest }: ViewProps & { glass?: boolean; blur?: boolean }) {
   const { palette, tokens } = useTheme();
-  const vidro = glass || palette.familia === 'glass';
+  // 13/12: no Básico não há card de vidro — superfície chapada, mesmo com `glass`.
+  const vidro = (glass || palette.familia === 'glass') && palette.familia !== 'dark';
   const stark = palette.familia === 'stark';
 
   return (
@@ -20,8 +21,8 @@ export function Card({ glass = false, blur = false, style, children, ...rest }: 
       style={[
         {
           // Stark: canto mais reto, senão o arredondado engole as cantoneiras HUD.
-          borderRadius: stark ? 14 : 16,
-          borderWidth: stark ? StyleSheet.hairlineWidth : 1,
+          borderRadius: stark ? 14 : palette.familia === 'dark' ? 20 : 16,
+          borderWidth: stark || palette.familia === 'dark' ? StyleSheet.hairlineWidth : 1,
           borderColor: vidro ? palette.glassBorder : palette.border,
           padding: tokens.spacing.lg,
           overflow: 'hidden',

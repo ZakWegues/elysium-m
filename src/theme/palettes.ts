@@ -13,15 +13,27 @@ export type FamiliaEscolha = Familia;
 
 /** Nome de cada família na tela. */
 export const ROTULO_FAMILIA: Record<Familia, string> = {
-  dark: 'Dark',
+  // 13/12: o Dark virou o Básico — a cara do Claude/ChatGPT, chapado, claro ou escuro, sem vidro.
+  // O id continua `dark` (é o que está gravado nos aparelhos e nos widgets).
+  dark: 'Básico',
   // 07/12: o Glass virou Soft Glass (o vidro fosco quente da HyperOS 4).
   glass: 'Soft Glass',
   stark: 'Stark',
 };
 
-/** As três famílias são escuras. Fica como função para quem perguntava "é a noite?". */
-export function familiaEscura(_f: Familia): boolean {
-  return true;
+/** Claro, escuro ou seguindo o celular. Só vale para o Básico; Soft Glass e Stark são sempre noite. */
+export type Aparencia = 'auto' | 'claro' | 'escuro';
+export const ROTULO_APARENCIA: Record<Aparencia, string> = { auto: 'Automático', claro: 'Claro', escuro: 'Escuro' };
+
+/** A família fica clara? Só o Básico, no claro ou no automático com o celular claro. Pura. */
+export function familiaEscura(f: Familia, aparencia: Aparencia = 'escuro', sistemaClaro = false): boolean {
+  if (f !== 'dark') return true;
+  return aparencia === 'escuro' || (aparencia === 'auto' && !sistemaClaro);
+}
+
+/** O Básico não tem vidro, manchas, aurora nem lente: superfícies chapadas. Pura. */
+export function semVidro(f: Familia): boolean {
+  return f === 'dark';
 }
 
 /**
@@ -41,6 +53,11 @@ export type Palette = {
   name: ThemeName;
   label: string;
   familia: Familia;
+  /** 13/12: o Básico claro. Tudo o que pinta texto/ícone fixo em branco precisa olhar isto. */
+  claro: boolean;
+  /** 13/12: o botão de enviar sólido (branco no escuro, preto no claro, como o ChatGPT). */
+  botaoForte: string;
+  onBotaoForte: string;
   /** O nome desta combinação na tela de Ajustes. */
   rotulo: string;
   primary: string;
@@ -223,7 +240,8 @@ function build(name: ThemeName, familia: Familia): Palette {
   // 07/12 (Soft Glass, HyperOS 4): na Glass a tinta puxa um âmbar suave — o vidro fica "quente".
   const base = vidro ? misturar(misturar(face.surface, face.primary, 0.1), '#3a2614', 0.14) : misturar(face.surface, face.primary, 0.04);
   return {
-    name, label, rotulo, familia, ...face,
+    name, label, rotulo, familia, ...face, claro: false,
+    botaoForte: face.primary, onBotaoForte: '#0b0d14',
     surface3: misturar(face.surface, '#ffffff', 0.06),
     border: stark ? comAlfa(face.primary, 0.18) : 'rgba(255,255,255,0.10)',
     text: '#EEF1F6', textMuted: '#9AA3B2', textFaint: '#6f7889',
@@ -245,10 +263,64 @@ function build(name: ThemeName, familia: Familia): Palette {
 }
 
 /** A ordem em que as cores aparecem na tela — a mesma do `THEMES` do desktop. */
-const names: ThemeName[] = ['crepusculo', 'mare', 'elisio', 'neon'];
+// 13/12: o Elísio (o dourado da logo) vem primeiro — é a cor do ELYSIUM.
+const names: ThemeName[] = ['elisio', 'crepusculo', 'mare', 'neon'];
+
+/**
+ * 13/12 — o Básico (o Dark de antes): cinzas neutros do Claude/ChatGPT, superfícies chapadas, sem
+ * vidro. A cor escolhida vira só o acento; o padrão é o dourado do planeta.
+ */
+const ACENTO_BASICO: Record<ThemeName, { escuro: string; claro: string }> = {
+  elisio: { escuro: '#c9a25b', claro: '#9a7426' },
+  mare: { escuro: '#7fb0d8', claro: '#2f6f9f' },
+  crepusculo: { escuro: '#e0a060', claro: '#b0601c' },
+  neon: { escuro: '#ff6fb5', claro: '#c2307a' },
+};
+
+function basico(name: ThemeName, claro: boolean): Palette {
+  const { label } = CORES.dark[name];
+  const primary = claro ? ACENTO_BASICO[name].claro : ACENTO_BASICO[name].escuro;
+  const comum = { name, label, rotulo: `Básico — ${label}`, familia: 'dark' as const, claro, primary, accent: primary, fontes: null };
+  if (claro) {
+    return {
+      ...comum,
+      primarySoft: comAlfa(primary, 0.12),
+      background: '#faf9f7', surface: '#ffffff', surfaceRaised: '#f4f3ef', surface3: '#eeece7',
+      border: 'rgba(0,0,0,0.08)',
+      text: '#1f1e1d', textMuted: '#6b6a66', textFaint: '#9a9893',
+      onPrimary: '#ffffff', botaoForte: '#1f1e1d', onBotaoForte: '#ffffff',
+      error: '#c93c3c', errorSoft: 'rgba(201,60,60,0.10)', success: '#2f8f50',
+      bolhaMinha: '#efede8', bolhaMinhaBorda: 'rgba(0,0,0,0)',
+      bolhaEla: 'rgba(0,0,0,0)', bolhaElaBorda: 'rgba(0,0,0,0)',
+      glassSurface: '#ffffff', glassSurfaceStrong: '#ffffff', glassBorder: 'rgba(0,0,0,0.08)',
+      glassBackdrop: 'rgba(0,0,0,0.32)', glassSheen: ['rgba(255,255,255,0)', 'rgba(255,255,255,0)'] as const,
+      glassPanel: '#ffffff', glassSheet: '#faf9f7',
+      blurTint: 'light',
+      blobs: ['#eeece7', '#eeece7', '#eeece7'],
+    };
+  }
+  return {
+    ...comum,
+    primarySoft: comAlfa(primary, 0.16),
+    background: '#171717', surface: '#212121', surfaceRaised: '#1c1c1c', surface3: '#2b2b2b',
+    border: 'rgba(255,255,255,0.08)',
+    text: '#ececec', textMuted: '#a3a3a3', textFaint: '#737373',
+    onPrimary: '#141414', botaoForte: '#f2f2f2', onBotaoForte: '#141414',
+    error: '#ff6b6b', errorSoft: 'rgba(255,107,107,0.14)', success: '#4ade80',
+    bolhaMinha: '#2f2f2f', bolhaMinhaBorda: 'rgba(0,0,0,0)',
+    bolhaEla: 'rgba(0,0,0,0)', bolhaElaBorda: 'rgba(0,0,0,0)',
+    glassSurface: '#212121', glassSurfaceStrong: '#262626', glassBorder: 'rgba(255,255,255,0.08)',
+    glassBackdrop: 'rgba(0,0,0,0.55)', glassSheen: ['rgba(255,255,255,0)', 'rgba(255,255,255,0)'] as const,
+    glassPanel: '#232323', glassSheet: '#1c1c1c',
+    blurTint: 'dark',
+    blobs: ['#262626', '#262626', '#262626'],
+  };
+}
+
+const BASICO_CLARO = Object.fromEntries(['crepusculo', 'mare', 'elisio', 'neon'].map(n => [n, basico(n as ThemeName, true)])) as Record<ThemeName, Palette>;
 
 const TODAS: Record<Familia, Record<ThemeName, Palette>> = {
-  dark: Object.fromEntries(names.map(n => [n, build(n, 'dark')])) as Record<ThemeName, Palette>,
+  dark: Object.fromEntries(names.map(n => [n, basico(n, false)])) as Record<ThemeName, Palette>,
   glass: Object.fromEntries(names.map(n => [n, build(n, 'glass')])) as Record<ThemeName, Palette>,
   stark: Object.fromEntries(names.map(n => [n, build(n, 'stark')])) as Record<ThemeName, Palette>,
 };
@@ -256,8 +328,13 @@ const TODAS: Record<Familia, Record<ThemeName, Palette>> = {
 /** As três cores (do Dark), para quem só precisa da lista. */
 export const palettes: Record<ThemeName, Palette> = TODAS.dark;
 
-export function getPalette(name: ThemeName, familia: Familia): Palette {
-  return TODAS[familia][name];
+export function getPalette(name: ThemeName, familia: Familia, claro = false): Palette {
+  return familia === 'dark' && claro ? BASICO_CLARO[name] : TODAS[familia][name];
+}
+
+/** "auto"/"claro"/"escuro" guardado no disco; lixo = automático. Pura. */
+export function resolverAparencia(bruto: string | null | undefined): Aparencia {
+  return bruto === 'claro' || bruto === 'escuro' ? bruto : 'auto';
 }
 
 /**
