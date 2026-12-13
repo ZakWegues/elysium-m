@@ -107,13 +107,26 @@ internal object Ilha {
 
   private fun numero(id: String) = 7300 + (id.hashCode() and 0x7FFF)
 
-  /** A esfera da Ely, pequena, na cor do tema (a figura da ilha). */
+  /**
+   * A figura da ilha. 13/12: o planeta da logo (esfera dourada + anel inclinado), no lugar da esfera
+   * lisa na cor do tema. O mesmo desenho do `AoVivoServico` e da bolha.
+   */
+  @Suppress("UNUSED_PARAMETER")
   private fun esfera(cor: Int): Bitmap {
     val t = 96
     val b = Bitmap.createBitmap(t, t, Bitmap.Config.ARGB_8888)
-    val claro = Color.argb(255, minOf(255, Color.red(cor) + 90), minOf(255, Color.green(cor) + 90), minOf(255, Color.blue(cor) + 90))
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(t * 0.36f, t * 0.32f, t * 0.7f, claro, cor, Shader.TileMode.CLAMP) }
-    Canvas(b).drawCircle(t / 2f, t / 2f, t / 2f - 2, p)
+    val c = Canvas(b)
+    val meio = t / 2f
+    val r = t * 0.3f
+    val anel = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = t * 0.035f; color = Color.parseColor("#F3D58F"); strokeCap = Paint.Cap.ROUND }
+    val oval = android.graphics.RectF(meio - t * 0.46f, meio - t * 0.075f, meio + t * 0.46f, meio + t * 0.075f)
+    c.save(); c.rotate(18f, meio, meio); c.drawArc(oval, 180f, 180f, false, anel); c.restore()
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      shader = RadialGradient(meio - r * 0.35f, meio - r * 0.45f, r * 1.5f,
+        intArrayOf(Color.parseColor("#F7ECD2"), Color.parseColor("#DCB77A"), Color.parseColor("#AD7A30")), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+    }
+    c.drawCircle(meio, meio, r, p)
+    c.save(); c.rotate(18f, meio, meio); c.drawArc(oval, 0f, 180f, false, anel); c.restore()
     return b
   }
 

@@ -11,7 +11,6 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.SweepGradient
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.acos
@@ -59,17 +58,22 @@ internal class CantoView(ctx: Context, var cor: Int, var cor2: Int, private val 
   }
 }
 
-/** A bolinha da Ely: uma esfera de luz na cor do tema, sempre girando, com um halo que pulsa. */
+/**
+ * A bolinha da Ely. 13/12 (o dono: "muda a bolota da Ely para um planeta igual o da logo, mas
+ * mantendo a interatividade"): o planeta dourado da logo com o anel inclinado — a metade de trás do
+ * anel passa atrás da esfera. Parada, o anel balança de leve e o halo respira; ouvindo (`energia`),
+ * o anel "precessa" mais rápido e o halo cresce. Os toques e o arrastar continuam no serviço.
+ */
 @SuppressLint("ViewConstructor")
 internal class OrbeView(ctx: Context, var cor: Int, var cor2: Int) : View(ctx) {
   private val corpo = Paint(Paint.ANTI_ALIAS_FLAG)
-  private val luz = Paint(Paint.ANTI_ALIAS_FLAG)
-  // 01/12 (o dono: "fica um quadrado em volta da bolinha"): o halo + o desfoque passavam da borda da
-  // view e eram cortados reto. Agora o raio é fixo e a view tem folga para o halo inteiro (r + 16 dp).
+  private val anel = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#F3D58F") }
+  // O halo + o desfoque têm folga na view (r + 16 dp): nada de quadrado cortado em volta.
   private val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { maskFilter = BlurMaskFilter(ctx.dp(7f), BlurMaskFilter.Blur.NORMAL) }
+  private val oval = RectF()
   private var angulo = 0f
   private var pulso = 0f
-  /** 0 = parada; 1 = ouvindo (gira mais rápido e o halo cresce). */
+  /** 0 = parada; 1 = ouvindo (o anel gira mais rápido e o halo cresce). */
   var energia = 0f
     set(v) { field = v; invalidate() }
   private val gira = ValueAnimator.ofFloat(0f, 360f).apply {
@@ -83,17 +87,22 @@ internal class OrbeView(ctx: Context, var cor: Int, var cor2: Int) : View(ctx) {
 
   override fun onDraw(c: Canvas) {
     val cx = width / 2f; val cy = height / 2f
-    val r = min(min(width, height) / 2f - context.dp(18f), context.dp(28f))
-    halo.color = comAlfa(cor, (60 + 70 * pulso + 80 * energia).toInt().coerceAtMost(255))
+    // O planeta ocupa o mesmo lugar da esfera de antes; o anel passa um pouco da esfera (1,53×).
+    val caixa = min(min(width, height) / 2f - context.dp(10f), context.dp(34f))
+    val r = caixa * 0.62f
+    halo.color = comAlfa(Color.parseColor("#DCB77A"), (50 + 60 * pulso + 80 * energia).toInt().coerceAtMost(255))
     c.drawCircle(cx, cy, r + context.dp(2f) + context.dp(3f) * min(pulso + energia, 2f), halo)
-    c.save()
-    c.rotate(angulo * (1f + energia), cx, cy)
-    corpo.shader = SweepGradient(cx, cy, intArrayOf(cor, cor2, comAlfa(cor, 255), cor2, cor), null)
+    val rx = r * 1.53f
+    val ry = r * (0.22f + 0.07f * sin(Math.toRadians(angulo * (1.0 + 3.0 * energia))).toFloat())
+    val inclina = 18f + 3f * sin(Math.toRadians(angulo.toDouble())).toFloat()
+    anel.strokeWidth = context.dp(2f)
+    oval.set(cx - rx, cy - ry, cx + rx, cy + ry)
+    // A metade de trás do anel (em cima), depois a esfera, depois a metade da frente.
+    c.save(); c.rotate(inclina, cx, cy); c.drawArc(oval, 180f, 180f, false, anel); c.restore()
+    corpo.shader = RadialGradient(cx - r * 0.35f, cy - r * 0.45f, r * 1.5f,
+      intArrayOf(Color.parseColor("#F7ECD2"), Color.parseColor("#DCB77A"), Color.parseColor("#AD7A30")), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
     c.drawCircle(cx, cy, r, corpo)
-    c.restore()
-    // O brilho de vidro por cima: luz no alto à esquerda, como uma esfera.
-    luz.shader = RadialGradient(cx - r * 0.35f, cy - r * 0.4f, r * 1.1f, intArrayOf(comAlfa(Color.WHITE, 150), comAlfa(Color.WHITE, 0)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-    c.drawCircle(cx, cy, r, luz)
+    c.save(); c.rotate(inclina, cx, cy); c.drawArc(oval, 0f, 180f, false, anel); c.restore()
   }
 }
 

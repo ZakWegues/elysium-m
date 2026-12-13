@@ -9,6 +9,8 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -28,6 +30,17 @@ import java.util.concurrent.TimeUnit
  *
  * O microfone é o de chamada (VOICE_COMMUNICATION) com cancelamento de eco: a Ely falando no
  * alto-falante não conta como ele falando.
+ *
+ * 13/12 (o dono: "o modo ao vivo parou de funcionar"):
+ *  - **retomada**: o servidor manda `sessionResumptionUpdate` com um handle; com `goAway` (a conexão
+ *    vai fechar, ~10 min) ou uma queda que ninguém pediu, reconecta sozinho com o handle (até 3
+ *    vezes seguidas, com espera crescente) e a conversa continua de onde estava;
+ *  - `contextWindowCompression` (janela deslizante): sessão longa não estoura o contexto;
+ *  - sem o `pingInterval` do OkHttp (o ping sem pong derrubava a sessão com "sent ping but didn't
+ *    receive pong");
+ *  - o motivo da queda vai legível para o JS ("a chave foi recusada", "cota do Gemini"…);
+ *  - setup recusado com a busca do Google ligada: tenta de novo uma vez sem ela;
+ *  - **pausar**: para de mandar o microfone e silencia a Ely sem fechar a sessão.
  */
 class Sessao(
   private val audio: AudioManager,
@@ -39,32 +52,69 @@ class Sessao(
   private val aoFalar: (String, String, Boolean) -> Unit,
 ) {
   @Volatile var mudo = false
+  @Volatile var pausada = false
+    private set
   @Volatile private var ativa = false
+  @Volatile private var pronta = false
   private var ws: WebSocket? = null
   private var mic: AudioRecord? = null
   private var alto: AudioTrack? = null
   private var threadMic: Thread? = null
   private var modoAntes = AudioManager.MODE_NORMAL
   private var vivaVozAntes = false
-  private val cliente = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+  private var audioLigado = false
+  private var handle: String? = null
+  private var tentativas = 0
+  private var comBusca = true
+  private val principal = Handler(Looper.getMainLooper())
+  private val cliente = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).build()
 
   fun iniciar() {
     ativa = true
     aoEstado("conectando", "")
+    conectar()
+  }
+
+  private fun conectar() {
+    pronta = false
     val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$chave"
-    ws = cliente.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
+    val atual = cliente.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
       override fun onOpen(webSocket: WebSocket, response: Response) { webSocket.send(setup()) }
-      override fun onMessage(webSocket: WebSocket, text: String) { receber(text) }
-      override fun onMessage(webSocket: WebSocket, bytes: ByteString) { receber(bytes.utf8()) }
+      override fun onMessage(webSocket: WebSocket, text: String) { if (webSocket === ws) receber(text) }
+      override fun onMessage(webSocket: WebSocket, bytes: ByteString) { if (webSocket === ws) receber(bytes.utf8()) }
       override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-        if (ativa) aoEstado("erro", response?.code?.let { "HTTP $it" } ?: (t.message ?: "falhou"))
-        parar()
+        if (webSocket !== ws) return
+        caiu(response?.code ?: 0, t.message ?: "falhou")
       }
       override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-        if (ativa) aoEstado(if (code == 1000) "fim" else "erro", reason.take(200))
-        parar()
+        if (webSocket !== ws) return
+        if (code == 1000 && !ativa) return
+        caiu(code, reason)
       }
     })
+    ws = atual
+  }
+
+  /** A conexão caiu sem ele pedir: retoma, tenta sem a busca ou desiste com o motivo. */
+  private fun caiu(codigo: Int, motivo: String) {
+    if (!ativa) return
+    val antesDoSetup = !pronta
+    ws = null
+    // Setup recusado (1007 = pedido inválido) com a busca ligada: tenta uma vez sem ela.
+    if (antesDoSetup && comBusca && (codigo == 1007 || codigo == 1008) && handle == null) {
+      comBusca = false
+      principal.postDelayed({ if (ativa) conectar() }, 300)
+      return
+    }
+    val recusa = codigo == 401 || codigo == 403 || codigo == 1008 && Regex("key|api", RegexOption.IGNORE_CASE).containsMatchIn(motivo)
+    if (!recusa && handle != null && tentativas < 3) {
+      tentativas++
+      aoEstado("retomando", "")
+      principal.postDelayed({ if (ativa) conectar() }, 400L * tentativas)
+      return
+    }
+    aoEstado("erro", motivoLegivel(codigo, motivo))
+    parar()
   }
 
   private fun setup(): String {
@@ -74,9 +124,11 @@ class Sessao(
         .put("responseModalities", JSONArray().put("AUDIO"))
         .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voz)))))
       .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sistema))))
-      .put("tools", JSONArray().put(JSONObject().put("googleSearch", JSONObject())))
       .put("inputAudioTranscription", JSONObject())
       .put("outputAudioTranscription", JSONObject())
+      .put("sessionResumption", JSONObject().apply { handle?.let { put("handle", it) } })
+      .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
+    if (comBusca) s.put("tools", JSONArray().put(JSONObject().put("googleSearch", JSONObject())))
     return JSONObject().put("setup", s).toString()
   }
 
@@ -86,18 +138,36 @@ class Sessao(
 
   private fun receber(texto: String) {
     val j = try { JSONObject(texto) } catch (_: Exception) { return }
-    if (j.has("setupComplete")) { ligarAudio(); aoEstado("ouvindo", ""); return }
-    if (j.has("goAway")) { aoEstado("fim", "o Gemini encerrou a sessão"); parar(); return }
+    if (j.has("setupComplete")) {
+      pronta = true
+      tentativas = 0
+      if (!audioLigado) ligarAudio()
+      aoEstado(if (pausada) "pausado" else "ouvindo", "")
+      return
+    }
+    j.optJSONObject("sessionResumptionUpdate")?.let { u ->
+      if (u.optBoolean("resumable", true)) u.optString("newHandle").takeIf { it.isNotEmpty() }?.let { handle = it }
+    }
+    if (j.has("goAway")) {
+      // A conexão vai fechar: troca por uma nova com o handle, sem ele perceber.
+      val velho = ws
+      if (handle != null) {
+        aoEstado("retomando", "")
+        conectar()
+        try { velho?.close(1000, "trocando") } catch (_: Exception) {}
+      }
+      return
+    }
     val sc = j.optJSONObject("serverContent") ?: return
     sc.optJSONObject("inputTranscription")?.optString("text")?.let { if (it.isNotEmpty()) { ouvido.append(it); aoFalar("eu", ouvido.toString(), false) } }
     sc.optJSONObject("outputTranscription")?.optString("text")?.let { if (it.isNotEmpty()) { dito.append(it); aoFalar("ely", dito.toString(), false) } }
-    if (sc.optBoolean("interrupted")) { alto?.pause(); alto?.flush(); alto?.play(); falando = false; aoEstado("ouvindo", "interrompida") }
+    if (sc.optBoolean("interrupted")) { alto?.pause(); alto?.flush(); if (!pausada) alto?.play(); falando = false; aoEstado("ouvindo", "interrompida") }
     val partes = sc.optJSONObject("modelTurn")?.optJSONArray("parts")
     if (partes != null) {
       if (ouvido.isNotEmpty()) { aoFalar("eu", ouvido.toString(), true); ouvido.setLength(0) }
       for (i in 0 until partes.length()) {
         val dados = partes.optJSONObject(i)?.optJSONObject("inlineData")?.optString("data") ?: continue
-        if (dados.isEmpty()) continue
+        if (dados.isEmpty() || pausada) continue
         val pcm = Base64.decode(dados, Base64.DEFAULT)
         if (!falando) { falando = true; aoEstado("falando", "") }
         alto?.write(pcm, 0, pcm.size)
@@ -107,12 +177,21 @@ class Sessao(
       if (ouvido.isNotEmpty()) { aoFalar("eu", ouvido.toString(), true); ouvido.setLength(0) }
       if (dito.isNotEmpty()) { aoFalar("ely", dito.toString(), true); dito.setLength(0) }
       falando = false
-      aoEstado("ouvindo", "")
+      if (!pausada) aoEstado("ouvindo", "")
     }
+  }
+
+  /** Pausar: o microfone para de mandar e a Ely para de falar; a sessão continua aberta. */
+  fun pausar(p: Boolean) {
+    if (pausada == p) return
+    pausada = p
+    if (p) { alto?.pause(); alto?.flush(); falando = false; aoEstado("pausado", "") }
+    else { alto?.play(); aoEstado("ouvindo", "") }
   }
 
   @SuppressLint("MissingPermission")
   private fun ligarAudio() {
+    audioLigado = true
     modoAntes = audio.mode
     @Suppress("DEPRECATION")
     vivaVozAntes = audio.isSpeakerphoneOn
@@ -138,7 +217,8 @@ class Sessao(
       val bloco = ByteArray(3200) // 100 ms a 16 kHz, 16 bits
       while (ativa) {
         val n = r.read(bloco, 0, bloco.size)
-        if (n <= 0 || mudo) continue
+        // Durante a troca de conexão (retomada) o pedaço é jogado fora: ws é null ou ainda sem setup.
+        if (n <= 0 || mudo || pausada || !pronta) continue
         val b64 = Base64.encodeToString(bloco, 0, n, Base64.NO_WRAP)
         ws?.send("{\"realtimeInput\":{\"audio\":{\"data\":\"$b64\",\"mimeType\":\"audio/pcm;rate=16000\"}}}")
       }
@@ -148,6 +228,7 @@ class Sessao(
   @Synchronized fun parar() {
     if (!ativa) return
     ativa = false
+    principal.removeCallbacksAndMessages(null)
     try { ws?.close(1000, "tchau") } catch (_: Exception) {}
     ws = null
     try { mic?.stop() } catch (_: Exception) {}
@@ -156,9 +237,26 @@ class Sessao(
     mic?.release(); mic = null
     try { alto?.stop() } catch (_: Exception) {}
     alto?.release(); alto = null
-    audio.mode = modoAntes
-    @Suppress("DEPRECATION")
-    audio.isSpeakerphoneOn = vivaVozAntes
+    if (audioLigado) {
+      audio.mode = modoAntes
+      @Suppress("DEPRECATION")
+      audio.isSpeakerphoneOn = vivaVozAntes
+    }
     aoEstado("fim", "")
+  }
+
+  companion object {
+    /** O motivo em português. Pura (testada no JS pela mesma tabela). */
+    fun motivoLegivel(codigo: Int, motivo: String): String {
+      val m = motivo.lowercase()
+      return when {
+        codigo == 401 || codigo == 403 || "api key" in m || "permission" in m -> "a chave do Gemini foi recusada"
+        codigo == 429 || "quota" in m || "resource exhausted" in m || "rate" in m -> "a cota grátis do Gemini acabou por agora"
+        codigo == 404 || "not found" in m -> "o modelo ao vivo mudou de nome"
+        codigo == 1007 -> "o Gemini recusou a configuração (${motivo.take(80)})"
+        "unable to resolve" in m || "failed to connect" in m || "timeout" in m || "connection" in m -> "sem internet no celular"
+        else -> "${if (codigo > 0) "$codigo " else ""}${motivo.take(80)}".trim()
+      }
+    }
   }
 }

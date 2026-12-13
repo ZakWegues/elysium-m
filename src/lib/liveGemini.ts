@@ -7,13 +7,15 @@ import { lerChaves, sistemaComMemoria } from './elySozinha';
  * (gravar → PC → falar) continua valendo.
  */
 
-export type EstadoAoVivo = 'conectando' | 'ouvindo' | 'falando' | 'fim' | 'erro';
+export type EstadoAoVivo = 'conectando' | 'ouvindo' | 'falando' | 'retomando' | 'pausado' | 'fim' | 'erro';
 type Assinatura = { remove: () => void };
 type Nativo = {
-  iniciar: (chave: string, modelo: string, sistema: string, voz: string) => void;
+  iniciar: (chave: string, modelo: string, sistema: string, voz: string, modoIlha?: string) => void;
   parar: () => void;
   mudo: (m: boolean) => void;
-  addListener: (ev: 'estado' | 'fala', fn: (e: any) => void) => Assinatura;
+  /** 13/12 (APK 2.29.0+): pausar sem fechar e o serviço com a ilha. */
+  pausar?: (p: boolean) => void;
+  addListener: (ev: 'estado' | 'fala' | 'controle', fn: (e: any) => void) => Assinatura;
 };
 
 let modulo: Nativo | null | undefined;
@@ -51,21 +53,36 @@ async function modeloLive(chave: string): Promise<string> {
 
 const EXTRA = '\nVocê está numa conversa por voz ao vivo: frases curtas e naturais, sem listas nem markdown. Se ele pedir algo atual, pesquise.';
 
-export type Ouvintes = { estado: (e: EstadoAoVivo, detalhe: string) => void; fala: (quem: 'eu' | 'ely', texto: string, fim: boolean) => void };
+export type Ouvintes = {
+  estado: (e: EstadoAoVivo, detalhe: string) => void;
+  fala: (quem: 'eu' | 'ely', texto: string, fim: boolean) => void;
+  /** 13/12: ele silenciou ou pausou pela ilha. */
+  controle?: (c: { mudo: boolean; pausado: boolean }) => void;
+};
+export type ControleAoVivo = { parar: () => void; mudo: (m: boolean) => void; pausar: ((p: boolean) => void) | null };
 
-/** Liga. Devolve a função de desligar. Lança se não deu para começar. */
-export async function iniciarAoVivo(ouvintes: Ouvintes, voz = 'Kore'): Promise<() => void> {
+/** Liga. Devolve os controles. Lança se não deu para começar. */
+export async function iniciarAoVivo(ouvintes: Ouvintes, voz = 'Kore', modoIlha = 'auto'): Promise<ControleAoVivo> {
   const n = nativo();
   const chave = (await lerChaves()).gemini;
   if (!n || !chave) throw new Error('ao vivo indisponível');
   const modelo = await modeloLive(chave);
   const subs = [
     n.addListener('estado', (e: { estado: EstadoAoVivo; detalhe: string }) => {
-      if (e.estado === 'erro' && /HTTP 404|not found/i.test(e.detalhe)) modeloCache = null;
+      if (e.estado === 'erro' && /404|mudou de nome|not found/i.test(e.detalhe)) modeloCache = null;
       ouvintes.estado(e.estado, e.detalhe);
+      if (e.estado === 'fim' || e.estado === 'erro') subs.forEach((s) => s.remove());
     }),
     n.addListener('fala', (e: { quem: 'eu' | 'ely'; texto: string; fim: boolean }) => ouvintes.fala(e.quem, e.texto, e.fim)),
+    n.addListener('controle', (e: { mudo: boolean; pausado: boolean }) => ouvintes.controle?.(e)),
   ];
-  n.iniciar(chave, modelo, await sistemaComMemoria(EXTRA), voz);
-  return () => { n.parar(); subs.forEach((s) => s.remove()); };
+  const sistema = await sistemaComMemoria(EXTRA);
+  // APK antigo (sem `pausar`): o iniciar de 4 argumentos.
+  if (typeof n.pausar === 'function') n.iniciar(chave, modelo, sistema, voz, modoIlha);
+  else n.iniciar(chave, modelo, sistema, voz);
+  return {
+    parar: () => { n.parar(); subs.forEach((s) => s.remove()); },
+    mudo: (m) => n.mudo(m),
+    pausar: typeof n.pausar === 'function' ? (p) => n.pausar!(p) : null,
+  };
 }

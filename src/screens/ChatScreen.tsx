@@ -61,9 +61,9 @@ import { avisarTokenRecusado } from '../lib/erroRpc';
 import { sincronizarModo, trocarModo, useModo } from '../lib/modo';
 import { definirModoEly, proximoModo, respondeSozinha, responderSozinha, ROTULO_MODO, temChaves, useModoEly, type Fala } from '../lib/elySozinha';
 import { useEstadoPc } from '../lib/estadoPc';
-import { aoVivoDisponivel, iniciarAoVivo, type EstadoAoVivo } from '../lib/liveGemini';
+import { aoVivoDisponivel, iniciarAoVivo, type ControleAoVivo, type EstadoAoVivo } from '../lib/liveGemini';
 import type { ModoDaLista } from '../lib/rpc';
-import { encerrarIlha, ilhaDaEly, ilhaDaTela, ilhaDeEscuta, useAcaoDaIlha } from '../lib/ilha';
+import { encerrarIlha, ilhaDaEly, ilhaDaTela, ilhaDeEscuta, modoDaIlha, useAcaoDaIlha } from '../lib/ilha';
 
 
 /** 31/10: 'pedir' = ainda não autorizado; o pedido do sistema só aparece ao tocar no microfone. */
@@ -1270,23 +1270,30 @@ export default function ChatScreen({
   }
 
   // 10/12: voz ao vivo com o Gemini Live (lib/liveGemini.ts) — fala por cima, resposta na hora, sem o PC.
+  // 13/12: a sessão mora num serviço com a ilha (Silenciar/Pausar/Desligar); ela continua com o app
+  // no fundo, as falas que chegam nesse meio-tempo entram na conversa e a queda diz o motivo.
   const [aoVivo, setAoVivo] = useState<EstadoAoVivo | null>(null);
-  const desligarAoVivoRef = useRef<(() => void) | null>(null);
+  const [aoVivoMudo, setAoVivoMudo] = useState(false);
+  const controleAoVivoRef = useRef<ControleAoVivo | null>(null);
   async function ligarAoVivo(): Promise<boolean> {
     if (!(await aoVivoDisponivel())) return false;
     setAoVivo('conectando');
+    setAoVivoMudo(false);
     try {
-      desligarAoVivoRef.current = await iniciarAoVivo({
-        estado: (e) => {
+      controleAoVivoRef.current = await iniciarAoVivo({
+        estado: (e, detalhe) => {
           if (e !== 'fim' && e !== 'erro') { setAoVivo(e); return; }
-          desligarAoVivoRef.current = null;
+          controleAoVivoRef.current = null;
           setAoVivo(null);
-          if (e === 'erro') setMessages((prev) => [...prev, { id: `err-${Date.now()}`, from: 'error', text: 'A conversa ao vivo caiu.', ts: Date.now() }]);
+          if (e === 'erro') {
+            setMessages((prev) => [...prev, { id: `err-${Date.now()}`, from: 'error', text: `A conversa ao vivo caiu${detalhe ? `: ${detalhe}` : ''}.`, ts: Date.now() }]);
+          }
         },
         fala: (quem, texto, fim) => {
           if (fim && texto.trim()) setMessages((prev) => [...prev, { id: `${quem}-${Date.now()}`, from: quem === 'eu' ? 'me' : 'reply', text: texto.trim(), ts: Date.now(), voz: quem === 'eu' }]);
         },
-      });
+        controle: (c) => { setAoVivoMudo(c.mudo); setAoVivo((a) => (a ? (c.pausado ? 'pausado' : a === 'pausado' ? 'ouvindo' : a) : a)); },
+      }, 'Kore', modoDaIlha() === 'desligado' ? 'simples' : modoDaIlha());
       haptica.medio();
       return true;
     } catch {
@@ -1295,12 +1302,24 @@ export default function ChatScreen({
     }
   }
   function desligarAoVivo() {
-    desligarAoVivoRef.current?.();
-    desligarAoVivoRef.current = null;
+    controleAoVivoRef.current?.parar();
+    controleAoVivoRef.current = null;
     setAoVivo(null);
     haptica.leve();
   }
-  useEffect(() => () => { desligarAoVivoRef.current?.(); }, []);
+  function silenciarAoVivo() {
+    const m = !aoVivoMudo;
+    controleAoVivoRef.current?.mudo(m);
+    setAoVivoMudo(m);
+    haptica.leve();
+  }
+  function pausarAoVivo() {
+    const pausar = controleAoVivoRef.current?.pausar;
+    if (!pausar) return;
+    pausar(aoVivo !== 'pausado');
+    haptica.leve();
+  }
+  useEffect(() => () => { controleAoVivoRef.current?.parar(); }, []);
   // Sobre o campo de texto, no máximo DUAS faixas — eram até sete empilhadas. Pela ordem de
   // importância: o "/" aberto, a voz em curso, o modo ligado. (22.1: sugestões e perguntas de
   // partida saíram — eram ruído e, num ScrollView horizontal sem flexGrow: 0, ficavam gigantes.)
@@ -1530,10 +1549,19 @@ export default function ChatScreen({
 
       {aoVivo && (
         <View style={[styles.faixaVoz, { backgroundColor: palette.primarySoft, borderColor: palette.glassBorder }]}>
-          <Feather name={aoVivo === 'falando' ? 'volume-2' : aoVivo === 'conectando' ? 'loader' : 'mic'} size={15} color={palette.primary} />
+          <Feather name={aoVivo === 'falando' ? 'volume-2' : aoVivo === 'conectando' || aoVivo === 'retomando' ? 'loader' : aoVivo === 'pausado' ? 'pause' : aoVivoMudo ? 'mic-off' : 'mic'} size={15} color={palette.primary} />
           <Text variant="caption" color={palette.primary} style={{ flex: 1 }}>
-            {aoVivo === 'conectando' ? 'Ligando o ao vivo…' : aoVivo === 'falando' ? 'Ao vivo · pode falar por cima' : 'Ao vivo · pode falar'}
+            {aoVivo === 'conectando' ? 'Ligando o ao vivo…' : aoVivo === 'retomando' ? 'Reconectando…' : aoVivo === 'pausado' ? 'Ao vivo pausado'
+              : aoVivoMudo ? 'Ao vivo · microfone mudo' : aoVivo === 'falando' ? 'Ao vivo · pode falar por cima' : 'Ao vivo · pode falar'}
           </Text>
+          <Pressable onPress={silenciarAoVivo} hitSlop={10} accessibilityLabel={aoVivoMudo ? 'Ativar o microfone' : 'Silenciar o microfone'}>
+            <Feather name={aoVivoMudo ? 'mic' : 'mic-off'} size={16} color={palette.primary} />
+          </Pressable>
+          {controleAoVivoRef.current?.pausar && (
+            <Pressable onPress={pausarAoVivo} hitSlop={10} accessibilityLabel={aoVivo === 'pausado' ? 'Continuar' : 'Pausar'}>
+              <Feather name={aoVivo === 'pausado' ? 'play' : 'pause'} size={16} color={palette.primary} />
+            </Pressable>
+          )}
           <Pressable onPress={desligarAoVivo} hitSlop={10} accessibilityLabel="Sair do ao vivo">
             <Feather name="x" size={16} color={palette.primary} />
           </Pressable>
