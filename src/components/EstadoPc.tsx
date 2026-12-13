@@ -8,7 +8,8 @@ import { avisoDeSomPc, descreverEstadoPc, detalhesEstadoPc, useEstadoPc, type To
 import { haptica } from '../lib/haptica';
 import { MOV } from '../lib/motion';
 import { useAbaAtiva } from './AbaViva';
-import { useOcioso } from '../lib/ritmo';
+import { useOcioso } from '../lib/ritmo';
+import { useModoEly } from '../lib/elySozinha';
 
 /**
  * A linha "em que pé está o PC" da Início (08/10): ELYSIUM na tela, minimizado, na bandeja,
@@ -23,7 +24,12 @@ export function EstadoPcLinha({ extra }: { extra?: string }) {
   const [, setTique] = useState(0);
   useEffect(() => { const t = setInterval(() => setTique(n => n + 1), 30_000); return () => clearInterval(t); }, []);
 
-  const d = descreverEstadoPc(s);
+  // 13/12: em "Só celular" o PC fora é o esperado, não um erro vermelho.
+  const modoEly = useModoEly();
+  const bruto = descreverEstadoPc(s);
+  const d = modoEly === 'celular' && bruto.tom === 'erro' && s.online === false && !s.encerrando
+    ? { ...bruto, tom: 'calmo' as Tom, titulo: 'PC fora', detalhe: 'a Ely responde daqui' }
+    : bruto;
   const cor = corDoTom(d.tom, palette);
   const linhas = aberto ? detalhesEstadoPc(s) : [];
   const som = avisoDeSomPc(s);
