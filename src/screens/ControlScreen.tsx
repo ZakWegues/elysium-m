@@ -1,3 +1,4 @@
+import { useEstadoPc } from '../lib/estadoPc';
 import { useFolgaDaBarra } from '../lib/folgaBarra';
 import { useRolagemDaBarra } from '../lib/barraRolagem';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -670,6 +671,8 @@ function PainelMonitor({ pairing }: { pairing: Pairing }) {
   const [largura, setLargura] = useState(0);
 
   const ativa = useAVista();
+  // 13/12: com o PC fora, "Conectando…" para sempre não dizia nada.
+  const pcFora = useEstadoPc().online === false;
   useEffect(
     () => (ativa ? openTelemetryStream(pairing, (f) => {
       setSnap(f);
@@ -716,7 +719,7 @@ function PainelMonitor({ pairing }: { pairing: Pairing }) {
       <View style={styles.linhaAoVivo}>
         <View style={[styles.ponto, { backgroundColor: status === 'open' ? palette.success : palette.textMuted }]} />
         <Text variant="caption" color={palette.textMuted}>
-          {status === 'open' ? `Ao vivo${ligado !== null ? ` · ligado há ${tempoLigado(ligado)}` : ''}` : 'Conectando…'}
+          {status === 'open' ? `Ao vivo${ligado !== null ? ` · ligado há ${tempoLigado(ligado)}` : ''}` : pcFora ? 'O PC está fora · os números voltam quando ele ligar' : 'Conectando…'}
         </Text>
       </View>
 

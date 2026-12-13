@@ -59,3 +59,76 @@ describe('modelo do Gemini Live (10/12)', () => {
     expect(escolherModeloLive(ms.slice(0, 1))).toBeNull();
   });
 });
+
+describe('corrida e resposta aos poucos (13/12)', () => {
+  it('lerSSE devolve os data: completos e guarda o pedaço aberto', async () => {
+    const { lerSSE } = await import('../src/lib/elySozinha');
+    expect(lerSSE('data: {"a":1}\n\ndata: {"b"')).toEqual({ dados: ['{"a":1}'], resto: 'data: {"b"' });
+    expect(lerSSE('data: [DONE]\n').dados).toEqual(['[DONE]']);
+  });
+
+  it('juntarFalas junta lados repetidos e começa por ele', async () => {
+    const { juntarFalas } = await import('../src/lib/elySozinha');
+    expect(juntarFalas([{ de: 'ely', texto: 'oi' }, { de: 'me', texto: 'a' }, { de: 'me', texto: 'b' }, { de: 'ely', texto: ' ' }]))
+      .toEqual([{ de: 'me', texto: 'a\nb' }]);
+  });
+
+  const espera = (ms: number, sinal: AbortSignal) => new Promise<void>((res, rej) => {
+    const t = setTimeout(res, ms);
+    sinal.addEventListener('abort', () => { clearTimeout(t); rej(new Error('abortado')); });
+  });
+
+  it('o 1º que escreve ganha; o lento larga atrasado e é cancelado', async () => {
+    const { correr } = await import('../src/lib/elySozinha');
+    let cancelouLento = false;
+    const visto: string[] = [];
+    const r = await correr([
+      { nome: 'lento', rodar: async (s) => { s.addEventListener('abort', () => { cancelouLento = true; }); await espera(500, s); return { texto: 'lento' }; } },
+      { nome: 'rapido', rodar: async (s, aoTexto) => { await espera(5, s); aoTexto('Oi'); aoTexto('Oi, Zak'); return { texto: 'Oi, Zak' }; } },
+    ], (t) => visto.push(t), { atraso: 20, prazo: 1000 });
+    expect(r).toMatchObject({ nome: 'rapido', texto: 'Oi, Zak' });
+    expect(visto).toEqual(['Oi', 'Oi, Zak']);
+    expect(cancelouLento).toBe(true);
+  });
+
+  it('falhou ou veio vazio: o próximo sai na hora; todos falharam: lança', async () => {
+    const { correr } = await import('../src/lib/elySozinha');
+    const r = await correr([
+      { nome: 'a', rodar: async () => { throw new Error('HTTP 429'); } },
+      { nome: 'b', rodar: async () => ({ texto: '' }) },
+      { nome: 'c', rodar: async (_s, t) => { t('ok'); return { texto: 'ok' }; } },
+    ], () => {}, { atraso: 10_000, prazo: 1000 });
+    expect(r.nome).toBe('c');
+    await expect(correr([{ nome: 'a', rodar: async () => { throw new Error('HTTP 429'); } }], () => {}, { atraso: 10, prazo: 500 })).rejects.toThrow('HTTP 429');
+  });
+
+  it('o vencedor caiu no meio: vale o que ele já escreveu', async () => {
+    const { correr } = await import('../src/lib/elySozinha');
+    const r = await correr([{ nome: 'a', rodar: async (_s, t) => { t('metade da'); throw new Error('rede'); } }], () => {}, { prazo: 500 });
+    expect(r.texto).toBe('metade da …');
+  });
+
+  it('ninguém escreveu até o prazo: lança em vez de ficar pendurado', async () => {
+    const { correr } = await import('../src/lib/elySozinha');
+    await expect(correr([{ nome: 'a', rodar: (s) => espera(5000, s).then(() => ({ texto: 'x' })) }], () => {}, { atraso: 10, prazo: 50 }))
+      .rejects.toThrow('a tempo');
+  });
+
+  it('Groq em fluxo: o texto cresce pelos deltas', async () => {
+    const { responderSozinha, _usarFetch } = await import('../src/lib/elySozinha');
+    const SecureStore = await import('expo-secure-store');
+    vi.spyOn(SecureStore, 'getItemAsync').mockResolvedValue(JSON.stringify({ groq: 'x' }));
+    const corpo = ['data: {"choices":[{"delta":{"content":"Bom "}}]}\n\n', 'data: {"choices":[{"delta":{"content":"dia!"}}]}\n\ndata: [DONE]\n\n'];
+    let pedido: any;
+    _usarFetch((async (_url: string, init: any) => {
+      pedido = JSON.parse(init.body);
+      return new Response(new ReadableStream({ start(c) { corpo.forEach((p) => c.enqueue(new TextEncoder().encode(p))); c.close(); } }), { status: 200 });
+    }) as never);
+    const visto: string[] = [];
+    const r = await responderSozinha('me conta algo', [], (t) => visto.push(t));
+    expect(r).toMatchObject({ texto: 'Bom dia!', provedor: 'groq' });
+    expect(visto).toEqual(['Bom ', 'Bom dia!']);
+    expect(pedido).toMatchObject({ stream: true, reasoning_effort: 'low' });
+    _usarFetch(null);
+  });
+});

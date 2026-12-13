@@ -549,7 +549,10 @@ export default function ChatScreen({
     else setEscrevendoId(null);
     voiceConnRef.current?.close();
     voiceConnRef.current = null;
+    // 13/12: a Ely do celular também para (cancela a corrida dos provedores).
+    pararSozinhaRef.current?.abort();
   }
+  const pararSozinhaRef = useRef<AbortController | null>(null);
 
   // 07/12: pedido que passa de 3 s aparece na Hyper Island ("Ely pesquisando…", com Parar) e some
   // quando a resposta chega.
@@ -684,7 +687,11 @@ export default function ChatScreen({
     // 10/12: sem o PC (ou "Só celular"), a Ely do celular responde daqui.
     const responderAqui = async () => {
       const hist: Fala[] = messages.filter((m) => m.from !== 'error').slice(-8).map((m) => ({ de: m.from === 'me' ? 'me' : 'ely', texto: m.text }));
-      const r = await responderSozinha(text, hist);
+      const ctl = new AbortController();
+      pararSozinhaRef.current = ctl;
+      // 13/12: a resposta aparece aos poucos, como a do PC.
+      const r = await responderSozinha(text, hist, (t) => { if (!paradoRef.current) bolha.onChunk(t); }, ctl.signal)
+        .finally(() => { if (pararSozinhaRef.current === ctl) pararSozinhaRef.current = null; });
       if (paradoRef.current) return;
       bolha.fechar(r.texto, r.fontes, false);
       if (await lerRespostasEscritas()) speakReply(paraFala(r.texto));

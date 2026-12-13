@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
 import type { Pairing } from './pairing';
 import { callRpc } from './rpc';
+import { agendarLembreteLocal, fraseDoLembrete, pedeLembrete } from './lembreteLocal';
 
 /**
  * A Ely do celular sem o PC (10/12). Na rua, com o PC desligado, o Chat responde daqui mesmo:
@@ -141,75 +142,156 @@ export function montarSistema(lembrancas: string[]): string {
 }
 
 // ── provedores ───────────────────────────────────────────────────────────────
+//
+// 13/12 (o dono: "o celular sozinho mais rápido"): a resposta vem AOS POUCOS (SSE) e os provedores
+// CORREM — o 1º sai na hora; se em 2,5 s ele não escreveu nada, o 2º sai junto, e quem escrever
+// primeiro ganha (os outros são cancelados). Teto de 15 s até a 1ª palavra: nunca mais "…" eterno.
 
-const PRAZO_MS = 25_000;
-async function postar(url: string, corpo: unknown, headers: Record<string, string>): Promise<any> {
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), PRAZO_MS);
+/** Lê um corpo SSE aos poucos: os `data:` completos e o resto que ainda não fechou a linha. Pura. */
+export function lerSSE(buffer: string): { dados: string[]; resto: string } {
+  const linhas = buffer.split(/\r?\n/);
+  const resto = linhas.pop() ?? '';
+  return { dados: linhas.filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).filter(Boolean), resto };
+}
+
+/** Junta falas seguidas do mesmo lado (o Gemini recusa dois "user" em sequência). Pura. */
+export function juntarFalas(falas: Fala[]): Fala[] {
+  const out: Fala[] = [];
+  for (const f of falas) {
+    const t = f.texto.trim();
+    if (!t) continue;
+    const ult = out[out.length - 1];
+    if (ult && ult.de === f.de) ult.texto += `\n${t}`;
+    else out.push({ de: f.de, texto: t });
+  }
+  while (out.length && out[0].de !== 'me') out.shift();
+  return out;
+}
+
+/** O fetch com corpo em fluxo (expo/fetch no aparelho; o global no web e nos testes). */
+let fetchDeFluxo: typeof fetch | null = null;
+export function _usarFetch(f: typeof fetch | null): void { fetchDeFluxo = f; }
+function fetchFluxo(): typeof fetch {
+  if (fetchDeFluxo) return fetchDeFluxo;
   try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(corpo), signal: ctl.signal });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return await r.json();
-  } finally { clearTimeout(t); }
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    fetchDeFluxo = (require('expo/fetch') as { fetch: typeof fetch }).fetch;
+  } catch { fetchDeFluxo = fetch; }
+  return fetchDeFluxo!;
+}
+
+async function postarFluxo(url: string, corpo: unknown, headers: Record<string, string>, sinal: AbortSignal, aoDado: (j: any) => void): Promise<void> {
+  const r = await fetchFluxo()(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', ...headers }, body: JSON.stringify(corpo), signal: sinal });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const processa = (d: string) => { if (d === '[DONE]') return; try { aoDado(JSON.parse(d)); } catch { /* pedaço quebrado: ignora */ } };
+  const leitor = (r.body as ReadableStream<Uint8Array> | null)?.getReader?.();
+  if (!leitor) { lerSSE(`${await r.text()}\n`).dados.forEach(processa); return; }
+  const dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await leitor.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const { dados, resto } = lerSSE(buf);
+    buf = resto;
+    dados.forEach(processa);
+  }
+  lerSSE(`${buf}${dec.decode()}\n`).dados.forEach(processa);
 }
 
 type Mensagem = { role: 'system' | 'user' | 'assistant'; content: string };
+export type Fonte = { titulo: string; url: string };
+type Resultado = { texto: string; fontes?: Fonte[] };
+/** Um provedor na corrida: escreve aos poucos em `aoTexto` (o texto inteiro até agora). */
+export type Corredor = (sinal: AbortSignal, aoTexto: (t: string) => void) => Promise<Resultado>;
 
-async function groq(chave: string, msgs: Mensagem[]): Promise<string> {
-  const j = await postar('https://api.groq.com/openai/v1/chat/completions', { model: 'openai/gpt-oss-120b', messages: msgs, temperature: 0.6, max_tokens: 700 }, { Authorization: `Bearer ${chave}` });
-  return String(j?.choices?.[0]?.message?.content ?? '').trim();
+function corredorOpenAI(url: string, chave: string, modelo: () => Promise<string>, msgs: Mensagem[], extra: Record<string, unknown> = {}, headers: Record<string, string> = {}): Corredor {
+  return async (sinal, aoTexto) => {
+    let texto = '';
+    await postarFluxo(url, { model: await modelo(), messages: msgs, temperature: 0.6, max_tokens: 1200, stream: true, ...extra },
+      { Authorization: `Bearer ${chave}`, ...headers }, sinal, (j) => {
+        const d = j?.choices?.[0]?.delta?.content;
+        if (typeof d === 'string' && d) { texto += d; aoTexto(texto); }
+      });
+    return { texto: texto.trim() };
+  };
+}
+
+// Os modelos escolhidos ficam guardados (3 dias): sem perguntar a lista a cada abertura.
+const CHAVE_MODELOS = 'ely-sozinha-modelos';
+const VALIDADE_MODELOS = 3 * 24 * 3600_000;
+type Guardados = { gemini?: string; openrouter?: string; em?: number };
+let modelos: Guardados | null = null;
+async function lerModelos(): Promise<Guardados> {
+  if (modelos) return modelos;
+  try {
+    const g = JSON.parse((await AsyncStorage.getItem(CHAVE_MODELOS)) ?? '{}') as Guardados;
+    modelos = g.em && Date.now() - g.em < VALIDADE_MODELOS ? g : {};
+  } catch { modelos = {}; }
+  return modelos;
+}
+function guardarModelo(p: 'gemini' | 'openrouter', m: string | undefined): void {
+  modelos = { ...(modelos ?? {}), [p]: m, em: Date.now() };
+  AsyncStorage.setItem(CHAVE_MODELOS, JSON.stringify(modelos)).catch(() => {});
 }
 
 const OPENROUTER_PREFERIDOS = ['nvidia/nemotron-3.5-lightning:free', 'meta/muse-ember-1.1:free', 'google/gemma-4-26b-a4b-it:free', 'google/gemma-4-31b-it:free'];
-let modeloOpenRouter: string | null = null;
-async function openrouter(chave: string, msgs: Mensagem[]): Promise<string> {
-  if (!modeloOpenRouter) {
-    try {
-      const r = await fetch('https://openrouter.ai/api/v1/models');
-      const ids = ((await r.json())?.data ?? []).map((m: { id: string }) => m.id).filter((id: string) => id.endsWith(':free'));
-      modeloOpenRouter = OPENROUTER_PREFERIDOS.find((p) => ids.includes(p)) ?? ids[0] ?? OPENROUTER_PREFERIDOS[0];
-    } catch { modeloOpenRouter = OPENROUTER_PREFERIDOS[0]; }
-  }
-  const j = await postar('https://openrouter.ai/api/v1/chat/completions', { model: modeloOpenRouter, messages: msgs, temperature: 0.6, max_tokens: 700 }, { Authorization: `Bearer ${chave}`, 'X-Title': 'ELYSIUM' });
-  return String(j?.choices?.[0]?.message?.content ?? '').trim();
+async function modeloOpenRouter(): Promise<string> {
+  const g = await lerModelos();
+  if (g.openrouter) return g.openrouter;
+  let m = OPENROUTER_PREFERIDOS[0];
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/models');
+    const ids = ((await r.json())?.data ?? []).map((x: { id: string }) => x.id).filter((id: string) => id.endsWith(':free'));
+    m = OPENROUTER_PREFERIDOS.find((p) => ids.includes(p)) ?? ids[0] ?? m;
+  } catch { /* fica no preferido */ }
+  guardarModelo('openrouter', m);
+  return m;
 }
 
 /** Os modelos Flash mudam de nome; pergunta à API qual existe e guarda. */
-let modeloGemini: string | null = null;
-async function escolherGemini(chave: string): Promise<string> {
-  if (modeloGemini) return modeloGemini;
+async function modeloGemini(chave: string): Promise<string> {
+  const g = await lerModelos();
+  if (g.gemini) return g.gemini;
+  let m = 'gemini-flash-latest';
   try {
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': chave } });
-    const nomes: string[] = ((await r.json())?.models ?? []).map((m: { name: string }) => m.name.replace(/^models\//, ''));
+    const nomes: string[] = ((await r.json())?.models ?? []).map((x: { name: string }) => x.name.replace(/^models\//, ''));
     const flash = nomes.filter((n) => /^gemini-[\d.]+-flash(?:-lite)?$/.test(n)).sort((a, b) => parseFloat(b.slice(7)) - parseFloat(a.slice(7)) || a.length - b.length);
-    modeloGemini = flash[0] ?? 'gemini-flash-latest';
-  } catch { modeloGemini = 'gemini-flash-latest'; }
-  return modeloGemini;
+    m = flash[0] ?? m;
+  } catch { /* fica no -latest */ }
+  guardarModelo('gemini', m);
+  return m;
 }
 
-export type Fonte = { titulo: string; url: string };
-async function gemini(chave: string, sistema: string, historico: Fala[], texto: string, buscar: boolean): Promise<{ texto: string; fontes: Fonte[] }> {
-  const modelo = await escolherGemini(chave);
-  const contents = [...historico, { de: 'me' as const, texto }].map((f) => ({ role: f.de === 'me' ? 'user' : 'model', parts: [{ text: f.texto }] }));
-  const corpo = {
-    systemInstruction: { parts: [{ text: sistema }] },
-    contents,
-    ...(buscar ? { tools: [{ google_search: {} }, { url_context: {} }] } : {}),
-    generationConfig: { temperature: 0.6, maxOutputTokens: 900 },
+function corredorGemini(chave: string, sistema: string, historico: Fala[], texto: string, buscar: boolean): Corredor {
+  return async (sinal, aoTexto) => {
+    const modelo = await modeloGemini(chave);
+    const contents = juntarFalas([...historico, { de: 'me', texto }]).map((f) => ({ role: f.de === 'me' ? 'user' : 'model', parts: [{ text: f.texto }] }));
+    const corpo = {
+      systemInstruction: { parts: [{ text: sistema }] },
+      contents,
+      ...(buscar ? { tools: [{ google_search: {} }, { url_context: {} }] } : {}),
+      generationConfig: { temperature: 0.6, maxOutputTokens: 1200 },
+    };
+    let out = '';
+    const fontes: Fonte[] = [];
+    try {
+      await postarFluxo(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:streamGenerateContent?alt=sse`, corpo, { 'x-goog-api-key': chave }, sinal, (j) => {
+        const cand = j?.candidates?.[0];
+        const d = (cand?.content?.parts ?? []).map((p: { text?: string; thought?: boolean }) => (p.thought ? '' : p.text ?? '')).join('');
+        if (d) { out += d; aoTexto(out); }
+        for (const c of cand?.groundingMetadata?.groundingChunks ?? []) {
+          const f = { titulo: c.web?.title ?? '', url: c.web?.uri ?? '' };
+          if (f.url && !fontes.some((x) => x.url === f.url)) fontes.push(f);
+        }
+      });
+    } catch (e) {
+      if (e instanceof Error && /HTTP 404/.test(e.message)) guardarModelo('gemini', undefined);
+      throw e;
+    }
+    return { texto: out.trim(), fontes: fontes.length ? fontes.slice(0, 4) : undefined };
   };
-  let j: any;
-  try {
-    j = await postar(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, corpo, { 'x-goog-api-key': chave });
-  } catch (e) {
-    if (e instanceof Error && /HTTP 404/.test(e.message)) modeloGemini = null;
-    throw e;
-  }
-  const cand = j?.candidates?.[0];
-  const out = (cand?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('').trim();
-  const fontes: Fonte[] = (cand?.groundingMetadata?.groundingChunks ?? [])
-    .map((c: { web?: { title?: string; uri?: string } }) => ({ titulo: c.web?.title ?? '', url: c.web?.uri ?? '' }))
-    .filter((f: Fonte) => f.url).slice(0, 4);
-  return { texto: out, fontes };
 }
 
 /** Ordem: pesquisa → Gemini com busca primeiro; conversa → Groq (mais rápida). Pura. */
@@ -218,34 +300,101 @@ export function ordemDosProvedores(c: Chaves, pesquisa: boolean): Provedor[] {
   return base.filter((p) => !!c[p]);
 }
 
+/**
+ * A corrida. O 1º sai já; cada `atraso` sem nenhuma palavra (ou na hora em que um falha) sai o
+ * próximo. Quem escrever primeiro ganha e os outros são cancelados. Se o vencedor cair no meio, o
+ * que ele já escreveu vale. Sem nenhuma palavra até `prazo`, lança.
+ */
+export function correr<N extends string>(
+  corredores: { nome: N; rodar: Corredor }[], aoTexto: (t: string) => void,
+  o: { atraso?: number; prazo?: number; sinal?: AbortSignal } = {},
+): Promise<Resultado & { nome: N }> {
+  const atraso = o.atraso ?? 2500, prazoMs = o.prazo ?? 15_000;
+  return new Promise((resolve, reject) => {
+    let vencedor = -1, proximo = 0, vivos = 0, acabou = false;
+    let ultimoErro: unknown = new Error('sem chaves');
+    const ctls: AbortController[] = [];
+    const parcial: string[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const prazo = setTimeout(() => { if (vencedor < 0) fim(new Error('Nenhum provedor respondeu a tempo')); }, prazoMs);
+    const aoParar = () => fim(new Error('parado'));
+    o.sinal?.addEventListener?.('abort', aoParar);
+    function fim(erro: unknown, res?: Resultado & { nome: N }) {
+      if (acabou) return;
+      acabou = true;
+      clearTimeout(prazo); clearTimeout(timer);
+      o.sinal?.removeEventListener?.('abort', aoParar);
+      ctls.forEach((c, i) => { if (!res || i !== vencedor) c.abort(); });
+      if (res) resolve(res); else reject(erro);
+    }
+    function largar() {
+      if (acabou || vencedor >= 0) return;
+      if (proximo >= corredores.length) { if (vivos === 0) fim(ultimoErro); return; }
+      const i = proximo++;
+      const ctl = new AbortController();
+      ctls[i] = ctl;
+      vivos++;
+      clearTimeout(timer);
+      timer = setTimeout(largar, atraso);
+      corredores[i].rodar(ctl.signal, (t) => {
+        if (acabou) return;
+        if (vencedor < 0) { vencedor = i; clearTimeout(timer); ctls.forEach((c, j) => { if (j !== i) c.abort(); }); }
+        if (vencedor === i) { parcial[i] = t; aoTexto(t); }
+      }).then((r) => {
+        vivos--;
+        if (acabou) return;
+        if ((vencedor < 0 || vencedor === i) && r.texto) { vencedor = i; fim(null, { ...r, nome: corredores[i].nome }); return; }
+        ultimoErro = new Error('resposta vazia');
+        if (vencedor === i) fim(ultimoErro); else largar();
+      }, (e) => {
+        vivos--;
+        if (acabou) return;
+        if (vencedor === i) {
+          if (parcial[i]?.trim()) fim(null, { texto: `${parcial[i].trim()} …`, nome: corredores[i].nome });
+          else fim(e);
+          return;
+        }
+        if (vencedor < 0) { ultimoErro = e; largar(); }
+      });
+    }
+    largar();
+  });
+}
+
 export type RespostaSozinha = { texto: string; fontes?: Fonte[]; provedor: Provedor | 'local' };
 
-/** Responde sem o PC. Lança se nenhum provedor respondeu. */
-export async function responderSozinha(texto: string, historico: Fala[]): Promise<RespostaSozinha> {
+/**
+ * Responde sem o PC. `aoTexto` recebe a resposta crescendo; `sinal` para tudo (o "Parar" do Chat).
+ * Lança se nenhum provedor respondeu.
+ */
+export async function responderSozinha(texto: string, historico: Fala[], aoTexto: (t: string) => void = () => {}, sinal?: AbortSignal): Promise<RespostaSozinha> {
   const fato = pedeLembrar(texto);
   if (fato) {
     const novos = JSON.parse((await AsyncStorage.getItem(CHAVE_NOVOS)) ?? '[]') as string[];
     if (!novos.includes(fato)) await AsyncStorage.setItem(CHAVE_NOVOS, JSON.stringify([...novos, fato].slice(-50)));
     return { texto: 'Anotado. Passo para o PC quando ele voltar.', provedor: 'local' };
   }
-  if (pedeOPc(texto)) return { texto: 'O PC está desligado ou fora de alcance agora, então não consigo mexer nele. Se quiser, toque em "Ligar o PC" na Início, ou eu guardo o pedido para quando ele voltar.', provedor: 'local' };
+  // 13/12: lembrete, alarme e timer sem o PC (lib/lembreteLocal.ts).
+  const lembrete = pedeLembrete(texto);
+  if (lembrete) {
+    const ok = await agendarLembreteLocal(lembrete);
+    return { texto: ok ? fraseDoLembrete(lembrete) : 'Não consegui agendar: o ELYSIUM está sem permissão de notificação no celular.', provedor: 'local' };
+  }
+  if (pedeOPc(texto)) return { texto: 'O PC está desligado ou fora de alcance agora, então não consigo mexer nele. Se quiser, toque em "Abrir ELYSIUM no PC" na Início, ou eu guardo o pedido para quando ele voltar.', provedor: 'local' };
 
   const c = await lerChaves();
   const pesquisa = pedePesquisa(texto);
   const sistema = montarSistema(await fatos());
-  const hist = historico.slice(-8);
+  const hist = juntarFalas(historico.slice(-8));
   const msgs: Mensagem[] = [{ role: 'system', content: sistema }, ...hist.map((f) => ({ role: f.de === 'me' ? 'user' as const : 'assistant' as const, content: f.texto })), { role: 'user', content: texto }];
-  let ultimoErro: unknown = new Error('sem chaves');
-  for (const p of ordemDosProvedores(c, pesquisa)) {
-    try {
-      if (p === 'gemini') {
-        const r = await gemini(c.gemini!, sistema, hist, texto, pesquisa);
-        if (r.texto) return { texto: r.texto, fontes: r.fontes.length ? r.fontes : undefined, provedor: p };
-      } else {
-        const t = p === 'groq' ? await groq(c.groq!, msgs) : await openrouter(c.openrouter!, msgs);
-        if (t) return { texto: t, provedor: p };
-      }
-    } catch (e) { ultimoErro = e; }
-  }
-  throw ultimoErro instanceof Error ? ultimoErro : new Error(String(ultimoErro));
+  const corredores = ordemDosProvedores(c, pesquisa).map((p) => ({
+    nome: p,
+    rodar: p === 'gemini' ? corredorGemini(c.gemini!, sistema, hist, texto, pesquisa)
+      : p === 'groq'
+        // gpt-oss pensa antes: esforço baixo, senão os tokens acabam no raciocínio e a resposta vem vazia.
+        ? corredorOpenAI('https://api.groq.com/openai/v1/chat/completions', c.groq!, async () => 'openai/gpt-oss-120b', msgs, { reasoning_effort: 'low' })
+        : corredorOpenAI('https://openrouter.ai/api/v1/chat/completions', c.openrouter!, modeloOpenRouter, msgs, {}, { 'X-Title': 'ELYSIUM' }),
+  }));
+  const r = await correr(corredores, aoTexto, { sinal });
+  return { texto: r.texto, fontes: r.fontes, provedor: r.nome };
 }

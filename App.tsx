@@ -37,7 +37,8 @@ import { useConnection } from './src/lib/useConnection';
 import { enderecoMudou } from './src/lib/notificacoesLidas';
 import { useKeyboard } from './src/lib/useKeyboard';
 import { flushQueue, listQueue } from './src/lib/commandQueue';
-import { copiarMemoriaDoPc, subirLembrancas } from './src/lib/elySozinha';
+import { subirLembretesLocais } from './src/lib/lembreteLocal';
+import { copiarMemoriaDoPc, definirModoEly, subirLembrancas, temChaves as temChavesEly, useModoEly } from './src/lib/elySozinha';
 import { syncChats } from './src/lib/chatSync';
 import { useCompartilharDoAndroid, useShareIntent } from './src/lib/shareIntent';
 import { FolhaCompartilhar } from './src/components/FolhaCompartilhar';
@@ -208,6 +209,10 @@ function AppInner() {
   useEffect(() => aoAbrirTelaMandada(setTelaMandada), []);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [mailboxUnread, setMailboxUnread] = useState(0);
+  // 13/12: o aviso do PC respeita o modo da Ely do celular (lib/conexao/oQueMostrar.ts).
+  const modoEly = useModoEly();
+  const [comChavesEly, setComChavesEly] = useState(false);
+  useEffect(() => { void temChavesEly().then(setComChavesEly); }, [modoEly, screen]);
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
   /** Em qual lado do switch o Chat abre — o compartilhamento do Android força o lado do PC. */
   // Com o Chat vivo (08/10) o lado não pode vir só da montagem: cada pedido é um `n` novo, e o
@@ -346,6 +351,8 @@ function AppInner() {
     let cancelled = false;
     // 10/12: o que a Ely do celular anotou sem o PC sobe, e a cópia da memória se atualiza.
     void subirLembrancas(pairing).then(() => copiarMemoriaDoPc(pairing)).catch(() => {});
+    // 13/12: lembretes criados sem o PC sobem para ele (e a notificação local sai).
+    void subirLembretesLocais(pairing).catch(() => {});
     (async () => {
       const pending = await listQueue();
       if (cancelled || pending.length === 0) return;
@@ -732,6 +739,9 @@ function AppInner() {
         caminho={pairing?.activeIp === IP_DA_PONTE ? 'ponte' : 'casa'}
         temPonte={!!pairing && ponteUtil(pairing)}
         onAbrirPc={pairing ? () => acordarComIlha(pairing) : undefined}
+        modoEly={modoEly}
+        temChaves={comChavesEly}
+        onSoCelular={() => definirModoEly('celular')}
       />
       <AvisoOta pendente={ota.pendente} />
       </View>

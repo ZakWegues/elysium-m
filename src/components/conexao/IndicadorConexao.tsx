@@ -9,6 +9,7 @@ import { MOV, reduzirUI } from '../../lib/motion';
 import type { EstadoConexao } from '../../lib/conexao/maquina';
 import type { Descricao } from '../../lib/estadoPc';
 import { fraseDoAcordar, type ResultadoAcordar } from '../../lib/acordarPc';
+import { oQueMostrar } from '../../lib/conexao/oQueMostrar';
 
 /**
  * O estado da conexão com o PC, no lugar da antiga faixa vermelha (26/10, pedido do dono).
@@ -21,9 +22,14 @@ import { fraseDoAcordar, type ResultadoAcordar } from '../../lib/acordarPc';
  */
 export function IndicadorConexao({
   estado, queued, scanning, scanProgress, hasTunnel, motivo, bloqueadoAte, ultimoContato,
-  onTentar, onProcurar, onLerQr, caminho = 'casa', temPonte = false, onAbrirPc,
+  onTentar, onProcurar, onLerQr, caminho = 'casa', temPonte = false, onAbrirPc, modoEly = 'pc', temChaves = false, onSoCelular,
 }: {
   estado: EstadoConexao;
+  /** 13/12: o modo da Ely do celular — no Só celular o PC não importa (ver oQueMostrar). */
+  modoEly?: 'auto' | 'celular' | 'pc';
+  temChaves?: boolean;
+  /** 13/12: "Usar só o celular" no cartão do PC fora. */
+  onSoCelular?: () => void;
   /** 29/11: "Abrir ELYSIUM no PC" — chama o despertador do PC (ponte e rede de casa). */
   onAbrirPc?: () => Promise<ResultadoAcordar>;
   /** 27/11: por onde está falando com o PC agora (a pílula de "voltou" diz). */
@@ -73,6 +79,16 @@ export function IndicadorConexao({
   }, [estado]);
 
   if (scanning) return <Pilula texto={`Procurando o PC na rede… ${scanProgress}%`} />;
+  const mostrar = oQueMostrar(estado, modoEly, temChaves);
+  if (mostrar === 'nada') return null;
+  if (mostrar === 'pilula-pc-fora') {
+    if (!forcarCartao) return <Pilula texto="PC fora · a Ely responde daqui" icone="smartphone" onPress={() => setForcarCartao(true)} />;
+    return (
+      <CartaoConexao estado={estado} motivo={motivo} hasTunnel={hasTunnel} temPonte={temPonte} queued={queued} bloqueadoAte={bloqueadoAte}
+        ultimoContato={ultimoContato} onTentar={onTentar} onProcurar={onProcurar} onLerQr={onLerQr} onAbrirPc={onAbrirPc}
+        onRecolher={() => setForcarCartao(false)} onSoCelular={onSoCelular} elyDaqui />
+    );
+  }
   if ((serio && !recolhido) || (forcarCartao && estado !== 'conectado')) {
     return (
       <CartaoConexao estado={estado} motivo={motivo} hasTunnel={hasTunnel} temPonte={temPonte} queued={queued} bloqueadoAte={bloqueadoAte}
@@ -134,10 +150,14 @@ function Pilula({ texto, icone, onPress }: { texto: string | null; icone?: keyof
 
 function CartaoConexao({
   estado, motivo, hasTunnel, temPonte, queued, bloqueadoAte, ultimoContato, onTentar, onProcurar, onLerQr, onRecolher, onAbrirPc,
+  onSoCelular, elyDaqui = false,
 }: {
   estado: EstadoConexao; motivo: Descricao | null; hasTunnel: boolean | null; temPonte: boolean; queued: number; bloqueadoAte: number | null;
   ultimoContato: number | null; onTentar: () => void; onProcurar: () => void; onLerQr: () => void; onRecolher: () => void;
   onAbrirPc?: () => Promise<ResultadoAcordar>;
+  /** 13/12: o PC está fora, mas a Ely do celular responde — o cartão é curto e sem "procurar na rede". */
+  onSoCelular?: () => void;
+  elyDaqui?: boolean;
 }) {
   const { palette, tokens } = useTheme();
   const [agora, setAgora] = useState(Date.now());
@@ -181,18 +201,24 @@ function CartaoConexao({
     detalhe = `Foram tentativas demais. Volta sozinho em ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.`;
   } else if (sabido) { icone = 'power'; titulo = sabido.titulo; detalhe = sabido.detalhe || detalhe; }
   if (estado === 'reconectando' || estado === 'procurando') { icone = 'refresh-cw'; titulo = 'Tentando falar com o PC'; }
+  if (elyDaqui) { icone = 'smartphone'; titulo = 'O PC está fora'; detalhe = 'Enquanto isso, a Ely responde daqui do celular. Comandos no PC ficam guardados para quando ele voltar.'; }
   if (aviso) detalhe = aviso;
   const visto = ultimoContato ? `Último contato ${haQuanto(ultimoContato)}.` : null;
 
   const botoes: { rotulo: string; acao: () => void; principal?: boolean }[] = [];
-  if (estado === 'token') botoes.push({ rotulo: 'Ler QR', acao: onLerQr, principal: true });
+  if (elyDaqui) {
+    if (onAbrirPc) botoes.push({ rotulo: abrindo ? 'Chamando…' : 'Abrir ELYSIUM no PC', acao: () => { void abrirPc(); }, principal: true });
+    botoes.push({ rotulo: 'Tentar o PC', acao: onTentar, principal: !onAbrirPc });
+    if (onSoCelular) botoes.push({ rotulo: 'Usar só o celular', acao: () => { onSoCelular(); onRecolher(); } });
+    botoes.push({ rotulo: 'Fechar', acao: onRecolher });
+  } else if (estado === 'token') botoes.push({ rotulo: 'Ler QR', acao: onLerQr, principal: true });
   else if (estado !== 'bloqueado') {
     if (onAbrirPc) botoes.push({ rotulo: abrindo ? 'Chamando…' : 'Abrir ELYSIUM no PC', acao: () => { void abrirPc(); }, principal: true });
     botoes.push({ rotulo: 'Tentar agora', acao: onTentar, principal: !onAbrirPc });
     if (hasTunnel && !temPonte) botoes.push({ rotulo: 'Abrir Tailscale', acao: abrirTailscale });
     else botoes.push({ rotulo: 'Procurar na rede', acao: onProcurar });
   }
-  botoes.push({ rotulo: 'Trabalhar offline', acao: onRecolher });
+  if (!elyDaqui) botoes.push({ rotulo: 'Trabalhar offline', acao: onRecolher });
 
   return (
     <Animated.View
