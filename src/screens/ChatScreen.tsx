@@ -65,7 +65,7 @@ import { useEstadoPc } from '../lib/estadoPc';
 import { aoVivoDisponivel, iniciarAoVivo, type ControleAoVivo, type EstadoAoVivo } from '../lib/liveGemini';
 import type { ModoDaLista } from '../lib/rpc';
 import { encerrarIlha, ilhaDaEly, ilhaDaTela, ilhaDeEscuta, modoDaIlha, useAcaoDaIlha } from '../lib/ilha';
-import { paginaPedida } from '../lib/manualDoApp';
+import { paginaPedida, telaDaPergunta } from '../lib/manualDoApp';
 import { irPara } from '../lib/irPara';
 import { atualizarEstado } from '../lib/conhecerOApp';
 
@@ -1525,6 +1525,17 @@ export default function ChatScreen({
                 <Text variant="caption" color={palette.textMuted}>Desfazer</Text>
               </Pressable>
             ) : null}
+            {/* 13/12 noite: "onde fica o modo escuro?" → um botão que leva lá (só na última resposta). */}
+            {item.from === 'reply' && ultima && !sending && (() => {
+              const destino = telaDaPergunta(perguntaDe(item) ?? '');
+              return destino ? (
+                <Pressable onPress={() => { haptica.leve(); irPara(destino.tela); }} accessibilityRole="button" accessibilityLabel={`Abrir ${destino.rotulo}`} hitSlop={6}
+                  style={({ pressed }) => [styles.verTela, { borderColor: palette.border, borderStyle: 'solid', opacity: pressed ? 0.7 : 1 }]}>
+                  <Feather name="arrow-up-right" size={12} color={palette.textMuted} />
+                  <Text variant="caption" color={palette.textMuted}>Abrir {destino.rotulo}</Text>
+                </Pressable>
+              ) : null;
+            })()}
             {/* 25/11: copiar, ouvir, refazer e (23/10) ver como tela, discretos, na última resposta. */}
             {item.from === 'reply' && ultima && !sending ? (
               <View style={styles.acoesResposta}>
