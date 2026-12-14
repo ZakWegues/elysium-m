@@ -91,11 +91,14 @@ export default function ControlScreen({
   pairing,
   onUnpair,
   pedidoTrackpad,
+  pedidoPainel,
 }: {
   pairing: Pairing;
   onUnpair: () => void;
   /** Fase 22: atalho "Trackpad" do ícone — cada número novo abre o trackpad. */
   pedidoTrackpad?: number;
+  /** 13/12 noite: "me leva para o monitor do PC" — cada pedido novo abre o painel. */
+  pedidoPainel?: { id: string; n: number } | null;
 }) {
   const { palette, tokens } = useTheme();
   const folgaDaBarra = useFolgaDaBarra();
@@ -106,6 +109,11 @@ export default function ControlScreen({
   useEffect(() => { if (pedidoTrackpad) setTrackpadOpen(true); }, [pedidoTrackpad]);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [painel, setPainel] = useState<PainelId | null>(null);
+  useEffect(() => {
+    if (!pedidoPainel) return;
+    if (pedidoPainel.id === 'spotify') setPlayerOpen(true);
+    else if (PAINEIS.some((p) => p.id === pedidoPainel.id)) setPainel(pedidoPainel.id as PainelId);
+  }, [pedidoPainel]);
   // 25/11: Modo Mesa — a central de controle com o celular ao lado do PC.
   const [mesa, setMesa] = useState<{ aberta: boolean; origem: Origem | null }>({ aberta: false, origem: null });
 

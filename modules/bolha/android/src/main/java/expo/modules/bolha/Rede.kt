@@ -62,6 +62,31 @@ internal object Rede {
     return null
   }
 
+  /** 13/12: a Ely olhando uma imagem (o `vision.ask` do app, pelo `/api/rpc`). Resposta + endereço, ou null. */
+  fun olhar(enderecos: List<String>, token: String, imagemBase64: String, pergunta: String): Pair<String, String>? {
+    val corpo = JSONObject().put("method", "vision.ask")
+      .put("params", JSONObject().put("imageBase64", imagemBase64).put("question", pergunta)).toString().toByteArray()
+    for (base in enderecos) {
+      val con = runCatching { abrir(base, "/api/rpc", "POST", token) }.getOrNull() ?: continue
+      try {
+        con.doOutput = true
+        con.setRequestProperty("Content-Type", "application/json")
+        con.setFixedLengthStreamingMode(corpo.size)
+        con.outputStream.use { it.write(corpo) }
+        if (con.responseCode == 200) {
+          val j = JSONObject(con.inputStream.bufferedReader().readText())
+          return (j.optJSONObject("result")?.optString("answer", "") ?: "") to base
+        }
+        if (con.responseCode == 401) return null
+      } catch (_: Exception) {
+        // o próximo endereço
+      } finally {
+        con.disconnect()
+      }
+    }
+    return null
+  }
+
   /** A fala da Ely (voz neural do PC) num arquivo, para tocar. Null se não deu — aí fica só o texto. */
   fun voz(base: String, token: String, texto: String, destino: File): File? {
     val caminho = "/api/tts?text=" + URLEncoder.encode(texto.take(900), "UTF-8").replace("+", "%20")

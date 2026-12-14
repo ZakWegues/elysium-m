@@ -3,6 +3,10 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <!-- 13/12: "Último print" da bolha (a foto mais recente da galeria). -->
+  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+  <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
   <queries>
     <intent>
       <action android:name="android.speech.RecognitionService" />
@@ -27,6 +31,14 @@
       android:launchMode="singleTask"
       android:excludeFromRecents="true"
       android:noHistory="true"
+      android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|uiMode" />
+    <!-- 13/12: seletor de arquivo, última foto e área de transferência para a bolha (transparente). -->
+    <activity
+      android:name="expo.modules.bolha.AnexoAtividade"
+      android:exported="false"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar"
+      android:taskAffinity="expo.modules.bolha.anexo"
+      android:excludeFromRecents="true"
       android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|uiMode" />
   </application>
 </manifest>

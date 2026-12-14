@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import type { Pairing } from './pairing';
 import { callRpc } from './rpc';
 import { agendarLembreteLocal, fraseDoLembrete, pedeLembrete } from './lembreteLocal';
+import { blocoDoAppAqui } from './conhecerOApp';
 
 /**
  * A Ely do celular sem o PC (10/12). Na rua, com o PC desligado, o Chat responde daqui mesmo:
@@ -384,7 +385,8 @@ export async function responderSozinha(texto: string, historico: Fala[], aoTexto
 
   const c = await lerChaves();
   const pesquisa = pedePesquisa(texto);
-  const sistema = montarSistema(await fatos());
+  // 13/12 noite: pergunta do app → o manual (celular primeiro), o estado e as versões.
+  const sistema = montarSistema(await fatos()) + await blocoDoAppAqui(texto, modo).catch(() => '');
   const hist = juntarFalas(historico.slice(-8));
   const msgs: Mensagem[] = [{ role: 'system', content: sistema }, ...hist.map((f) => ({ role: f.de === 'me' ? 'user' as const : 'assistant' as const, content: f.texto })), { role: 'user', content: texto }];
   const corredores = ordemDosProvedores(c, pesquisa).map((p) => ({

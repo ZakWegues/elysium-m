@@ -1,0 +1,199 @@
+// CÓPIA de elysium/src/services/manualDoApp.ts — não editar aqui; rode `node scripts/copiar-manual.mjs`.
+/**
+ * 13/12 noite — a Ely sabendo o próprio app de cor (o dono: "detalhe para ela, que ela tenha tudo de
+ * cor: o que aconteceu em cada atualização, problemas que ela tem, onde fica cada opção nas
+ * configurações e cada função, do celular e do PC; e sempre pensar primeiro pelo celular, que é
+ * onde eu mais uso"). Ela inventou "Configurações → Integrações → Google Agenda", que não existe.
+ *
+ * ESTE ARQUIVO É A FONTE: puro, sem import nenhum, e copiado igual para o celular
+ * (`elysium-m/scripts/copiar-manual.mjs` → `src/lib/manualDoApp.ts`). Mudou uma tela ou um ajuste?
+ * Muda aqui e roda o script. O histórico de versões NÃO mora aqui: vem das releases do GitHub
+ * (`resumoDasReleases`), sozinho, a cada versão publicada.
+ *
+ * - `SECOES`: o mapa do app (celular primeiro), cada uma com palavras de busca e, quando é uma
+ *   página do celular, o `tela` para o "me leva lá" (`elysium://<tela>`).
+ * - `secoesDaPergunta`: as que valem para a pergunta (até 4), por palavra.
+ * - `paginaPedida`: "me leva para monitorar o PC", "abre os ajustes de aparência" → a página.
+ * - `blocoDoApp`: o texto que entra no prompt da Ely quando a pergunta é sobre o app.
+ */
+
+export type SecaoDoManual = { id: string; titulo: string; palavras: string[]; texto: string; tela?: string; rotulo?: string };
+
+export const REGRAS_DO_APP = [
+  "Você é a Ely do ELYSIUM: o app do CELULAR (ELYSIUM-M, Android, o que o dono mais usa) e o app do PC (Windows). Quando ele perguntar do app, pense PRIMEIRO no celular; só fale do PC se a coisa for de lá ou ele disser \"no PC\".",
+  "Responda sobre o app SÓ com o que está no manual abaixo. Nunca invente menu, tela, caminho ou opção (não existe \"Integrações\" no celular, por exemplo). Se não está no manual, diga que isso o app ainda não tem e ofereça anotar como ideia.",
+  "Caminhos no formato curto: \"Ajustes (engrenagem) → Aparência → Modo\". Ajustes do celular = engrenagem no topo do Início ou do Chat.",
+].join("\n");
+
+export const SECOES: SecaoDoManual[] = [
+  // ── CELULAR ────────────────────────────────────────────────────────────────
+  { id: "cel-abas", titulo: "Celular: as 4 abas", palavras: ["aba", "abas", "inicio", "chat", "pc", "hoje", "barra", "menu", "navegar", "onde fica"],
+    texto: "Barra de baixo com 4 abas: Início (cards e atalhos), Chat (conversa com a Ely), PC (controlar o computador) e Hoje (o dia, planos e automações). No topo do Início e do Chat: relógio/histórico de conversas à esquerda, busca e a engrenagem dos Ajustes à direita. A bolota (planeta da Ely) fica no canto e abre a Ely por cima de tudo dentro do app." },
+  { id: "cel-inicio", titulo: "Celular: Início", palavras: ["inicio", "card", "cards", "widget interno", "personalizar", "clima", "la fora", "lembretes", "timers", "listas", "atalhos", "este computador", "saude", "energia", "armazenamento", "area de transferencia", "modo foco", "aprendi isto", "para agora"],
+    texto: "Início: linha do estado do PC no topo (toque abre detalhes) e cards: Para agora, Este computador (CPU/RAM), Tocando (música), Lá fora (clima), Próximos lembretes, Consumindo mais, Listas, Timers, Hoje, Aprendi isto, Modo foco, Saúde do ELYSIUM, Armazenamento, Área de transferência, Atalhos e Energia. \"Personalizar\" (embaixo) liga/desliga, reordena (arrastar ☰) e redimensiona os cards. Tocar no clima abre a página do clima (7 dias).", tela: "inicio", rotulo: "Início" },
+  { id: "cel-chat", titulo: "Celular: Chat", palavras: ["chat", "conversa", "mandar mensagem", "anexo", "anexar", "camera", "foto", "presets", "modos", "microfone", "segurar", "historico", "conversas", "ia", "switch", "telas", "tela interativa", "refazer", "copiar", "ouvir resposta"],
+    texto: "Chat: em cima o seletor IA / PC (IA = conversa com a Ely; PC = comandos para o computador). Campo embaixo: \"+\" (Câmera para perguntar sobre uma foto, Anexo para mandar arquivo à caixa do PC, Modos, Presets), microfone (segurar para falar) e o botão redondo de voz AO VIVO. Embaixo de cada resposta: copiar, ouvir, refazer e, quando cabe, ver como tela. Telas interativas (gráfico, tabela, simulador…) saem quando ele pede \"monta uma tela\"; \"Abrir tela inteira\" e \"Salvar\" ficam nelas. O relógio no topo abre as conversas antigas.", tela: "chat", rotulo: "Chat" },
+  { id: "cel-aovivo", titulo: "Celular: voz ao vivo (Gemini Live)", palavras: ["ao vivo", "live", "voz ao vivo", "conversa por voz", "gemini live", "ilha", "falar por cima", "pausar", "silenciar", "desligar"],
+    texto: "Voz ao vivo: o botão redondo (ondinha) ao lado do microfone no Chat. Fala e responde na hora, dá para falar por cima. Precisa da chave do Gemini (vem do PC). Continua com o app fechado ou a tela apagada e fica na Hyper Island com Silenciar, Pausar e Desligar; puxar a notificação para baixo mostra a conversa. Se cair, reconecta sozinho; se cair de vez, o motivo aparece no chat. Também liga dizendo \"modo live\".", tela: "chat", rotulo: "Chat" },
+  { id: "cel-pc", titulo: "Celular: aba PC", palavras: ["aba pc", "controlar o pc", "espelho", "previa", "tela do pc", "trackpad", "mouse", "teclado", "midia", "monitor", "monitorar", "cpu", "ram", "processos", "programas", "janelas", "armazenamento", "disco", "energia", "desligar o pc", "bloquear", "transferencia", "spotify", "lembretes", "o que a ely sabe"],
+    texto: "Aba PC: no topo a prévia (espelho) da tela do PC — pausável, tela cheia e trackpad; teclas de mídia logo abaixo; depois a grade de painéis: Lembretes (ver e cancelar), O que a Ely sabe (fatos e conversas), Monitor (CPU, RAM e discos), Processos (encerrar à força), Programas (abertos, abrir e fechar), Janelas (focar, minimizar, só esta), Armazenamento (o que ocupa o disco), Energia (bloquear, desligar), Transferência (colar entre os dois) e Spotify (player completo). Com o PC desligado, a aba avisa que o PC está fora.", tela: "pc", rotulo: "PC" },
+  { id: "cel-hoje", titulo: "Celular: Hoje", palavras: ["hoje", "planos", "plano", "automacoes", "automacao", "rotinas", "semana", "a ely notou", "para hoje", "fichas", "tarefas"],
+    texto: "Hoje: A Ely notou (coisas que ela percebeu), Para hoje (o que está marcado), Planos (com fichas; \"Novo plano\" e a Ely monta as fichas), Automações (rotinas do PC) e Sua semana. O Hoje mora no PC: com o PC desligado, aparece só o aviso.", tela: "hoje", rotulo: "Hoje" },
+  { id: "cel-ajustes", titulo: "Celular: Ajustes (8 blocos)", palavras: ["ajustes", "configuracoes", "configuracao", "engrenagem", "opcoes", "preferencias"],
+    texto: "Ajustes (engrenagem no topo) tem 8 blocos: Ajustes do PC, Aparência, Ely, Modos, O que a Ely sabe, Notificações e ilha, Pareamento e Sobre. Não existe bloco \"Integrações\".", tela: "ajustes", rotulo: "Ajustes" },
+  { id: "cel-aj-pc", titulo: "Celular: Ajustes → Ajustes do PC", palavras: ["ajustes do pc", "cerebro", "hermes", "sem censura", "voz do pc", "quem decide", "quem escreve", "groq", "ollama", "gemini", "iniciar com o windows", "atualizar sozinho", "resumo do dia", "acordar ao ouvir", "velocidade da fala", "falar mais baixo", "tailscale", "telas com fotos"],
+    texto: "Ajustes → Ajustes do PC: os ajustes do computador mexidos daqui, em 4 grupos. Cérebro: Cérebro Hermes, Modo sem censura, Cérebro principal, Resposta rápida para conhecimento, Mandar minha memória ao Hermes, Quem escreve a resposta, Quem decide a ação, Agir em etapas, Cair na Groq se o local falhar, Ollama de reserva do Gemini, Usar a nuvem com jogo aberto. Voz do PC: Quem dá a voz, vozes do VoiceStudio/Gemini/Microsoft, Velocidade da fala, Começar a falar antes de terminar, Falar mais baixo à noite, Acordar ao ouvir \"Ely\" (no PC), Responder sem chamar de novo, Cortar a Ely pela voz. Conversa e telas: Resumo do dia pela manhã e horário, Respostas rápidas, Respostas interativas (telas), Telas com fotos da internet. Sistema do PC: Iniciar com o Windows, Atualizar sozinho de madrugada, Acompanhar o acesso de fora (Tailscale).", tela: "ajustes/pc", rotulo: "Ajustes do PC" },
+  { id: "cel-aj-aparencia", titulo: "Celular: Ajustes → Aparência", palavras: ["aparencia", "tema", "basico", "soft glass", "glass", "stark", "claro", "escuro", "automatico", "modo escuro", "modo claro", "cor", "cores", "elisio", "mare", "crepusculo", "neon", "fundo", "liquid glass", "economia de bateria", "bolota", "brilho"],
+    texto: "Ajustes → Aparência: Estilo (Básico — o padrão, chapado, sem vidro —, Soft Glass e Stark), Modo (Automático, Claro, Escuro; vale no Básico), Cor de destaque (Elísio dourado, Maré, Crepúsculo, Neon), Brilho segue o celular, Barra com liquid glass, Economia de bateria, Bolota da Ely (ligar/desligar) e Fundo (animado do tema ou imagem).", tela: "ajustes/aparencia", rotulo: "Aparência" },
+  { id: "cel-aj-ely", titulo: "Celular: Ajustes → Ely", palavras: ["ely", "voz", "ouvir ely", "palavra", "ler respostas", "tamanho das respostas", "direto", "equilibrado", "detalhado", "como a ely te chama", "chefe", "como a ely responde", "instrucoes", "respostas prontas", "respostas rapidas", "respostas interativas"],
+    texto: "Ajustes → Ely: voz (Ouvir \"Ely\" para chamar sem tocar, Ler respostas digitadas, Avançado → Começar a falar antes de terminar) e jeito de responder: Tamanho das respostas (Direto, Equilibrado, Detalhado), Como a Ely te chama, Como a Ely responde (instruções pessoais), Modo sem censura (só o PC), Respostas rápidas (botões Sim/Não), Respostas prontas (até 6) e Respostas interativas (telas).", tela: "ajustes/ely", rotulo: "Ely" },
+  { id: "cel-aj-modos", titulo: "Celular: Ajustes → Modos", palavras: ["modos", "modo", "entrevistador", "criar modo", "modo foco"],
+    texto: "Ajustes → Modos: modos de resposta da Ely (ex.: Entrevistador). Criar: nome + como ela responde nesse modo; ou pela voz (\"cria um modo entrevistador…\"). No Chat, \"+\" → Modos liga e desliga; \"/modo\" também.", tela: "ajustes/modos", rotulo: "Modos" },
+  { id: "cel-aj-memoria", titulo: "Celular: Ajustes → O que a Ely sabe", palavras: ["memoria", "lembra", "fatos", "o que a ely sabe", "esquecer", "apagar memoria"],
+    texto: "Ajustes → O que a Ely sabe (também na aba PC): os fatos que ela guarda e as conversas; dá para ver, editar e apagar. \"Lembra que…\" na conversa guarda um fato.", tela: "ajustes/memoria", rotulo: "O que a Ely sabe" },
+  { id: "cel-aj-avisos", titulo: "Celular: Ajustes → Notificações e ilha", palavras: ["notificacoes", "notificacao", "avisos", "ilha", "hyper island", "hyperbridge", "ely flutuante", "bolha", "flutuante", "por cima dos apps", "canto", "a ely le as notificacoes", "testar a ilha"],
+    texto: "Ajustes → Notificações e ilha: Ely flutuante (por cima de qualquer app, no canto inferior esquerdo: arraste o canto; toque para falar, segure para escrever; no painel dá para mandar Arquivo, Último print e Colar), Hyper Island (Automático, HyperBridge, Só notificação, Desligado; botão Testar a ilha e Tradutor HyperBridge), A Ely lê as notificações (resume e avisa o importante; banco, senha e código ficam de fora), Avisar neste celular e Registrar este aparelho (push).", tela: "ajustes/avisos", rotulo: "Notificações e ilha" },
+  { id: "cel-aj-pareamento", titulo: "Celular: Ajustes → Pareamento e Ely sem o PC", palavras: ["pareamento", "parear", "qr", "conectar", "conexao", "pc fora", "ponte", "enderecos", "rodar no fundo", "so celular", "so pc", "automatico", "ely sem o pc", "chaves", "groq", "gemini", "openrouter", "sem o pc", "independente"],
+    texto: "Ajustes → Pareamento: PCs pareados, Parear outro PC (QR do PC em Ajustes → Celular), Rodar no fundo, Endereços do PC e \"Ely sem o PC\": modo Automático (PC quando ligado, celular quando não), Só celular, Só PC; Buscar chaves do PC (Groq, Gemini, OpenRouter vêm do PC uma vez) e Esquecer as chaves deste celular. Sem o PC a Ely do celular conversa, pesquisa na web, lê links, anota lembranças e agenda lembrete, alarme e timer no próprio celular.", tela: "ajustes/pareamento", rotulo: "Pareamento" },
+  { id: "cel-aj-sobre", titulo: "Celular: Ajustes → Sobre e atualizações", palavras: ["sobre", "versao", "atualizar", "atualizacao", "update", "apk", "ota", "diagnostico", "reiniciar e atualizar", "novidades", "o que mudou"],
+    texto: "Ajustes → Sobre: versão instalada, Reiniciar e atualizar (pega a atualização pequena, OTA) e Copiar diagnóstico. APK novo: o PC baixa e o app oferece instalar (cartão no Início). Depois de atualizar, um pop-up mostra o que chegou e o que mudou (celular e PC).", tela: "ajustes/sobre", rotulo: "Sobre" },
+  { id: "cel-widgets", titulo: "Celular: widgets e bolha", palavras: ["widget", "widgets", "tela inicial", "falar com a ely", "musica widget", "clima widget"],
+    texto: "Widgets da tela inicial do Android (segurar na tela inicial → Widgets → ELYSIUM): vários tamanhos — Falar com a Ely, música, clima, atalhos, entre outros; cada um abre a sua página no app." },
+  { id: "cel-lembretes", titulo: "Lembretes, alarmes e timers", palavras: ["lembrete", "lembrar", "alarme", "despertador", "me acorda", "timer", "cronometro", "agendar"],
+    texto: "Lembrete/alarme/timer: é só pedir (\"me lembra às 18h de…\", \"me acorda às 7\", \"timer de 10 min\"). Com o PC: ficam no PC (aba PC → Lembretes). Sem o PC: agendados no próprio celular (notificação + ilha) e sobem para o PC quando ele voltar.", tela: "pc/lembretes", rotulo: "Lembretes" },
+  { id: "cel-agenda", titulo: "Google Agenda", palavras: ["agenda", "google agenda", "calendario", "google calendar", "eventos", "integracao", "integracoes"],
+    texto: "Google Agenda: NÃO dá para ligar pelo celular. Existe só no PC (Ajustes do PC no desktop → Google Agenda), só leitura, e está pausada por escolha do dono. Não há bloco \"Integrações\" em lugar nenhum." },
+  // ── PC ─────────────────────────────────────────────────────────────────────
+  { id: "pc-abas", titulo: "PC: o app do Windows", palavras: ["no pc", "desktop", "windows", "app do pc", "computador", "ctrl espaco", "flutuante do pc", "bandeja"],
+    texto: "App do PC: abas Início, Chat, Hoje e Ajustes. Ctrl+Espaço chama a Ely flutuante (segurar = falar; tocar = escrever), que segue o cursor e enxerga a tela. Fica na bandeja do Windows. Nada abre sozinho no PC: só a pedido do celular." },
+  { id: "pc-ajustes", titulo: "PC: Ajustes do desktop", palavras: ["ajustes do desktop", "ajustes no pc", "configuracoes do pc", "atalho e conta", "clima", "celular", "sistema", "comandos recentes", "dados e diagnostico", "backup", "comandos de ia", "google agenda", "chaves", "chave da groq", "chave do gemini", "openrouter"],
+    texto: "Ajustes do PC (desktop): Aparência, Atalho e conta, Cérebro (chaves da Groq, Gemini e OpenRouter; Hermes; modelo local), Voz, Clima (cidade), Conversa, O que a Ely sabe, Celular (QR para parear e chaves para o celular), Sistema, Comandos recentes, Dados e diagnóstico (backup), Modos, Comandos de IA (corrigir, resumir…), Sobre (versão e atualização) e Google Agenda (só leitura, pausada). Parte disso também aparece no celular em Ajustes → Ajustes do PC." },
+  { id: "problemas", titulo: "Problemas e limites conhecidos", palavras: ["problema", "problemas", "bug", "erro", "nao funciona", "parou", "caiu", "lento", "travando", "limite", "por que nao"],
+    texto: "Limites atuais: sem o PC não há telas interativas, Hoje, prévia, monitor nem controle do PC; a voz ao vivo precisa da chave do Gemini e pode cair (reconecta sozinha e diz o motivo); a cota grátis da Groq/Gemini acaba às vezes (aí ela tenta o próximo provedor); Google Agenda e Tailscale estão pausados; a Ely flutuante precisa da permissão de sobrepor apps. Problema novo: ele pode mandar print no Chat (+ → Câmera/Anexo) ou pela Ely flutuante (Último print)." },
+];
+
+/** Minúsculas sem acento. Pura. */
+function norm(s: string): string {
+  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+}
+
+/** A pergunta é sobre o app? Pura. */
+export function perguntaSobreOApp(texto: string): boolean {
+  const t = norm(texto);
+  return /\b(elysium|o app|no app|do app|aplicativo|ajuste|configura|engrenagem|onde (eu )?(fica|ficam|esta|estao|acho|encontro|tem|ligo|desligo|mudo|troco|ativo|desativo|vejo|configuro|ponho|coloco)|google agenda|cade|como (eu )?(ligo|desligo|mudo|troco|ativo|desativo|ponho|coloco|tiro|configuro|faco para|vejo|abro|uso)|da pra|tem como|atualiza|versao|novidade|o que mudou|o que veio|changelog|bug|problema|nao (esta )?funciona|tema|ilha|bolha|flutuante|widget|aba|pareamento|parear|ao vivo|modo live|ely sem o pc|so celular|so pc|voce (consegue|sabe|tem)|me leva|abre a (pagina|tela|aba)|integrac)/.test(t);
+}
+
+/** As seções que valem para a pergunta (celular antes do PC, a não ser que fale "no PC"). Pura. */
+export function secoesDaPergunta(texto: string, max = 4): SecaoDoManual[] {
+  const t = ` ${norm(texto)} `;
+  const noPc = /\b(no pc|do pc|desktop|windows|no computador)\b/.test(t);
+  const pontos = SECOES.map((s, i) => {
+    let p = 0;
+    for (const w of s.palavras) if (t.includes(` ${w} `) || (w.length > 5 && t.includes(w))) p += w.includes(" ") ? 3 : 2;
+    if (p && s.id.startsWith("cel-") && !noPc) p += 1;
+    if (p && s.id.startsWith("pc-") && noPc) p += 2;
+    return { s, p, i };
+  }).filter((x) => x.p > 0).sort((a, b) => b.p - a.p || a.i - b.i);
+  return pontos.slice(0, max).map((x) => x.s);
+}
+
+/** As páginas do celular que a Ely sabe abrir (destino → nomes que ele usa). */
+export const PAGINAS: { tela: string; rotulo: string; nomes: RegExp }[] = [
+  { tela: "pc/monitor", rotulo: "Monitor do PC", nomes: /\b(monitor(ar|amento)?( do pc)?|cpu|uso do pc|desempenho)\b/ },
+  { tela: "pc/processos", rotulo: "Processos", nomes: /\bprocessos\b/ },
+  { tela: "pc/programas", rotulo: "Programas", nomes: /\bprogramas\b/ },
+  { tela: "pc/janelas", rotulo: "Janelas", nomes: /\bjanelas\b/ },
+  { tela: "pc/armazenamento", rotulo: "Armazenamento", nomes: /\b(armazenamento|disco|espaco)\b/ },
+  { tela: "pc/energia", rotulo: "Energia", nomes: /\b(energia|desligar o pc|bloquear o pc)\b/ },
+  { tela: "pc/transferencia", rotulo: "Transferência", nomes: /\b(transferencia|area de transferencia|colar entre)\b/ },
+  { tela: "pc/spotify", rotulo: "Spotify", nomes: /\b(spotify|player)\b/ },
+  { tela: "pc/lembretes", rotulo: "Lembretes", nomes: /\blembretes\b/ },
+  { tela: "pc/trackpad", rotulo: "Trackpad", nomes: /\b(trackpad|mouse|touchpad)\b/ },
+  { tela: "ajustes/aparencia", rotulo: "Aparência", nomes: /\b(aparencia|tema|temas|cores?)\b/ },
+  { tela: "ajustes/avisos", rotulo: "Notificações e ilha", nomes: /\b(notificac\w*|ilha|hyper island|ely flutuante|bolha)\b/ },
+  { tela: "ajustes/pareamento", rotulo: "Pareamento", nomes: /\b(pareamento|parear|ely sem o pc|so celular|chaves)\b/ },
+  { tela: "ajustes/memoria", rotulo: "O que a Ely sabe", nomes: /\b(memoria|o que (a ely|voce) sabe|fatos)\b/ },
+  { tela: "ajustes/modos", rotulo: "Modos", nomes: /\bmodos\b/ },
+  { tela: "ajustes/pc", rotulo: "Ajustes do PC", nomes: /\b(ajustes do pc|cerebro|hermes)\b/ },
+  { tela: "ajustes/ely", rotulo: "Ajustes da Ely", nomes: /\b(ajustes da ely|voz da ely|jeito de responder)\b/ },
+  { tela: "ajustes/sobre", rotulo: "Sobre", nomes: /\b(sobre|versao|atualizac\w*)\b/ },
+  { tela: "ajustes", rotulo: "Ajustes", nomes: /\b(ajustes|configurac\w*)\b/ },
+  { tela: "conversas", rotulo: "Conversas", nomes: /\b(conversas( antigas)?|historico)\b/ },
+  { tela: "clima", rotulo: "Clima", nomes: /\b(clima|previsao|tempo la fora)\b/ },
+  { tela: "musica", rotulo: "Música", nomes: /\b(musica|tocando)\b/ },
+  { tela: "hoje", rotulo: "Hoje", nomes: /\b(hoje|planos|automac\w*|rotinas)\b/ },
+  { tela: "pc", rotulo: "PC", nomes: /\b(aba (do )?pc|controle do pc|controlar o pc|previa|espelho)\b/ },
+  { tela: "chat", rotulo: "Chat", nomes: /\bchat\b/ },
+  { tela: "inicio", rotulo: "Início", nomes: /\binicio\b/ },
+];
+
+/**
+ * "me leva para a página de monitorar o PC", "abre os ajustes de aparência", "vai pro trackpad" →
+ * a página do app. Só com verbo de ir/abrir E sem cara de app de fora ("abre o YouTube" não). Pura.
+ */
+export function paginaPedida(texto: string): { tela: string; rotulo: string } | null {
+  const t = norm(texto).replace(/[.!?]+$/, "");
+  if (t.length > 120) return null;
+  const m = /^(?:ely,?\s+)?(?:(?:me )?(?:leva|levar|manda)(?: pra| pro| pros| pras| para| ao| a| na| no| nos| nas)?|abr[ae]|abrir|vai (?:pra|pro|pros|pras|para|ao|a|na|no)|ir (?:pra|pro|para)|mostra|me mostra|entra (?:em|na|no|nos))\s+(.+)$/.exec(t);
+  if (!m) return null;
+  const alvo = m[1].replace(/^(?:a |o |as |os )?(?:pagina|tela|aba|parte|area|secao)\s+(?:de |do |da |dos |das )?/, "");
+  const doApp = /\b(pagina|tela|aba|parte|ajustes|configurac|secao)\b/.test(m[1]) || /\b(monitor|trackpad|processos|janelas|armazenamento|transferencia|lembretes|pareamento|aparencia|notificac|conversas)\b/.test(alvo);
+  if (!doApp) return null;
+  const p = PAGINAS.find((x) => x.nomes.test(alvo));
+  return p ? { tela: p.tela, rotulo: p.rotulo } : null;
+}
+
+export type Release = { tag_name?: string; name?: string; published_at?: string; body?: string };
+
+/** "## Novidades\n- Título: texto" → os títulos em uma linha por versão. Pura. */
+export function resumoDasReleases(celular: Release[], pc: Release[], max = 14): string {
+  const linha = (de: string, r: Release) => {
+    const versao = (r.tag_name ?? r.name ?? "").replace(/^v/, "");
+    const quando = r.published_at ? r.published_at.slice(0, 10).split("-").reverse().join("/") : "";
+    let secao = "";
+    const itens: string[] = [];
+    for (const bruta of (r.body ?? "").replace(/\r/g, "").split("\n")) {
+      const h = /^#{1,6}\s+(.+)$/.exec(bruta.trim());
+      if (h) { secao = norm(h[1]); continue; }
+      if (/testar/.test(secao)) continue;
+      const it = /^\s*[-*]\s+(.+)$/.exec(bruta);
+      if (!it) continue;
+      const limpo = it[1].replace(/\*\*|`/g, "").trim();
+      const titulo = /^(.{2,48}?)(?::|\s—\s)\s/.exec(limpo)?.[1] ?? limpo.slice(0, 70);
+      itens.push(titulo);
+    }
+    return `- ${de} ${versao}${quando ? ` (${quando})` : ""}: ${itens.slice(0, 8).join("; ") || "sem notas"}`;
+  };
+  const todas = [
+    ...celular.map((r) => ({ r, de: "Celular" })),
+    ...pc.map((r) => ({ r, de: "PC" })),
+  ].filter((x) => x.r.published_at).sort((a, b) => (b.r.published_at ?? "").localeCompare(a.r.published_at ?? ""));
+  return todas.slice(0, max).map((x) => linha(x.de, x.r)).join("\n");
+}
+
+/**
+ * O bloco do prompt: as regras, o estado de agora, as seções da pergunta e (se perguntou de versão,
+ * novidade ou problema) o histórico. Vazio quando a pergunta não é sobre o app. Pura.
+ */
+export function blocoDoApp(texto: string, estado: string, historico: string): string {
+  if (!perguntaSobreOApp(texto)) return "";
+  const secoes = secoesDaPergunta(texto);
+  const querHistorico = /\b(atualiza\w*|versao|versoes|novidade\w*|o que mudou|o que veio|changelog|ultima|anterior|problema|bug|consert\w*)\b/.test(norm(texto));
+  const partes = [
+    "\n\n[O APP ELYSIUM — o que você sabe de cor sobre você mesma]",
+    REGRAS_DO_APP,
+    ...(estado.trim() ? [`Agora: ${estado.trim()}`] : []),
+    "Manual (só isto vale):",
+    ...(secoes.length ? secoes : SECOES.filter((s) => s.id === "cel-abas" || s.id === "cel-ajustes")).map((s) => `• ${s.titulo}: ${s.texto}`),
+    ...(querHistorico && historico.trim() ? ["Versões (da mais nova para a mais antiga):", historico.trim()] : []),
+    "[FIM DO APP]",
+  ];
+  return partes.join("\n");
+}
+
+/** A página do celular da seção mais forte (para o botão "Abrir …" embaixo da resposta). Pura. */
+export function telaDaPergunta(texto: string): { tela: string; rotulo: string } | null {
+  if (!/\b(onde|cade|como (eu )?(ligo|desligo|mudo|troco|ativo|desativo|ponho|coloco|configuro|vejo|faco))\b/.test(norm(texto))) return null;
+  const s = secoesDaPergunta(texto, 1)[0];
+  return s?.tela ? { tela: s.tela, rotulo: s.rotulo ?? s.titulo } : null;
+}

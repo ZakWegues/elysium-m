@@ -65,6 +65,9 @@ import { useEstadoPc } from '../lib/estadoPc';
 import { aoVivoDisponivel, iniciarAoVivo, type ControleAoVivo, type EstadoAoVivo } from '../lib/liveGemini';
 import type { ModoDaLista } from '../lib/rpc';
 import { encerrarIlha, ilhaDaEly, ilhaDaTela, ilhaDeEscuta, modoDaIlha, useAcaoDaIlha } from '../lib/ilha';
+import { paginaPedida } from '../lib/manualDoApp';
+import { irPara } from '../lib/irPara';
+import { atualizarEstado } from '../lib/conhecerOApp';
 
 
 /** 31/10: 'pedir' = ainda não autorizado; o pedido do sistema só aparece ao tocar no microfone. */
@@ -207,6 +210,8 @@ export default function ChatScreen({
   const onlinePc = useEstadoPc().online;
   const [comChaves, setComChaves] = useState(false);
   useEffect(() => { void temChaves().then(setComChaves); }, [modoEly, onlinePc]);
+  // 13/12 noite: o estado (versão, tema, modo, PC) vai junto do pedido — a Ely sabe como está o app agora.
+  useEffect(() => { void atualizarEstado(modoEly, onlinePc).catch(() => {}); }, [modoEly, onlinePc]);
   /** 27/11: em que pé está a mensagem (mandando, o PC recebeu, o que a Ely está fazendo). */
   const [etapa, setEtapa] = useState<Etapa | null>(null);
   /** O pareamento ATUAL: a conexão reabre sempre no endereço que está valendo agora. */
@@ -690,6 +695,16 @@ export default function ChatScreen({
     if (texto === undefined && comandoEscolhido) {
       const alvo = text.slice(comandoEscolhido.nome.length + 1).trim();
       if (alvo) { rodarComandoIa(comandoEscolhido, alvo); return; }
+    }
+    // 13/12 noite: "me leva para a página de monitorar o PC" → abre aqui, sem PC e sem modelo.
+    const pagina = !opcoes.refazer ? paginaPedida(text) : null;
+    if (pagina) {
+      setDraft('');
+      const ts = Date.now();
+      setMessages((prev) => [...prev, { id: `me-${ts}`, from: 'me', text, ts }, { id: `reply-${ts}`, from: 'reply', text: `Abrindo ${pagina.rotulo}.`, ts: ts + 1 }]);
+      haptica.leve();
+      setTimeout(() => irPara(pagina.tela), 350);
+      return;
     }
     setDraft('');
     pulsoNoPlaneta(2400);

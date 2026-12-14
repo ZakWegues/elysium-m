@@ -65,11 +65,12 @@ const FAMILIA_OPTIONS: { value: FamiliaEscolha; label: string; icon: keyof typeo
 // 09/12 (o dono: "não faz sentido a Ely flutuante e a Hyper Island em Jeito de responder; tem 9
 // blocos e um buraco"): 8 blocos, 2×4. Voz e Jeito de responder viraram "Ely"; a Ely flutuante e
 // a ilha moram em "Notificações e ilha"; o Cérebro (Hermes) foi para os Ajustes do PC.
+const SECOES_VALIDAS = ['pc', 'aparencia', 'ely', 'modos', 'memoria', 'avisos', 'pareamento', 'sobre'] as const;
 type Secao = 'pc' | 'aparencia' | 'ely' | 'modos' | 'memoria' | 'avisos' | 'pareamento' | 'sobre';
 
-export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicionarPc }: { pairing: Pairing; onUnpair: () => void; onTrocarPc: (id: string) => void; onAdicionarPc: () => void }) {
+export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicionarPc, secaoInicial }: { pairing: Pairing; onUnpair: () => void; onTrocarPc: (id: string) => void; onAdicionarPc: () => void; /** 13/12 noite: a Ely levou direto a um bloco ("me leva para a aparência"). */ secaoInicial?: string | null }) {
   const { palette, tokens, familiaResolvida, name } = useTheme();
-  const [secao, setSecao] = useState<Secao | null>(null);
+  const [secao, setSecao] = useState<Secao | null>(() => (SECOES_VALIDAS as readonly string[]).includes(secaoInicial ?? '') ? (secaoInicial as Secao) : null);
   const [avisos, setAvisos] = useState(false);
   const modo = useModo();
   const bolha = useBolha();

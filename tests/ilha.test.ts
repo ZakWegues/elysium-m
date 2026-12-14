@@ -105,3 +105,14 @@ describe('Hyper Island (07/12)', async () => {
     vi.useRealTimers();
   });
 });
+
+describe('ilha única da Ely (13/12 noite: "aparecem 2 ilhas")', async () => {
+  const { fonteDaEly } = await import('../src/lib/ilha');
+  it('fala > tela > ely: uma só, a mais importante', () => {
+    expect(fonteDaEly(['ely', 'tela'])).toBe('tela');
+    expect(fonteDaEly(['tela', 'fala', 'ely'])).toBe('fala');
+    expect(fonteDaEly(['ely'])).toBe('ely');
+    expect(fonteDaEly(['timer:1'])).toBeNull();
+    expect(fonteDaEly([])).toBeNull();
+  });
+});

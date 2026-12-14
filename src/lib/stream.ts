@@ -19,6 +19,7 @@ import { marcarRecusa, marcarVivo, recusaDoErro } from './conexao/sinais';
 
 import type { Fonte, MusicasDaResposta } from './chatHistoryStore';
 import { lerMusicas } from './musicasDaResposta';
+import { estadoAgora } from './conhecerOApp';
 
 /** `id`: o do pedido de texto — a tela inteligente (frame `ui`) chega depois com ele. */
 type StreamResult = { transcript?: string; reply: string; fontes?: Fonte[]; local?: boolean; semCensura?: boolean; rapidas?: Rapidas; id?: string; /** 31/10: rótulo da ação reversível ("Desfazer"). */ desfazer?: string; /** 31/10: o que da memória do PC a resposta usou. */ memoria?: string[]; /** 23/11: músicas sugeridas nesta resposta. */ musicas?: MusicasDaResposta };
@@ -229,7 +230,7 @@ export function openVoiceConnection(
     try {
       // PC antigo ignora os campos novos: o comando roda igual, só que no curto de sempre.
       // `telas`: este app desenha telas inteligentes (Fase 4) — PC antigo ignora.
-      ws.send(JSON.stringify({ type: 'command', text: p.texto, id: p.id, canal: p.canal, refazer: p.refazer, telas: p.canal === 'texto', abre: true }));
+      ws.send(JSON.stringify({ type: 'command', text: p.texto, id: p.id, canal: p.canal, refazer: p.refazer, telas: p.canal === 'texto', abre: true, estadoApp: estadoAgora() || undefined }));
       p.enviado = true;
       if (!p.confirmado) { p.onEtapa?.({ fase: 'enviando' }); armarConfirmacao(p); }
     } catch (err) {

@@ -71,6 +71,7 @@ import { Aba, abasMontadas, mesmasAbas } from './src/lib/abas';
 import { AvisoOta } from './src/components/AvisoOta';
 import { useAtualizacaoOta } from './src/lib/atualizacaoOta';
 import { atualizarWidgetEstado, atualizarWidgetsEstaticos } from './src/widgets/handler';
+import { aoIrPara } from './src/lib/irPara';
 
 const MAILBOX_BADGE_POLL_MS = 45000;
 
@@ -220,6 +221,9 @@ function AppInner() {
   const [comChavesEly, setComChavesEly] = useState(false);
   useEffect(() => { void temChavesEly().then(setComChavesEly); }, [modoEly, screen]);
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
+  // 13/12 noite: "me leva para os ajustes de aparência" abre os Ajustes já no bloco.
+  const [secaoPedida, setSecaoPedida] = useState<{ secao: string | null; n: number }>({ secao: null, n: 0 });
+  const [pedidoPainel, setPedidoPainel] = useState<{ id: string; n: number } | null>(null);
   /** Em qual lado do switch o Chat abre — o compartilhamento do Android força o lado do PC. */
   // Com o Chat vivo (08/10) o lado não pode vir só da montagem: cada pedido é um `n` novo, e o
   // ChatHub troca de lado ao ver o número mudar — mesmo que o lado pedido seja o mesmo de antes.
@@ -595,6 +599,22 @@ function AppInner() {
     else if (destino === 'acordar' && pairingRef.current) void acordarComIlha(pairingRef.current).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => {});
   }, []));
 
+  // 13/12 noite: a Ely leva a uma página ("me leva para o monitor do PC"): `irPara(tela)`.
+  useEffect(() => aoIrPara((tela) => {
+    const [base, sub] = tela.split('/');
+    setSettingsModalVisible(false);
+    if (base === 'ajustes') { setSecaoPedida((v) => ({ secao: sub ?? null, n: v.n + 1 })); setSettingsModalVisible(true); }
+    else if (base === 'pc' && sub === 'trackpad') { setScreen('control'); setPedidoTrackpad((n) => n + 1); }
+    else if (base === 'pc' && sub) { setScreen('control'); setPedidoPainel((v) => ({ id: sub, n: (v?.n ?? 0) + 1 })); }
+    else if (base === 'pc') setScreen('control');
+    else if (base === 'chat') { setModoChat('ia'); setScreen('chat'); }
+    else if (base === 'hoje') setScreen('hoje');
+    else if (base === 'inicio') setScreen('home');
+    else if (base === 'conversas') setScreen('conversations');
+    else if (base === 'clima') setClimaAberto(true);
+    else if (base === 'musica') setPlayerOpen(true);
+  }), []);
+
   // 31/10: Voltar do Android — Conversas volta ao Chat, as outras abas voltam à Início e só da
   // Início o app sai. Gavetas e telas cheias registram o próprio Voltar depois, e têm prioridade.
   useEffect(() => {
@@ -607,7 +627,11 @@ function AppInner() {
   }, [screen]);
 
   // Estável: inline, o contexto mudava a cada render e redesenhava todas as abas.
-  const abrirAjustes = useCallback(() => setSettingsModalVisible(true), []);
+  const abrirAjustes = useCallback(() => {
+    // A engrenagem abre no começo, mesmo depois de a Ely ter levado a um bloco.
+    setSecaoPedida((v) => (v.secao ? { secao: null, n: v.n + 1 } : v));
+    setSettingsModalVisible(true);
+  }, []);
 
   const handlePaired = useCallback(() => {
     setAdicionandoPc(false);
@@ -698,7 +722,7 @@ function AppInner() {
             />
           </AbaViva>
         )}
-        {montadas.has('control') && <AbaViva ativa={screen === 'control'}><ControlScreen pairing={pairing} onUnpair={handleUnpair} pedidoTrackpad={pedidoTrackpad} /></AbaViva>}
+        {montadas.has('control') && <AbaViva ativa={screen === 'control'}><ControlScreen pairing={pairing} onUnpair={handleUnpair} pedidoTrackpad={pedidoTrackpad} pedidoPainel={pedidoPainel} /></AbaViva>}
         {montadas.has('hoje') && <AbaViva ativa={screen === 'hoje'}><HojeScreen pairing={pairing} pedidoTarefas={pedidoTarefas} onAbrirRotinas={() => setRotinasAbertas(true)} onResponder={(pergunta) => { setFalaDaEly(pergunta); setModoChat('ia'); setScreen('chat'); }} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} onAbrirPlayer={() => setPlayerOpen(true)} onAbrirClima={() => setClimaAberto(true)} /></AbaViva>}
         {screen === 'conversations' && (
           <AbaViva ativa>
@@ -802,7 +826,7 @@ function AppInner() {
         {rotinasAbertas && <RotinasScreen pairing={pairing} onUnpair={handleUnpair} naGaveta />}
       </GlassModal>
       <GlassModal title="Ajustes" visible={settingsModalVisible} onClose={() => setSettingsModalVisible(false)}>
-        <SettingsScreen pairing={pairing} onUnpair={handleUnpair} onTrocarPc={handleTrocarPc} onAdicionarPc={handleAdicionarPc} />
+        <SettingsScreen key={secaoPedida.n} secaoInicial={secaoPedida.secao} pairing={pairing} onUnpair={handleUnpair} onTrocarPc={handleTrocarPc} onAdicionarPc={handleAdicionarPc} />
       </GlassModal>
       {/* Fase 23.1: estouros e fogos por cima de tudo (micro-detalhes do PC). */}
       <CamadaEstouros />

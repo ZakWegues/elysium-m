@@ -9,6 +9,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Color
@@ -143,6 +145,11 @@ class BolhaServico : Service() {
     return WindowManager.LayoutParams(w, h, tipo, flags, PixelFormat.TRANSLUCENT).apply {
       gravity = Gravity.BOTTOM or Gravity.START
       x = 0; y = 0
+      // 13/12 (o dono: "a curvinha está deslocada um pouco para cima do final da tela"): no Android
+      // 11+ a janela por cima dos apps se afasta das barras do sistema por padrão — o canto ficava
+      // acima da barra de gestos. Zero: encosta no canto de verdade.
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { fitInsetsTypes = 0; fitInsetsSides = 0 }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     }
   }
 
@@ -282,6 +289,18 @@ class BolhaServico : Service() {
       setOnClickListener { modoVoz() }
     }
     linha.addView(mic, LinearLayout.LayoutParams(dp(44f).toInt(), dp(44f).toInt()))
+    // 13/12 (o dono: "quero poder enviar arquivos quando estiver com essa partezinha ativa"): a Ely
+    // lê um arquivo, a última foto/print ou o que foi copiado. O que estiver escrito no campo vira a
+    // pergunta sobre ele.
+    val anexos = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(8f).toInt()) }
+    listOf("📎 Arquivo" to "arquivo", "🖼 Último print" to "ultima", "📋 Colar" to "colar").forEach { (rot, modo) ->
+      anexos.addView(rotulo(rot, 13f, texto()).apply {
+        setPadding(dp(12f).toInt(), dp(7f).toInt(), dp(12f).toInt(), dp(7f).toInt())
+        background = GradientDrawable().apply { cornerRadius = dp(16f); setColor(comAlfa(texto(), 16)); setStroke(dp(1f).toInt(), comAlfa(cor(), 70)) }
+        setOnClickListener { pedirAnexo(modo) }
+      }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6f).toInt() })
+    }
+    cartao.addView(anexos)
     cartao.addView(linha)
 
     val raiz = FrameLayout(this)
@@ -443,13 +462,13 @@ class BolhaServico : Service() {
 
   // ── a conversa ───────────────────────────────────────────────────────────
 
-  private fun enviar(texto: String, voz: Boolean) {
+  private fun enviar(texto: String, voz: Boolean, mostrar: String? = null) {
     val t = texto.trim()
     if (t.isEmpty()) return
     val meu = ++pedidoAtual
     campo?.setText("")
     status?.text = "  Pensando…"
-    resposta?.text = "“$t”"; resposta?.setTextColor(fraco())
+    resposta?.text = mostrar ?: "“$t”"; resposta?.setTextColor(fraco())
     onda?.visibility = View.GONE
     orbe?.energia = 0.7f
     val enderecos = Config.enderecos(this)
@@ -502,6 +521,77 @@ class BolhaServico : Service() {
   }
 
   /** A resposta na voz neural do PC (nunca a voz do Android: "só a voz neural"). */
+  // ── anexos (13/12) ───────────────────────────────────────────────────────
+
+  /** A tela transparente faz a parte que o serviço não pode (seletor, permissão, área de transferência). */
+  private fun pedirAnexo(modo: String) {
+    pararVoz(); pararFala()
+    painel?.visibility = View.INVISIBLE // senão o painel cobre o seletor
+    val i = Intent(this, AnexoAtividade::class.java).putExtra(AnexoAtividade.MODO, modo).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { startActivity(i) }.onFailure { anexoFalhou("Não consegui abrir o seletor.") }
+  }
+
+  private fun perguntaDoCampo(padrao: String): String = campo?.text?.toString()?.trim().orEmpty().ifEmpty { padrao }
+
+  fun anexoCancelado() { painel?.visibility = View.VISIBLE }
+
+  fun anexoFalhou(msg: String) {
+    painel?.visibility = View.VISIBLE
+    status?.text = "  "
+    resposta?.setTextColor(texto()); resposta?.text = msg
+  }
+
+  fun colado(texto: String) {
+    painel?.visibility = View.VISIBLE
+    if (texto.isEmpty()) { anexoFalhou("Não tem nada copiado agora."); return }
+    val link = Regex("^https?://\\S+$").matches(texto)
+    val pedido = if (link) "${perguntaDoCampo("Lê esse link e me resume o principal.")} $texto"
+      else "${perguntaDoCampo("Olha isto e me diz o principal:")}\n\n\"\"\"\n${texto.take(30_000)}\n\"\"\""
+    enviar(pedido, false, mostrar = if (link) "🔗 $texto" else "📋 ${texto.take(80)}${if (texto.length > 80) "…" else ""}")
+  }
+
+  fun arquivoEscolhido(uri: Uri) {
+    painel?.visibility = View.VISIBLE
+    val nome = runCatching {
+      contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull() ?: "arquivo"
+    val tipo = contentResolver.getType(uri) ?: ""
+    val meu = ++pedidoAtual
+    status?.text = "  Lendo…"
+    resposta?.setTextColor(fraco()); resposta?.text = "📎 $nome"
+    onda?.visibility = View.GONE
+    orbe?.energia = 0.7f
+    val pergunta = perguntaDoCampo(if (tipo.startsWith("image/")) "O que tem nesta imagem? Se for um print, me explica o que importa." else "Lê isto e me diz o principal.")
+    campo?.setText("")
+    val enderecos = Config.enderecos(this)
+    val token = Config.token(this)
+    fio.execute {
+      val r: Pair<String, String>? = runCatching {
+        when {
+          enderecos.isEmpty() || token.isEmpty() -> null
+          tipo.startsWith("image/") -> Anexos.imagem(this, uri)?.let { Rede.olhar(enderecos, token, it, pergunta) }
+          tipo == "application/pdf" -> Anexos.pdf(this, uri)?.let { (img, paginas) ->
+            Rede.olhar(enderecos, token, img, "$pergunta (É o PDF \"$nome\", com $paginas página(s); aqui vão as primeiras.)")
+          }
+          else -> Anexos.texto(this, uri)?.let { Rede.pedir(enderecos, token, "$pergunta\n\nArquivo \"$nome\":\n\"\"\"\n$it\n\"\"\"", false) }
+        }
+      }.getOrNull()
+      principal.post {
+        if (meu != pedidoAtual) return@post
+        orbe?.energia = 0f
+        status?.text = "  "
+        resposta?.setTextColor(texto())
+        if (r == null) {
+          resposta?.text = if (enderecos.isEmpty() || token.isEmpty()) "Não consegui falar com o PC agora. Abra o ELYSIUM para conferir a conexão."
+            else "Não consegui ler \"$nome\" (a Ely lê imagem, PDF e texto)."
+          return@post
+        }
+        resposta?.text = r.first
+        if (r.first.isNotBlank()) falar(r.second, token, r.first, meu)
+      }
+    }
+  }
+
   private fun falar(base: String, token: String, texto: String, meu: Int) {
     fio.execute {
       val arq = Rede.voz(base, token, texto, File(cacheDir, "ely-bolha.audio")) ?: return@execute

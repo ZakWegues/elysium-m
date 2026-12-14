@@ -125,7 +125,43 @@ export function montarFoco(d: DadosIlha, agora = Date.now()): string {
   return JSON.stringify({ param_v2: param });
 }
 
+/**
+ * 13/12 noite (o dono: "quando está pensando, aparecem 2 ilhas do ELYSIUM"): a Ely pensando, montando
+ * tela e falando eram três notificações (ids 'ely', 'tela', 'fala') e apareciam juntas. Agora as três
+ * são FONTES de uma ilha só (id 'ely'): mostra a mais importante — falando > tela > pensando — e some
+ * quando nenhuma resta. Os botões voltam com a fonte na chave ("fala__pausar") e `useAcaoDaIlha`
+ * devolve o id original, então quem trata o botão não muda.
+ */
+const FONTES_DA_ELY = ['fala', 'tela', 'ely'] as const;
+const fontesDaEly = new Map<string, DadosIlha>();
+const prazoDaFonte = new Map<string, ReturnType<typeof setTimeout>>();
+const SEP = '__';
+
+/** Qual fonte vale agora. Pura. */
+export function fonteDaEly(ativas: Iterable<string>): string | null {
+  const s = new Set(ativas);
+  return FONTES_DA_ELY.find((f) => s.has(f)) ?? null;
+}
+
+function mostrarDaEly(): boolean {
+  const f = fonteDaEly(fontesDaEly.keys());
+  if (!f) { try { nativo?.ilhaEncerrar('ely'); } catch { /* sem ilha */ } return false; }
+  const d = fontesDaEly.get(f)!;
+  return mostrarNativa({ ...d, id: 'ely', acoes: d.acoes?.map((a) => ({ ...a, chave: `${f}${SEP}${a.chave}` })) });
+}
+
 export function mostrarIlha(d: DadosIlha): boolean {
+  if ((FONTES_DA_ELY as readonly string[]).includes(d.id)) {
+    fontesDaEly.set(d.id, d);
+    clearTimeout(prazoDaFonte.get(d.id));
+    // "Tela pronta" por 8 s: a fonte sai sozinha e a ilha volta para a próxima (ou some).
+    if (d.duracaoMs) prazoDaFonte.set(d.id, setTimeout(() => { fontesDaEly.delete(d.id); mostrarDaEly(); }, d.duracaoMs));
+    return mostrarDaEly();
+  }
+  return mostrarNativa(d);
+}
+
+function mostrarNativa(d: DadosIlha): boolean {
   if (!TEM_ILHA || modoAtual === 'desligado') return false;
   try {
     return nativo!.ilhaMostrar({
@@ -138,6 +174,12 @@ export function mostrarIlha(d: DadosIlha): boolean {
 
 export function encerrarIlha(id: string): void {
   if (id === 'ely') elyNaIlhaAgora = false;
+  if ((FONTES_DA_ELY as readonly string[]).includes(id)) {
+    fontesDaEly.delete(id);
+    clearTimeout(prazoDaFonte.get(id));
+    mostrarDaEly();
+    return;
+  }
   try { nativo?.ilhaEncerrar(id); } catch { /* sem ilha */ }
 }
 
@@ -166,7 +208,12 @@ export function useAcaoDaIlha(fn: (id: string, chave: string) => void): void {
   const atual = useRef(fn);
   atual.current = fn;
   useEffect(() => {
-    const sub = nativo?.addListener?.('onIlhaAcao', (e) => atual.current(e.id, e.chave));
+    const sub = nativo?.addListener?.('onIlhaAcao', (e) => {
+      // A ilha única da Ely: a chave traz a fonte ("fala__pausar" → id 'fala', chave 'pausar').
+      const i = e.id === 'ely' ? e.chave.indexOf(SEP) : -1;
+      if (i > 0) atual.current(e.chave.slice(0, i), e.chave.slice(i + SEP.length));
+      else atual.current(e.id, e.chave);
+    });
     return () => sub?.remove();
   }, []);
 }

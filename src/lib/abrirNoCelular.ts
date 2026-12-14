@@ -1,4 +1,5 @@
 import { AppState, Linking, ToastAndroid } from 'react-native';
+import { irPara, telaDoLink } from './irPara';
 
 /**
  * Abrir um app, um site ou uma música neste celular a pedido da Ely (23/11): "abre o YouTube",
@@ -8,7 +9,8 @@ import { AppState, Linking, ToastAndroid } from 'react-native';
  */
 export type AlvoNoCelular = { rotulo: string; url?: string; reserva?: string; pacote?: string; acao?: string };
 
-const URL_OK = /^(https:\/\/[^\s]+|spotify:(track|search|album|artist|playlist):[^\s]+)$/i;
+// 13/12 noite: `elysium://ir/<página>` = uma página deste app ("me leva para o monitor do PC").
+const URL_OK = /^(https:\/\/[^\s]+|spotify:(track|search|album|artist|playlist):[^\s]+|elysium:\/\/ir\/[a-z]+(\/[a-z]+)?)$/i;
 const PACOTE_OK = /^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/;
 const ACOES = new Set([
   'android.media.action.STILL_IMAGE_CAMERA', 'android.settings.SETTINGS', 'android.settings.WIFI_SETTINGS',
@@ -41,6 +43,8 @@ export function alvoDoRef(ref: unknown): AlvoNoCelular | null {
 }
 
 async function tentar(a: AlvoNoCelular): Promise<boolean> {
+  const pagina = telaDoLink(a.url);
+  if (pagina) { irPara(pagina); return true; }
   if (a.acao || a.pacote) {
     try {
       const IL = await import('expo-intent-launcher');

@@ -75,8 +75,28 @@ class Sessao(
     conectar()
   }
 
+  /**
+   * 13/12 noite (o dono: "quando eu clico ele fica falando que está ligando, e só se eu pausar e
+   * despausar ele funciona"): sem `setupComplete` em 9 s, a conexão é refeita sozinha — a 1ª vez sem a
+   * busca do Google (o setup com ferramenta às vezes não volta), a 2ª igual; na 3ª, o motivo.
+   */
+  private var tentativasDeSetup = 0
+  private val semSetup = Runnable {
+    if (!ativa || pronta) return@Runnable
+    tentativasDeSetup++
+    val velho = ws
+    ws = null
+    try { velho?.cancel() } catch (_: Exception) {}
+    if (tentativasDeSetup >= 3) { aoEstado("erro", "o Gemini não respondeu ao ligar (3 tentativas)"); parar(); return@Runnable }
+    if (tentativasDeSetup == 1) comBusca = false
+    aoEstado("retomando", "")
+    conectar()
+  }
+
   private fun conectar() {
     pronta = false
+    principal.removeCallbacks(semSetup)
+    principal.postDelayed(semSetup, 9_000)
     val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$chave"
     val atual = cliente.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
       override fun onOpen(webSocket: WebSocket, response: Response) { webSocket.send(setup()) }
@@ -139,10 +159,21 @@ class Sessao(
   private fun receber(texto: String) {
     val j = try { JSONObject(texto) } catch (_: Exception) { return }
     if (j.has("setupComplete")) {
+      principal.removeCallbacks(semSetup)
       pronta = true
       tentativas = 0
-      if (!audioLigado) ligarAudio()
+      tentativasDeSetup = 0
+      // O estado sai ANTES de ligar o áudio, e o áudio liga fora da linha do socket: ligar o modo de
+      // chamada/o microfone pode demorar no aparelho e não pode segurar as mensagens nem o "Ouvindo".
       aoEstado(if (pausada) "pausado" else "ouvindo", "")
+      if (!audioLigado) {
+        audioLigado = true
+        Thread {
+          try { ligarAudio() } catch (e: Exception) {
+            aoEstado("erro", "o microfone não abriu (${e.message ?: e.javaClass.simpleName})"); parar()
+          }
+        }.start()
+      }
       return
     }
     j.optJSONObject("sessionResumptionUpdate")?.let { u ->
@@ -191,7 +222,7 @@ class Sessao(
 
   @SuppressLint("MissingPermission")
   private fun ligarAudio() {
-    audioLigado = true
+    if (!ativa) return
     modoAntes = audio.mode
     @Suppress("DEPRECATION")
     vivaVozAntes = audio.isSpeakerphoneOn

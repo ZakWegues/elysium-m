@@ -8,6 +8,9 @@ describe('abrir no celular (23/11)', () => {
   it('só passa https, Spotify, pacote e telas conhecidas', () => {
     expect(lerAlvo({ rotulo: 'YouTube', pacote: 'com.google.android.youtube', reserva: 'https://www.youtube.com' })).toMatchObject({ pacote: 'com.google.android.youtube' });
     expect(lerAlvo({ rotulo: 'x', url: 'spotify:track:abc' })?.url).toBe('spotify:track:abc');
+    // 13/12 noite: página deste app ("me leva para o monitor do PC"); nada além de letras e barras.
+    expect(lerAlvo({ rotulo: 'Monitor', url: 'elysium://ir/pc/monitor' })?.url).toBe('elysium://ir/pc/monitor');
+    expect(lerAlvo({ rotulo: 'x', url: 'elysium://share?text=oi' })).toBeNull();
     expect(lerAlvo({ rotulo: 'x', url: 'file:///sdcard/x' })).toBe(null);
     expect(lerAlvo({ rotulo: 'x', url: 'intent://x' })).toBe(null);
     expect(lerAlvo({ rotulo: 'x', acao: 'android.intent.action.CALL' })).toBe(null);
