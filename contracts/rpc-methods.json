@@ -593,6 +593,10 @@
       "destructive": false
     },
     {
+      "method": "planos.editarItem",
+      "destructive": false
+    },
+    {
       "method": "planos.listar",
       "destructive": false
     },

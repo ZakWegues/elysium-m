@@ -385,6 +385,8 @@ function AppInner() {
     void subirLembrancas(pairing).then(() => copiarMemoriaDoPc(pairing)).catch(() => {});
     // 13/12: lembretes criados sem o PC sobem para ele (e a notificação local sai).
     void subirLembretesLocais(pairing).catch(() => {});
+    // 14/12: planos montados sem o PC sobem também.
+    void import('./src/lib/planoLocal').then((m) => m.subirPlanosLocais(pairing)).catch(() => {});
     (async () => {
       const pending = await listQueue();
       if (cancelled || pending.length === 0) return;

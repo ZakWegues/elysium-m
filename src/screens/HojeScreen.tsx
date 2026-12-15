@@ -16,6 +16,9 @@ import { estourarNoToque, fogos } from '../components/Estouros';
 import { useAbaAtiva, useAoReativar, useAVista } from '../components/AbaViva';
 import TarefasScreen from './TarefasScreen';
 import PlanoScreen from './PlanoScreen';
+import { usePlanosLocais } from '../lib/planoLocal';
+import { linhaDoTotal, MODELOS, ROTULO_MODELO } from '../lib/planos';
+import type { ModeloPlano } from '../lib/rpc';
 import { atrasada, quandoTarefa } from '../lib/tarefasUi';
 import { ehHoje, iconeDoNotado, TIPOS_DE_PLANO } from '../lib/hojeNova';
 
@@ -45,6 +48,9 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
   const { width: largura, height: altura } = useWindowDimensions();
   const [painel, setPainel] = useState<PainelHoje | null>(null);
   const [planos, setPlanos] = useState<Plano[] | null>(null);
+  // 14/12: planos montados sem o PC (sobem quando ele voltar) aparecem junto.
+  const locais = usePlanosLocais();
+  const listaPlanos = locais.length ? [...locais, ...(planos ?? [])] : planos;
   const [notados, setNotados] = useState<Notado[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [atualizando, setAtualizando] = useState(false);
@@ -248,7 +254,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
         )}
 
         {/* Planos */}
-        {planos && (
+        {listaPlanos && (
           <View style={{ gap: 8 }}>
             <View style={styles.linha}>
               <Text variant="label" color={palette.textMuted} style={{ flex: 1 }}>Planos</Text>
@@ -257,13 +263,14 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
                 <Text variant="label" color={palette.primary}>Novo</Text>
               </Pressable>
             </View>
-            {planos.length === 0 && (
+            {listaPlanos.length === 0 && (
               <Text variant="body" color={palette.textMuted}>Diga à Ely o que você quer fazer — "quero ver os filmes do Tim Burton", "comprar o material de matemática" — e ela monta aqui, com tudo.</Text>
             )}
-            {planos.map((p) => {
+            {listaPlanos.map((p) => {
               const feitos = p.itens.filter((i) => i.feito).length;
               const prox = p.itens.find((i) => !i.feito);
               const fr = p.itens.length ? feitos / p.itens.length : 0;
+              const total = linhaDoTotal(p);
               return (
                 <Pressable key={p.id} onPress={() => setPlanoAberto(p)} accessibilityRole="button"
                   style={({ pressed }) => [styles.plano, { borderColor: palette.border, backgroundColor: palette.surface, borderRadius: tokens.radii.lg, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
@@ -279,6 +286,8 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
                     <Text variant="caption" color={palette.textMuted} numberOfLines={1}>
                       {p.pendente ? 'Fichas a caminho…' : prox ? `Próximo: ${prox.titulo}` : 'Completo 🎉'}{p.lembrete ? ` · 🔔 ${p.lembrete.hora}` : ''}
                     </Text>
+                    {total ? <Text variant="caption" color={palette.primary} numberOfLines={1}>{total}</Text> : null}
+                    {p.local ? <Text variant="caption" color={palette.textMuted} numberOfLines={1}>☁︎ Sobe quando o PC voltar</Text> : null}
                   </View>
                 </Pressable>
               );
@@ -325,12 +334,14 @@ function NovoPlano({ pairing, aoCriar }: { pairing: Pairing; aoCriar: (planos: P
   const [pedido, setPedido] = useState('');
   const [tipo, setTipo] = useState<string>('geral');
   const [hora, setHora] = useState('');
+  // 14/12: o jeito do plano (vazio = a Ely escolhe pelo pedido).
+  const [modelo, setModelo] = useState<ModeloPlano | ''>('');
   const [montando, setMontando] = useState(false);
   async function criar() {
     if (!pedido.trim() || montando) return;
     setMontando(true);
     try {
-      const r = await callRpc(pairing, 'planos.criar', { pedido: pedido.trim(), tipo, ...(hora.trim() ? { hora: hora.trim() } : {}) }, { timeoutMs: 150000 });
+      const r = await callRpc(pairing, 'planos.criar', { pedido: pedido.trim(), tipo, ...(modelo ? { modelo } : {}), ...(hora.trim() ? { hora: hora.trim() } : {}) }, { timeoutMs: 150000 });
       aoCriar(r.planos, r.mensagem);
     } catch (e) { Alert.alert('Não consegui montar', errMessage(e)); setMontando(false); }
   }
@@ -349,12 +360,23 @@ function NovoPlano({ pairing, aoCriar }: { pairing: Pairing; aoCriar: (planos: P
           );
         })}
       </View>
+      <View style={[styles.linha, { flexWrap: 'wrap', gap: 6 }]}>
+        {(['', ...MODELOS] as (ModeloPlano | '')[]).map((m) => {
+          const on = m === modelo;
+          return (
+            <Pressable key={m || 'auto'} onPress={() => setModelo(m)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+              style={[styles.habito, { borderColor: on ? palette.primary : palette.border, backgroundColor: on ? palette.primarySoft : 'transparent' }]}>
+              <Text variant="label" color={on ? palette.primary : palette.textMuted}>{m ? ROTULO_MODELO[m] : 'A Ely escolhe'}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <TextInput value={hora} onChangeText={(t) => setHora(t.replace(/[^\d:]/g, '').slice(0, 5))} keyboardType="numbers-and-punctuation" placeholder="Lembrete todo dia às… (opcional, ex.: 19:00)" placeholderTextColor={palette.textMuted}
         style={[styles.campo, { color: palette.text, borderColor: palette.border, borderRadius: tokens.radii.md }]} />
       {montando ? (
         <View style={[styles.linha, { justifyContent: 'center', minHeight: 48 }]}>
           <ActivityIndicator color={palette.primary} />
-          <Text variant="body" color={palette.textMuted}>A Ely está montando as fichas…</Text>
+          <Text variant="body" color={palette.textMuted}>A Ely está montando o plano…</Text>
         </View>
       ) : <Button title="Criar" onPress={() => void criar()} />}
     </View>

@@ -15,6 +15,16 @@ import { canaisParados, marcarVivo } from './conexao/sinais';
  * antes do cursor.
  */
 export type ModoCanal = 'conectando' | 'ws' | 'http';
+/** 14/12: um quadro da tela ao vivo (só com o trackpad aberto; PC 2.78+). */
+export type QuadroVivo = { jpeg: string; w: number; h: number; cursor: { x: number; y: number }; t: number };
+export type AjusteVivo = { largura: number; fps: number; qualidade: number };
+
+/** O ajuste pela ida e volta: rede lenta pede menos quadros e menores. Pura. */
+export function ajusteDoVivo(rtt: number | null): AjusteVivo {
+  if (rtt === null || rtt < 120) return { largura: 960, fps: 12, qualidade: 0.55 };
+  if (rtt < 300) return { largura: 800, fps: 8, qualidade: 0.5 };
+  return { largura: 640, fps: 5, qualidade: 0.45 };
+}
 
 export class CanalInput {
   private ws: WebSocket | null = null;
@@ -30,6 +40,12 @@ export class CanalInput {
   /** Ida e volta do último ping (ms), para mostrar na tela. */
   rtt: number | null = null;
   private tentativas = 0;
+  /** 14/12: ao vivo pedido (volta sozinho se o socket reabrir). */
+  private vivo: AjusteVivo | null = null;
+  private pingVivo: ReturnType<typeof setInterval> | null = null;
+  aoQuadro?: (q: QuadroVivo) => void;
+  aoCursor?: (x: number, y: number) => void;
+  aoRtt?: (ms: number) => void;
 
   constructor(private readonly pairing: Pairing, private readonly aoMudarModo?: (m: ModoCanal) => void) {}
 
@@ -45,14 +61,19 @@ export class CanalInput {
       this.timerPong = setTimeout(() => { if (this.modo === 'conectando') this.mudarModo('http'); }, 1000);
       // O PC derruba socket parado há 90 s: um ping a cada 20 s mantém vivo e mede a latência.
       this.vigia = setInterval(() => this.ping(), 20_000);
+      if (this.vivo) this.mandarVivo();
     };
     ws.onmessage = (e) => {
       marcarVivo();
       try {
         const msg = JSON.parse(String(e.data));
         if (msg?.type === 'input.pong') {
-          if (typeof msg.t === 'number') this.rtt = Date.now() - msg.t;
+          if (typeof msg.t === 'number') { this.rtt = Date.now() - msg.t; this.aoRtt?.(this.rtt); this.reajustarVivo(); }
           if (this.modo !== 'ws') this.mudarModo('ws');
+        } else if (msg?.type === 'aoVivo.quadro' && typeof msg.jpeg === 'string') {
+          this.aoQuadro?.(msg as QuadroVivo);
+        } else if (msg?.type === 'aoVivo.cursor' && typeof msg.x === 'number') {
+          this.aoCursor?.(msg.x, msg.y);
         }
       } catch { /* outro tipo de mensagem: não é nossa */ }
     };
@@ -69,7 +90,30 @@ export class CanalInput {
     };
   }
 
+  /** 14/12: liga ou desliga a tela ao vivo (o PC antigo só ignora). */
+  aoVivo(ligado: boolean): void {
+    this.vivo = ligado ? ajusteDoVivo(this.rtt) : null;
+    if (this.pingVivo) { clearInterval(this.pingVivo); this.pingVivo = null; }
+    // Com o ao vivo, o ping a cada 2 s mostra o atraso e ajusta a qualidade.
+    if (ligado) this.pingVivo = setInterval(() => this.ping(), 2000);
+    this.mandarVivo(ligado);
+  }
+
+  private mandarVivo(ligado = !!this.vivo): void {
+    if (this.ws?.readyState !== 1) return;
+    this.ws.send(JSON.stringify(ligado && this.vivo ? { type: 'aoVivo', ligado: true, ...this.vivo } : { type: 'aoVivo', ligado: false }));
+  }
+
+  private reajustarVivo(): void {
+    if (!this.vivo) return;
+    const novo = ajusteDoVivo(this.rtt);
+    if (novo.fps === this.vivo.fps) return;
+    this.vivo = novo;
+    this.mandarVivo();
+  }
+
   fechar(): void {
+    if (this.vivo) this.aoVivo(false);
     this.fechado = true;
     this.limparTimers();
     try { this.ws?.close(); } catch { /* já fechado */ }

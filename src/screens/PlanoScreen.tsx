@@ -4,7 +4,9 @@ import Animated, { FadeIn, LinearTransition, SlideInRight, SlideOutRight } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { Pairing } from '../lib/pairing';
-import { callRpc, ItemPlano, Plano } from '../lib/rpc';
+import { callRpc, ItemPlano, ModeloPlano, Plano } from '../lib/rpc';
+import { dataDaEtapa, ICONE_MODELO, linhaDoTotal, modeloDe, MODELOS, precoDoItem, ROTULO_MODELO, secoesDoPlano } from '../lib/planos';
+import { mudarPlanoLocal } from '../lib/planoLocal';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { useTheme } from '../theme';
@@ -14,6 +16,9 @@ import { useAbaAtiva } from '../components/AbaViva';
 /**
  * 01/12 — um plano aberto: as fichas ("Filmes do Tim Burton" → cada filme com ano, gênero, nota,
  * onde assistir e o resumo), marcar o que fez, o lembrete e "pedir à Ely" para mexer.
+ * 14/12: desenha pelo modelo — fichas (como antes), seções dobráveis com preço e total (Xbox:
+ * Baixar / Comprar / Fazer), checklist simples e etapas em linha do tempo. O modelo troca no topo.
+ * Plano feito sem o PC (`local`) mexe na fila do celular em vez do RPC.
  */
 
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -37,6 +42,10 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
   const [aberto, setAberto] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [lembrete, setLembrete] = useState<{ hora: string; dias: number[] } | null>(null);
+  const [escolhendoModelo, setEscolhendoModelo] = useState(false);
+  const [fechadas, setFechadas] = useState<Set<string>>(new Set());
+  const modelo = modeloDe(p);
+  const total$ = linhaDoTotal(p);
   const sobreposicao = useContext(SobreposicaoContext);
   useEffect(() => {
     sobreposicao?.mais();
@@ -53,11 +62,13 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
     void (i.feito ? haptica.leve() : haptica.sucesso());
     const otimista = { ...p, itens: p.itens.map((x) => (x.id === i.id ? { ...x, feito: !x.feito } : x)) };
     setP(otimista);
+    if (p.local) { mudarPlanoLocal(p.id, () => otimista); onMudou(otimista); return; }
     try { const r = await callRpc(pairing, 'planos.marcar', { plano: p.id, item: i.id, feito: !i.feito }); setP(r.plano); onMudou(r.plano); }
     catch (e) { setP(p); setErro(errMessage(e)); }
   }
   async function remover(i: ItemPlano) {
     if (!(await perguntar(`Tirar "${i.titulo}" do plano?`, 'Tirar'))) return;
+    if (p.local) { const n = mudarPlanoLocal(p.id, (x) => ({ ...x, itens: x.itens.filter((y) => y.id !== i.id) })); if (n) { setP(n); onMudou(n); } return; }
     try { const r = await callRpc(pairing, 'planos.removerItem', { plano: p.id, item: i.id }); setP(r.plano); onMudou(r.plano); }
     catch (e) { setErro(errMessage(e)); }
   }
@@ -67,9 +78,43 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
   }
   async function apagar() {
     if (!(await perguntar(`Apagar o plano "${p.titulo}"?`, 'Apagar'))) return;
+    if (p.local) { mudarPlanoLocal(p.id, () => null); onMudou(null); onClose(); return; }
     try { await callRpc(pairing, 'planos.apagar', { id: p.id }); onMudou(null); onClose(); }
     catch (e) { setErro(errMessage(e)); }
   }
+
+  async function trocarModelo(m: ModeloPlano) {
+    setEscolhendoModelo(false);
+    if (m === modelo) return;
+    void haptica.leve();
+    const otimista = { ...p, modelo: m };
+    setP(otimista);
+    if (p.local) { mudarPlanoLocal(p.id, () => otimista); onMudou(otimista); return; }
+    try { const r = await callRpc(pairing, 'planos.editar', { id: p.id, modelo: m }); setP(r.plano); onMudou(r.plano); }
+    catch (e) { setP(p); setErro(errMessage(e)); }
+  }
+
+  /** Caixa de marcar (as quatro formas usam). */
+  const caixa = (i: ItemPlano, tam = 30) => (
+    <Pressable onPress={() => void marcar(i)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: i.feito }} accessibilityLabel={i.titulo}
+      style={[styles.check, { width: tam, height: tam, borderRadius: tam / 2, borderColor: i.feito ? palette.primary : palette.textMuted, backgroundColor: i.feito ? palette.primary : 'transparent' }]}>
+      {i.feito && <Feather name="check" size={tam * 0.53} color={palette.onPrimary} />}
+    </Pressable>
+  );
+
+  /** Linha simples (checklist e seções): caixa, nome, preço; segurar tira; link abre. */
+  const linhaSimples = (i: ItemPlano, n: number) => {
+    const preco = precoDoItem(i);
+    return (
+      <Animated.View key={i.id} layout={LinearTransition} entering={FadeIn.delay(Math.min(n, 10) * 20)} style={[styles.linha, styles.linhaSimples, { opacity: i.feito ? 0.6 : 1 }]}>
+        {caixa(i, 26)}
+        <Pressable onPress={() => (i.link ? void Linking.openURL(i.link) : void marcar(i))} onLongPress={() => void remover(i)} style={{ flex: 1 }} accessibilityHint="Segure para tirar do plano">
+          <Text variant="body" style={i.feito ? { textDecorationLine: 'line-through' } : undefined}>{i.titulo}{i.link ? ' ↗' : ''}</Text>
+        </Pressable>
+        {preco ? <Text variant="label" color={i.precoEstimado && typeof i.preco !== 'number' ? palette.textMuted : palette.text}>{preco}</Text> : null}
+      </Animated.View>
+    );
+  };
 
   const fracao = total ? feitos / total : 0;
   return (
@@ -89,6 +134,10 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
         <View style={{ gap: 6 }}>
           <View style={styles.linha}>
             <Text variant="label" style={{ flex: 1 }}>{feitos} de {total}{total && feitos === total ? ' · completo 🎉' : ''}</Text>
+            <Pressable onPress={() => setEscolhendoModelo(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Modelo: ${ROTULO_MODELO[modelo]}. Toque para trocar`} style={[styles.pilula, { borderColor: palette.border }]}>
+              <Feather name={ICONE_MODELO[modelo] as 'layers'} size={13} color={palette.textMuted} />
+              <Text variant="caption" color={palette.textMuted}>{ROTULO_MODELO[modelo]}</Text>
+            </Pressable>
             <Pressable onPress={() => setLembrete(p.lembrete ?? { hora: '19:00', dias: [] })} hitSlop={8} accessibilityRole="button" style={[styles.pilula, { borderColor: palette.border }]}>
               <Feather name={p.lembrete ? 'bell' : 'bell-off'} size={13} color={p.lembrete ? palette.primary : palette.textMuted} />
               <Text variant="caption" color={p.lembrete ? palette.primary : palette.textMuted}>
@@ -100,9 +149,53 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
             <Animated.View layout={LinearTransition} style={[styles.barra, { width: `${Math.round(fracao * 100)}%`, backgroundColor: palette.primary }]} />
           </View>
         </View>
+        {total$ ? <Text variant="label" color={palette.primary}>{total$}</Text> : null}
+        {p.local ? <Text variant="caption" color={palette.textMuted}>☁︎ Feito sem o PC — sobe quando ele voltar.</Text> : null}
         {erro && <Text variant="caption" color={palette.error}>{erro}</Text>}
 
-        {p.itens.map((i, n) => {
+        {modelo === 'checklist' && <View style={[styles.cartao, { borderColor: palette.border, backgroundColor: palette.surface, borderRadius: tokens.radii.lg, paddingVertical: 4 }]}>{p.itens.map(linhaSimples)}</View>}
+
+        {modelo === 'secoes' && secoesDoPlano(p).map((sec) => {
+          const fechada = fechadas.has(sec.nome);
+          const feitas = sec.itens.filter((i) => i.feito).length;
+          const sub = sec.itens.reduce((n, i) => n + (typeof i.preco === 'number' ? i.preco : 0), 0);
+          return (
+            <Animated.View key={sec.nome} layout={LinearTransition} style={[styles.cartao, { borderColor: palette.border, backgroundColor: palette.surface, borderRadius: tokens.radii.lg, paddingVertical: 6 }]}>
+              <Pressable onPress={() => setFechadas((f) => { const n = new Set(f); if (n.has(sec.nome)) n.delete(sec.nome); else n.add(sec.nome); return n; })}
+                accessibilityRole="button" accessibilityState={{ expanded: !fechada }} style={[styles.linha, { minHeight: 40 }]}>
+                <Text variant="subheading" style={{ flex: 1 }}>{sec.nome}</Text>
+                {sub > 0 ? <Text variant="caption" color={palette.textMuted}>{precoDoItem({ id: '', titulo: '', feito: false, preco: sub })}</Text> : null}
+                <Text variant="caption" color={feitas === sec.itens.length ? palette.primary : palette.textMuted}>{feitas}/{sec.itens.length}</Text>
+                <Feather name={fechada ? 'chevron-down' : 'chevron-up'} size={18} color={palette.textMuted} />
+              </Pressable>
+              {!fechada && sec.itens.map(linhaSimples)}
+            </Animated.View>
+          );
+        })}
+
+        {modelo === 'etapas' && (
+          <View style={{ paddingLeft: 4 }}>
+            {p.itens.map((i, n) => {
+              const data = dataDaEtapa(i);
+              const ultima = n === p.itens.length - 1;
+              return (
+                <Animated.View key={i.id} layout={LinearTransition} entering={FadeIn.delay(Math.min(n, 10) * 25)} style={[styles.linha, { alignItems: 'flex-start', gap: 12 }]}>
+                  <View style={{ alignItems: 'center', alignSelf: 'stretch' }}>
+                    {caixa(i, 26)}
+                    {!ultima && <View style={{ flex: 1, width: 2, minHeight: 18, backgroundColor: i.feito ? palette.primary : palette.border, marginVertical: 2 }} />}
+                  </View>
+                  <Pressable onLongPress={() => void remover(i)} style={{ flex: 1, paddingBottom: ultima ? 0 : 14, gap: 2, opacity: i.feito ? 0.6 : 1 }} accessibilityHint="Segure para tirar do plano">
+                    <Text variant="body" style={i.feito ? { textDecorationLine: 'line-through' } : undefined}>{i.titulo}</Text>
+                    {data ? <Text variant="caption" color={data.atrasada ? palette.error : palette.textMuted}>{data.atrasada ? `atrasada · ${data.texto}` : data.texto}</Text> : null}
+                    {i.resumo ? <Text variant="caption" color={palette.textMuted}>{i.resumo}</Text> : null}
+                  </Pressable>
+                </Animated.View>
+              );
+            })}
+          </View>
+        )}
+
+        {modelo === 'fichas' && p.itens.map((i, n) => {
           const abertoAqui = aberto === i.id;
           const campos = Object.entries(i.campos ?? {});
           const etiquetas = campos.filter(([k]) => ETIQUETAS.has(k));
@@ -157,6 +250,25 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
         </Pressable>
       </ScrollView>
 
+      <GlassModal title="Como mostrar o plano" visible={escolhendoModelo} onClose={() => setEscolhendoModelo(false)}>
+        <View style={{ gap: 8 }}>
+          {MODELOS.map((m) => {
+            const on = m === modelo;
+            const dica = { fichas: 'Cada item com detalhes (filmes, livros, jogos)', secoes: 'Grupos dobráveis com preço e total', checklist: 'Lista simples de marcar', etapas: 'Passo a passo com datas' }[m];
+            return (
+              <Pressable key={m} onPress={() => void trocarModelo(m)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                style={[styles.linha, styles.opcao, { borderColor: on ? palette.primary : palette.border, backgroundColor: on ? palette.primarySoft : 'transparent', borderRadius: tokens.radii.md }]}>
+                <Feather name={ICONE_MODELO[m] as 'layers'} size={18} color={on ? palette.primary : palette.textMuted} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="label" color={on ? palette.primary : palette.text}>{ROTULO_MODELO[m]}</Text>
+                  <Text variant="caption" color={palette.textMuted}>{dica}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </GlassModal>
+
       <GlassModal title="Lembrete do plano" visible={lembrete !== null} onClose={() => setLembrete(null)}>
         {lembrete && (
           <View style={{ gap: tokens.spacing.md }}>
@@ -193,6 +305,8 @@ const styles = StyleSheet.create({
   trilho: { height: 4, borderRadius: 2, overflow: 'hidden' },
   barra: { height: 4, borderRadius: 2 },
   cartao: { padding: 12, borderWidth: StyleSheet.hairlineWidth },
+  linhaSimples: { minHeight: 44, paddingVertical: 4 },
+  opcao: { padding: 12, borderWidth: 1 },
   check: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   etiqueta: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
   pedir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed' },

@@ -8,7 +8,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { Pairing } from '../lib/pairing';
 import { useKeyboard } from '../lib/useKeyboard';
 import { haptica } from '../lib/haptica';
-import { CanalInput, ModoCanal } from '../lib/inputCanal';
+import { CanalInput, ModoCanal, QuadroVivo } from '../lib/inputCanal';
 import {
   acelerar, diffTexto, EventoInput, gestoTresDedos, passoInercia,
   SENSIBILIDADE_MAX, SENSIBILIDADE_MIN, SENSIBILIDADE_PADRAO,
@@ -17,6 +17,7 @@ import { useTheme } from '../theme';
 import { Text, FundoVidro } from '../components/ui';
 import { BarraMidia } from '../components/BarraMidia';
 import { QuadroDaPrevia } from '../components/pc/QuadroDaPrevia';
+import { QuadroAoVivo } from '../components/pc/QuadroAoVivo';
 import type { Previa } from '../components/pc/usePrevia';
 
 /**
@@ -98,13 +99,33 @@ export default function TrackpadFullscreen({
 
   // ── canal ──
   const canal = useRef<CanalInput | null>(null);
+  // 14/12: a tela ao vivo (PC 2.78+): quadros a ~12/s com o cursor, só com o trackpad aberto.
+  const [vivo, setVivo] = useState<{ uri: string; w: number; h: number } | null>(null);
+  const [rtt, setRtt] = useState<number | null>(null);
+  const cx = useSharedValue(0.5), cy = useSharedValue(0.5);
+  const telaPx = useRef({ w: 1920, h: 1080 });
+  const ultimoLocal = useRef(0);
+  const rttRef = useRef(80);
   useEffect(() => {
     if (!visible) return;
-    const c = new CanalInput(pairing, setModo);
+    const c = new CanalInput(pairing, (m) => { setModo(m); if (m === 'ws') c.aoVivo(true); });
+    c.aoQuadro = (q: QuadroVivo & { tela?: { w: number; h: number } }) => {
+      if (q.tela?.w) telaPx.current = q.tela;
+      setVivo({ uri: `data:image/jpeg;base64,${q.jpeg}`, w: q.w, h: q.h });
+      corrigirCursor(q.cursor.x, q.cursor.y);
+    };
+    c.aoCursor = (x, y) => corrigirCursor(x, y);
+    c.aoRtt = (ms) => { rttRef.current = ms; setRtt(ms); };
     canal.current = c;
     c.abrir();
-    return () => { c.fechar(); canal.current = null; };
+    return () => { c.fechar(); canal.current = null; setVivo(null); setRtt(null); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, pairing]);
+  /** A posição do PC chega com atraso: logo depois de um movimento do dedo, a prevista vale. */
+  function corrigirCursor(x: number, y: number) {
+    if (Date.now() - ultimoLocal.current < rttRef.current + 80) return;
+    cx.value = x; cy.value = y;
+  }
   const enviar = useCallback((e: EventoInput) => { canal.current?.enviar(e); }, []);
 
   // ── ajustes salvos ──
@@ -140,6 +161,10 @@ export default function TrackpadFullscreen({
     ultimoMov.current = agora;
     const [x, y] = acelerar(dx, dy, dt, ajustesRef.current.sensibilidade);
     enviar(['m', x, y]);
+    // 14/12: o cursor da tela ao vivo anda já, sem esperar o PC.
+    ultimoLocal.current = agora;
+    cx.value = Math.min(1, Math.max(0, cx.value + x / telaPx.current.w));
+    cy.value = Math.min(1, Math.max(0, cy.value + y / telaPx.current.h));
   };
 
   // ── rolar (2 dedos) com inércia ──
@@ -243,7 +268,7 @@ export default function TrackpadFullscreen({
               <Text variant="subheading">Trackpad</Text>
               <View style={[styles.ponto, { backgroundColor: modo === 'ws' ? palette.success : modo === 'http' ? palette.primary : palette.textMuted }]} />
               <Text variant="caption" color={palette.textMuted}>
-                {modo === 'ws' ? 'direto' : modo === 'http' ? 'modo compatível' : 'conectando…'}
+                {modo === 'ws' ? `direto${rtt !== null ? ` · ${rtt} ms` : ''}${vivo ? ' · ao vivo' : ''}` : modo === 'http' ? 'modo compatível' : 'conectando…'}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 18 }}>
@@ -275,10 +300,10 @@ export default function TrackpadFullscreen({
 
           {/* 09/12: a tela do PC numa faixa em cima (~1/3), colada no trackpad. Some com o teclado
               aberto, para sobrar lugar. Tocar nela abre a prévia em tela cheia. */}
-          {previa && !keyboard.visible && (
+          {(previa || vivo) && !keyboard.visible && (
             <Pressable onPress={aoExpandirPrevia} accessibilityRole="button" accessibilityLabel="Abrir a prévia em tela cheia"
               style={{ height: Math.round(altTela * 0.3), marginHorizontal: tokens.spacing.lg, marginBottom: 8, borderRadius: tokens.radii.lg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: palette.glassBorder }}>
-              <QuadroDaPrevia previa={previa} encher compacto />
+              {vivo ? <QuadroAoVivo uri={vivo.uri} w={vivo.w} h={vivo.h} cx={cx} cy={cy} /> : previa ? <QuadroDaPrevia previa={previa} encher compacto /> : null}
               <View pointerEvents="none" style={styles.selo}>
                 <Feather name="maximize-2" size={12} color="#fff" />
               </View>

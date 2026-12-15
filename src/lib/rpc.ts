@@ -24,6 +24,7 @@ export type RpcMethod =
   | 'planos.mover'
   | 'planos.removerItem'
   | 'planos.editar'
+  | 'planos.editarItem'
   | 'planos.apagar'
   | 'planos.criar'
   | 'presenca.agora'
@@ -542,12 +543,20 @@ export type Tarefa = {
 };
 
 /** 01/12: um plano (services/planos.ts no PC). */
-export type ItemPlano = { id: string; titulo: string; feito: boolean; feitoEm?: number; resumo?: string; campos?: Record<string, string>; link?: string; prazo?: number };
+export type ItemPlano = { id: string; titulo: string; feito: boolean; feitoEm?: number; resumo?: string; campos?: Record<string, string>; link?: string; prazo?: number; /** 14/12: seção (modelo secoes), preço em R$ e a faixa pesquisada. */ secao?: string; preco?: number; precoEstimado?: string };
+/** 14/12: como o plano se desenha. */
+export type ModeloPlano = 'fichas' | 'secoes' | 'checklist' | 'etapas';
 export type Plano = {
   id: string; titulo: string; tipo: 'filmes' | 'series' | 'livros' | 'compras' | 'estudo' | 'trabalho' | 'evento' | 'geral'; emoji: string;
   descricao?: string; itens: ItemPlano[]; prazo?: number; lembrete?: { hora: string; dias: number[] }; criadoEm: number; atualizadoEm: number; arquivado?: boolean;
   /** A pesquisa estava sem cota: as fichas chegam depois. */
   pendente?: { pedido: string };
+  /** 14/12: sem campo = fichas (os planos antigos). */
+  modelo?: ModeloPlano;
+  /** 14/12: preços esperando a pesquisa. */
+  precosPendentes?: number;
+  /** 14/12: criado no celular sem o PC; sobe quando ele voltar. */
+  local?: boolean;
 };
 /** 01/12: "o que a Ely notou" (services/presenca.ts no PC). */
 export type Notado = { id: string; tipo: 'mensagem' | 'plano' | 'pc' | 'retomar'; titulo: string; texto: string; em: number; acao?: { rotulo: string; pedido: string } };
@@ -625,6 +634,7 @@ export type RpcResults = {
   'planos.mover': { plano: Plano };
   'planos.removerItem': { plano: Plano };
   'planos.editar': { plano: Plano };
+  'planos.editarItem': { plano: Plano };
   'planos.apagar': { ok: boolean };
   'planos.criar': { mensagem: string; planos: Plano[] };
   'presenca.agora': { notados: Notado[] };

@@ -381,6 +381,12 @@ export async function responderSozinha(texto: string, historico: Fala[], aoTexto
     const ok = await agendarLembreteLocal(lembrete);
     return { texto: ok ? fraseDoLembrete(lembrete) : 'Não consegui agendar: o ELYSIUM está sem permissão de notificação no celular.', provedor: 'local' };
   }
+  // 14/12: "bota no Hoje…" sem o PC: o plano fica no celular e sobe quando ele voltar (lib/planoLocal.ts).
+  const { pedePlano, criarPlanoLocal } = await import('./planoLocal');
+  if (pedePlano(texto)) {
+    const frase = await criarPlanoLocal(texto, historico.filter((f) => f.de === 'me').slice(-3).map((f) => f.texto)).catch(() => null);
+    if (frase) return { texto: frase, provedor: 'local' };
+  }
   if (pedeOPc(texto)) return { texto: 'O PC está desligado ou fora de alcance agora, então não consigo mexer nele. Se quiser, toque em "Abrir ELYSIUM no PC" na Início, ou eu guardo o pedido para quando ele voltar.', provedor: 'local' };
 
   const c = await lerChaves();
@@ -403,6 +409,19 @@ export async function responderSozinha(texto: string, historico: Fala[], aoTexto
   } catch (e) {
     throw new Error(fraseDoErro(e));
   }
+}
+
+/** 14/12: um pedido "cru" (sem persona, sem histórico) aos provedores do celular — o plano feito sem o PC usa. */
+export async function gerarSozinha(prompt: string, sinal?: AbortSignal): Promise<string> {
+  const c = await lerChaves();
+  const msgs: Mensagem[] = [{ role: 'user', content: prompt }];
+  const corredores = ordemDosProvedores(c, false).map((p) => ({
+    nome: p,
+    rodar: p === 'gemini' ? corredorGemini(c.gemini!, '', [], prompt, false)
+      : p === 'groq' ? corredorOpenAI('https://api.groq.com/openai/v1/chat/completions', c.groq!, async () => 'openai/gpt-oss-120b', msgs, { reasoning_effort: 'low' })
+        : corredorOpenAI('https://openrouter.ai/api/v1/chat/completions', c.openrouter!, modeloOpenRouter, msgs, {}, { 'X-Title': 'ELYSIUM' }),
+  }));
+  return (await correr(corredores, () => {}, { sinal, prazo: 25_000 })).texto;
 }
 
 /** O erro dos provedores em português (e nunca um TypeError, que o Chat trataria como "PC fora"). Pura. */
