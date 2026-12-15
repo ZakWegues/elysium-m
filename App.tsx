@@ -389,6 +389,8 @@ function AppInner() {
     void subirLembretesLocais(pairing).catch(() => {});
     // 14/12: planos montados sem o PC sobem também.
     void import('./src/lib/planoLocal').then((m) => m.subirPlanosLocais(pairing)).catch(() => {});
+    // 16/12: o que mudou no Hoje sem internet (marcar, tirar, pôr, concluir…) sobe e a cópia se atualiza.
+    void import('./src/lib/hojeOffline').then((m) => m.sincronizarHoje(pairing)).catch(() => {});
     (async () => {
       const pending = await listQueue();
       if (cancelled || pending.length === 0) return;

@@ -581,6 +581,10 @@
       "destructive": false
     },
     {
+      "method": "planos.adicionarItem",
+      "destructive": false
+    },
+    {
       "method": "planos.apagar",
       "destructive": false
     },

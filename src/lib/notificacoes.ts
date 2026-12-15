@@ -193,7 +193,9 @@ export async function receberEntrega(e: Entrega, pairing?: Pairing | null): Prom
   const vistas = await lerLista(CHAVE_VISTAS());
   if (!vistas.includes(e.id)) {
     const espelhados = e.tipo === 'lembrete' && e.ref ? await lerLista(CHAVE_ESPELHADOS()) : [];
-    if (!(e.ref && espelhados.includes(e.ref)) && deAbrir !== 'aberta' && deAbrir !== 'velha') await mostrarEntrega(e);
+    // 16/12: o lembrete do plano já tocou pelo agendamento do próprio celular — não toca de novo.
+    const doPlano = e.ref?.startsWith('plano:') ? await import('./lembretePlano').then(async (m) => m.jaTocouAqui(await m.lembretesAgendados(), e.ref, e.em ?? Date.now())).catch(() => false) : false;
+    if (!(e.ref && espelhados.includes(e.ref)) && !doPlano && deAbrir !== 'aberta' && deAbrir !== 'velha') await mostrarEntrega(e);
     vistas.push(e.id);
     await gravarLista(CHAVE_VISTAS(), vistas.slice(-MAX_VISTAS));
   }

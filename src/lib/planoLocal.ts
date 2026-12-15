@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import type { Pairing } from './pairing';
 import { callRpc, type ItemPlano, type ModeloPlano, type Plano } from './rpc';
-import { linhaDoTotal, MODELOS, precoDe, ROTULO_MODELO, secoesDoPlano } from './planos';
+import { linhaDoTotal, MODELOS, pistaDeSecao, precoDe, ROTULO_MODELO, secoesDoPlano, secoesSugeridas, tirarPreco } from './planos';
 
 /**
  * 14/12 — o plano feito sem o PC. "Bota no Hoje: Xbox, com baixar, comprar e fazer" com o PC
@@ -85,6 +85,39 @@ export async function criarPlanoLocal(texto: string, antes: string[] = []): Prom
   };
   gravar([...lista, p]);
   return fraseDoPlanoLocal(p);
+}
+
+/**
+ * 16/12 — plano escrito à mão (sem internet a Ely não monta): um item por linha (ou vírgula), preço
+ * dito vira preço, e sem modelo escolhido vira Seções quando os itens são de naturezas diferentes. Pura.
+ */
+export function montarPlanoAMao(titulo: string, texto: string, modelo?: ModeloPlano | ''): { titulo: string; modelo: ModeloPlano; itens: Omit<ItemPlano, 'id' | 'feito'>[] } | null {
+  const linhas = texto.split(/\n|,(?!\d)|;/).map((l) => l.replace(/^\s*[-•*\d.)]+\s*/, '').trim()).filter(Boolean).slice(0, 60);
+  if (!linhas.length) return null;
+  const crus = linhas.map((l) => {
+    const preco = precoDe(l);
+    const nome = tirarPreco(l).slice(0, 120);
+    return { titulo: nome, ...(preco !== null ? { preco } : {}) };
+  });
+  const naturezas = new Set(crus.map((i) => pistaDeSecao(i)).filter(Boolean));
+  const m: ModeloPlano = modelo || (naturezas.size >= 2 ? 'secoes' : 'checklist');
+  const secoes = m === 'secoes' ? secoesSugeridas(crus) : [];
+  const itens = crus.map((i, k) => (m === 'secoes' ? { ...i, secao: secoes[k] } : i));
+  return { titulo: titulo.trim().slice(0, 60) || linhas[0].slice(0, 60), modelo: m, itens };
+}
+
+/** Guarda o plano escrito à mão (sobe para o PC quando ele voltar, como o da Ely do celular). */
+export function criarPlanoAMao(titulo: string, texto: string, modelo?: ModeloPlano | ''): Plano | null {
+  const lido = montarPlanoAMao(titulo, texto, modelo);
+  if (!lido) return null;
+  const agora = Date.now();
+  const p: Guardado = {
+    id: `local-${agora.toString(36)}`, titulo: lido.titulo, tipo: 'geral', emoji: lido.modelo === 'secoes' ? '🗂️' : lido.modelo === 'etapas' ? '🪜' : lido.modelo === 'fichas' ? '🎬' : '✅',
+    modelo: lido.modelo, itens: lido.itens.map((i, n) => ({ ...i, id: `l${n}`, feito: false })), criadoEm: agora, atualizadoEm: agora, local: true,
+    pedido: `${lido.titulo}: ${lido.itens.map((i) => i.titulo).join(', ')}`,
+  };
+  gravar([...lista, p]);
+  return p;
 }
 
 /** Marcar, trocar o modelo ou tirar item de um plano local (o PlanoScreen chama no lugar do RPC). */

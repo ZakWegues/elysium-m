@@ -7,6 +7,8 @@ import { Pairing } from '../lib/pairing';
 import { callRpc, ItemPlano, ModeloPlano, Plano } from '../lib/rpc';
 import { comModelo, dataDaEtapa, ICONE_MODELO, linhaDoTotal, modeloDe, MODELOS, precoDe, precoDoItem, ROTULO_MODELO, secoesDoPlano } from '../lib/planos';
 import { mudarPlanoLocal } from '../lib/planoLocal';
+import { mudarHoje, useHoje } from '../lib/hojeOffline';
+import { secoesSugeridas, tirarPreco } from '../lib/planos';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { useTheme } from '../theme';
@@ -38,7 +40,11 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
 }) {
   const { palette, tokens } = useTheme();
   const insets = useSafeAreaInsets();
-  const [p, setP] = useState(inicial);
+  const [pLocal, setP] = useState(inicial);
+  // 16/12: plano do PC mora na cópia do Hoje (muda pela fila, com ou sem internet); o feito sem o PC, na fila de planos locais.
+  const doHoje = useHoje().copia.planos?.find((x) => x.id === inicial.id);
+  const p = inicial.local ? pLocal : doHoje ?? pLocal;
+  const [novoItem, setNovoItem] = useState('');
   const [aberto, setAberto] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [lembrete, setLembrete] = useState<{ hora: string; dias: number[] } | null>(null);
@@ -66,24 +72,27 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
     const otimista = { ...p, itens: p.itens.map((x) => (x.id === i.id ? { ...x, feito: !x.feito } : x)) };
     setP(otimista);
     if (p.local) { mudarPlanoLocal(p.id, () => otimista); onMudou(otimista); return; }
-    try { const r = await callRpc(pairing, 'planos.marcar', { plano: p.id, item: i.id, feito: !i.feito }); setP(r.plano); onMudou(r.plano); }
+    try { await mudarHoje(pairing, 'planos.marcar', { plano: p.id, item: i.id, feito: !i.feito }); }
     catch (e) { setP(p); setErro(errMessage(e)); }
   }
   async function remover(i: ItemPlano) {
     if (!(await perguntar(`Tirar "${i.titulo}" do plano?`, 'Tirar'))) return;
     if (p.local) { const n = mudarPlanoLocal(p.id, (x) => ({ ...x, itens: x.itens.filter((y) => y.id !== i.id) })); if (n) { setP(n); onMudou(n); } return; }
-    try { const r = await callRpc(pairing, 'planos.removerItem', { plano: p.id, item: i.id }); setP(r.plano); onMudou(r.plano); }
+    try { await mudarHoje(pairing, 'planos.removerItem', { plano: p.id, item: i.id }); }
     catch (e) { setErro(errMessage(e)); }
   }
   async function salvarLembrete(l: { hora: string; dias: number[] } | null) {
-    try { const r = await callRpc(pairing, 'planos.editar', { id: p.id, lembrete: l }); setP(r.plano); onMudou(r.plano); setLembrete(null); }
+    if (p.local) { setLembrete(null); return; }
+    setLembrete(null);
+    try { await mudarHoje(pairing, 'planos.editar', { id: p.id, lembrete: l }); }
     catch (e) { setErro(errMessage(e)); }
   }
   async function apagar() {
     if (!(await perguntar(`Apagar o plano "${p.titulo}"?`, 'Apagar'))) return;
     if (p.local) { mudarPlanoLocal(p.id, () => null); onMudou(null); onClose(); return; }
-    try { await callRpc(pairing, 'planos.apagar', { id: p.id }); onMudou(null); onClose(); }
-    catch (e) { setErro(errMessage(e)); }
+    onClose();
+    try { await mudarHoje(pairing, 'planos.apagar', { id: p.id }); onMudou(null); }
+    catch (e) { Alert.alert('Não deu para apagar', errMessage(e)); }
   }
 
   async function trocarModelo(m: ModeloPlano) {
@@ -94,12 +103,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
     const otimista = comModelo(p, m);
     setP(otimista);
     if (p.local) { mudarPlanoLocal(p.id, () => otimista); onMudou(otimista); return; }
-    try {
-      const r = await callRpc(pairing, 'planos.editar', { id: p.id, modelo: m });
-      // PC antigo ignora o modelo e devolve o plano como estava: avisa em vez de voltar calado.
-      if ((r.plano.modelo ?? 'fichas') !== m) { setP(p); setErro('O PC está numa versão antiga e não troca o modelo. Atualize o PC (aviso no topo do Hoje).'); return; }
-      setP(r.plano); onMudou(r.plano);
-    }
+    try { await mudarHoje(pairing, 'planos.editar', { id: p.id, modelo: m }); }
     catch (e) { setP(p); setErro(errMessage(e)); }
   }
 
@@ -110,8 +114,26 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
     const otimista = { ...p, itens: p.itens.map((x) => (x.id === i.id ? { ...x, ...m, ...(m.preco === null ? { preco: undefined, precoEstimado: undefined } : m.preco !== undefined ? { precoEstimado: undefined } : {}) } as ItemPlano : x)) };
     setP(otimista);
     if (p.local) { mudarPlanoLocal(p.id, () => otimista); onMudou(otimista); return; }
-    try { const r = await callRpc(pairing, 'planos.editarItem', { plano: p.id, item: i.id, ...m }); setP(r.plano); onMudou(r.plano); }
+    try { await mudarHoje(pairing, 'planos.editarItem', { plano: p.id, item: i.id, ...m }); }
     catch (e) { setP(p); setErro(errMessage(e)); }
+  }
+
+  /** 16/12: pôr um item à mão ("+ Adicionar"), com ou sem internet; em seções, cai na seção pelo nome. */
+  async function adicionar() {
+    const dito = novoItem.trim();
+    if (!dito) return;
+    const titulo = tirarPreco(dito);
+    setNovoItem('');
+    void haptica.leve();
+    const secao = modelo === 'secoes' ? secoesSugeridas([...p.itens, { titulo }], p.tipo).at(-1) : undefined;
+    const precoDito = precoDe(dito);
+    if (p.local) {
+      const n = mudarPlanoLocal(p.id, (x) => ({ ...x, itens: [...x.itens, { id: `l-${Date.now().toString(36)}`, titulo, feito: false, ...(secao ? { secao } : {}), ...(precoDito !== null ? { preco: precoDito } : {}) }] }));
+      if (n) { setP(n); onMudou(n); }
+      return;
+    }
+    try { await mudarHoje(pairing, 'planos.adicionarItem', { plano: p.id, titulo, ...(secao ? { secao } : {}), ...(precoDito !== null ? { preco: precoDito } : {}) }); }
+    catch (e) { setErro(errMessage(e)); }
   }
   function salvarEdicao() {
     if (!menu || !editando) return;
@@ -270,6 +292,13 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
             </Animated.View>
           );
         })}
+
+        <View style={[styles.pedir, { borderColor: palette.border, borderRadius: tokens.radii.lg, paddingVertical: 0 }]}>
+          <Feather name="plus" size={16} color={palette.primary} />
+          <TextInput value={novoItem} onChangeText={setNovoItem} onSubmitEditing={() => void adicionar()} returnKeyType="done" blurOnSubmit={false}
+            placeholder="Adicionar item" placeholderTextColor={palette.textMuted} accessibilityLabel="Adicionar item ao plano"
+            style={{ flex: 1, color: palette.text, paddingVertical: 12, fontSize: 15 }} />
+        </View>
 
         <Pressable onPress={() => onPedir(`no plano ${p.titulo}, `)} accessibilityRole="button" style={[styles.pedir, { borderColor: palette.border, borderRadius: tokens.radii.lg }]}>
           <Feather name="message-circle" size={16} color={palette.primary} />

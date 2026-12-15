@@ -82,6 +82,12 @@ export function precoDe(t: unknown): number | null {
  * 15/12: a seção que o nome indica (igual ao PC, `planos.ts`), ou null se não diz nada ("Series 360").
  * Serviço com preço (a limpeza de R$100) é de fazer, não de comprar.
  */
+/** 16/12: o nome sem o preço dito ("pendrive R$ 30" → "pendrive"). Pura. */
+export function tirarPreco(t: string): string {
+  const n = t.replace(/[\s,–—-]*(por |uns |umas |de )?R\$\s*\d+(?:[.,]\d{1,2})?(\s*reais)?/i, '').replace(/\s+(por |uns |umas )?\d+(?:[.,]\d{1,2})?\s*reais\b/i, '').trim();
+  return n || t.trim();
+}
+
 export function pistaDeSecao(i: Pick<ItemPlano, 'titulo' | 'preco'>): string | null {
   const t = i.titulo.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   if (/\b(baix\w*|download|instal\w*|tema|app|aplicativo|jogo|rom|iso|god'?s?|loja|emulador|mod|patch|atualiza\w*|orbita|xcloud)\b/.test(t)) return 'Baixar';

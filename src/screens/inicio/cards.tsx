@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import { carregarHojeOffline, mudarHoje, useHoje } from '../../lib/hojeOffline';
 import { callRpc, Clima, DiskEntry, EstadoFoco, ItemSaude, Lista as ListaPc, PowerOperation, Reminder, Sugestao, TimerPc } from '../../lib/rpc';
 import type { Pairing } from '../../lib/pairing';
 import { confirmDestructive } from '../../lib/confirm';
@@ -257,15 +258,19 @@ function Lista({
   );
 }
 
-function Listas({ listas, pairing, recarregar }: { listas: ListaPc[] | null; pairing: Pairing; recarregar: () => void }) {
+function Listas({ listas: doPc, pairing, recarregar }: { listas: ListaPc[] | null; pairing: Pairing; recarregar: () => void }) {
   const { palette, tokens } = useTheme();
   const [novo, setNovo] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // 16/12: as listas também ficam no celular — marcar, tirar e pôr funcionam sem internet (sobem depois).
+  useEffect(() => { void carregarHojeOffline(); }, []);
+  const listas = useHoje().copia.listas ?? doPc;
   if (!listas) return <Text variant="caption" color={palette.textMuted}>O PC não respondeu (ou é anterior à 1.8.0).</Text>;
   const alvo = listas[0]?.nome ?? 'Compras';
   async function agir(fn: () => Promise<unknown>) {
-    setOcupado(true);
-    try { await fn(); haptica.leve(); } catch (e) { Alert.alert('Listas', errMessage(e)); }
+    // Já aparece na hora (a cópia muda antes de subir): nada de travar a lista esperando o PC.
+    haptica.leve();
+    try { await fn(); } catch (e) { Alert.alert('Listas', errMessage(e)); }
     finally { setOcupado(false); recarregar(); }
   }
   return (
@@ -276,11 +281,11 @@ function Listas({ listas, pairing, recarregar }: { listas: ListaPc[] | null; pai
           <Text variant="label">{l.nome} <Text variant="caption" color={palette.textMuted}>· {l.itens.filter(i => !i.feito).length} pendente(s)</Text></Text>
           {[...l.itens].sort((a, b) => Number(a.feito) - Number(b.feito)).slice(0, 10).map(i => (
             <View key={i.id} style={styles.linhaSaude}>
-              <Pressable hitSlop={6} disabled={ocupado} onPress={() => agir(() => callRpc(pairing, 'listas.toggle', { listaId: l.id, itemId: i.id, feito: !i.feito }))}>
+              <Pressable hitSlop={6} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.toggle', { listaId: l.id, itemId: i.id, feito: !i.feito }))}>
                 <Feather name={i.feito ? 'check-square' : 'square'} size={18} color={i.feito ? palette.success : palette.textMuted} />
               </Pressable>
               <Text variant="body" style={{ flex: 1, textDecorationLine: i.feito ? 'line-through' : 'none', opacity: i.feito ? 0.55 : 1 }}>{i.texto}</Text>
-              <Pressable accessibilityLabel="Tirar o item da lista" accessibilityRole="button" hitSlop={6} disabled={ocupado} onPress={() => agir(() => callRpc(pairing, 'listas.remove', { listaId: l.id, itemId: i.id }))}>
+              <Pressable accessibilityLabel="Tirar o item da lista" accessibilityRole="button" hitSlop={6} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.remove', { listaId: l.id, itemId: i.id }))}>
                 <Feather name="x" size={15} color={palette.textMuted} />
               </Pressable>
             </View>
@@ -293,7 +298,7 @@ function Listas({ listas, pairing, recarregar }: { listas: ListaPc[] | null; pai
           onChangeText={setNovo}
           placeholder={`Pôr em ${alvo}… (vírgula separa)`}
           placeholderTextColor={palette.textMuted}
-          onSubmitEditing={() => { const t = novo.trim(); if (!t) return; setNovo(''); agir(() => callRpc(pairing, 'listas.add', { lista: alvo, texto: t })); }}
+          onSubmitEditing={() => { const t = novo.trim(); if (!t) return; setNovo(''); agir(() => mudarHoje(pairing, 'listas.add', { lista: alvo, texto: t })); }}
           returnKeyType="done"
           style={{ flex: 1, color: palette.text, paddingVertical: 8, fontSize: 14 }}
         />

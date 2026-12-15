@@ -17,7 +17,9 @@ import { useAbaAtiva, useAoReativar, useAVista } from '../components/AbaViva';
 import TarefasScreen from './TarefasScreen';
 import PlanoScreen from './PlanoScreen';
 import AvisoPcNovo from '../components/AvisoPcNovo';
-import { usePlanosLocais } from '../lib/planoLocal';
+import { criarPlanoAMao, usePlanosLocais } from '../lib/planoLocal';
+import { carregarHojeOffline, copiaDoHoje, mudarHoje, sincronizarHoje, useHoje } from '../lib/hojeOffline';
+import SincroniaDoHoje from '../components/SincroniaDoHoje';
 import { linhaDoTotal, MODELOS, ROTULO_MODELO } from '../lib/planos';
 import type { ModeloPlano } from '../lib/rpc';
 import { atrasada, quandoTarefa } from '../lib/tarefasUi';
@@ -47,8 +49,10 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
   const folgaTopo = useFolgaDoTopo();
   const aoRolar = useRolagemDaBarra();
   const { width: largura, height: altura } = useWindowDimensions();
-  const [painel, setPainel] = useState<PainelHoje | null>(null);
-  const [planos, setPlanos] = useState<Plano[] | null>(null);
+  // 16/12: o Hoje mora numa cópia no celular (aparece sem internet) e as mudanças vão por uma fila.
+  const hoje$ = useHoje();
+  const painel: PainelHoje | null = hoje$.copia.painel;
+  const planos: Plano[] | null = hoje$.copia.planos;
   // 14/12: planos montados sem o PC (sobem quando ele voltar) aparecem junto.
   const locais = usePlanosLocais();
   const listaPlanos = locais.length ? [...locais, ...(planos ?? [])] : planos;
@@ -72,24 +76,23 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
     if (!pedidoPlano) return;
     const local = locais.find((x) => x.id === pedidoPlano.id);
     if (local) { setPlanoAberto(local); return; }
-    void callRpc(pairing, 'planos.listar', {}, { timeoutMs: 15000 }).then((r) => {
-      setPlanos(r.planos);
-      const p = r.planos.find((x) => x.id === pedidoPlano.id);
+    const ja = copiaDoHoje().planos?.find((x) => x.id === pedidoPlano.id);
+    if (ja) { setPlanoAberto(ja); return; }
+    void sincronizarHoje(pairing).then(() => {
+      const p = copiaDoHoje().planos?.find((x) => x.id === pedidoPlano.id);
       if (p) setPlanoAberto(p);
-    }).catch(() => {});
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pedidoPlano]);
 
   const carregar = useCallback(async () => {
-    const [p, pl, no] = await Promise.allSettled([
-      callRpc(pairing, 'hoje.painel', {}, { timeoutMs: 15000 }),
-      callRpc(pairing, 'planos.listar', {}, { timeoutMs: 15000 }),
+    await carregarHojeOffline();
+    // A fila sobe primeiro e depois relê tudo; sem o PC a cópia continua na tela.
+    const [ok, no] = await Promise.allSettled([
+      sincronizarHoje(pairing),
       callRpc(pairing, 'presenca.agora', {}, { timeoutMs: 15000 }),
     ]);
-    if (p.status === 'fulfilled') { setPainel(p.value); setErro(null); }
-    else setErro(`Não consegui falar com o PC: ${errMessage(p.reason)}`);
-    // PC antigo (sem planos/presença): as seções só não aparecem.
-    if (pl.status === 'fulfilled') setPlanos(pl.value.planos);
+    setErro(ok.status === 'fulfilled' && ok.value ? null : 'sem conexão');
     if (no.status === 'fulfilled') setNotados(no.value.notados);
     void callRpc(pairing, 'weather.now', {}, { timeoutMs: 10000 }).then((c) => setClima(c && typeof c.temperatura === 'number' ? c : null)).catch(() => {});
     void lerMusicaDoPc();
@@ -124,26 +127,21 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
 
   async function marcarHabito(h: Habito) {
     void haptica.medio();
-    setPainel((p) => p && { ...p, habitos: p.habitos.map((x) => (x.id === h.id ? { ...x, feitoHoje: !x.feitoHoje } : x)) });
-    try {
-      const r = await callRpc(pairing, 'habitos.marcar', { id: h.id, feito: !h.feitoHoje });
-      if (!h.feitoHoje) {
-        void haptica.sucesso();
-        estourarNoToque();
-        const outros = (painel?.habitos ?? []).filter((x) => x.valeHoje && x.id !== h.id);
-        if (outros.length && outros.every((x) => x.feitoHoje)) setTimeout(() => fogos(largura, altura), 250);
-      }
-      setPainel((p) => p && { ...p, habitos: p.habitos.map((x) => (x.id === h.id ? r.habito : x)) });
-    } catch (e) { Alert.alert('Não deu para marcar', errMessage(e)); void carregar(); }
+    if (!h.feitoHoje) {
+      void haptica.sucesso();
+      estourarNoToque();
+      const outros = (painel?.habitos ?? []).filter((x) => x.valeHoje && x.id !== h.id);
+      if (outros.length && outros.every((x) => x.feitoHoje)) setTimeout(() => fogos(largura, altura), 250);
+    }
+    try { await mudarHoje(pairing, 'habitos.marcar', { id: h.id, feito: !h.feitoHoje }); }
+    catch (e) { Alert.alert('Não deu para marcar', errMessage(e)); }
   }
 
   async function concluir(t: Tarefa) {
     void haptica.sucesso();
     estourarNoToque();
-    setPainel((p) => p && { ...p, tarefas: p.tarefas?.map((x) => (x.id === t.id ? { ...x, feita: true } : x)) });
-    try { await callRpc(pairing, 'tarefas.concluir', { id: t.id }); }
+    try { await mudarHoje(pairing, 'tarefas.concluir', { id: t.id }); }
     catch (e) { Alert.alert('Não deu para concluir', errMessage(e)); }
-    void carregar();
   }
 
   async function dispensar(n: Notado) {
@@ -177,16 +175,16 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
       >
         {!painel && !erro && <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />}
         {/* 13/12: PC fora não é erro vermelho — o Hoje mora no PC e volta com ele. */}
-        {erro && !painel && (
+        {erro && !painel && !listaPlanos?.length && (
           <View style={{ alignItems: 'center', gap: 8, marginTop: 48, paddingHorizontal: 24 }}>
             <Feather name="sun" size={22} color={palette.textMuted} />
             <Text variant="label">O Hoje mora no PC</Text>
             <Text variant="caption" color={palette.textMuted} style={{ textAlign: 'center' }}>
-              Ele está fora agora. As tarefas, a agenda e o resumo voltam quando ele ligar. Enquanto isso, a Ely responde pelo Chat.
+              Ainda não há uma cópia do Hoje neste celular. Ela fica guardada na primeira vez que o PC responder; depois o Hoje abre mesmo sem internet.
             </Text>
           </View>
         )}
-        {erro && painel && <Text variant="caption" color={palette.textMuted}>{erro}</Text>}
+        <SincroniaDoHoje pairing={pairing} />
 
         {painel && (
           <Animated.View entering={FadeIn.duration(260)} style={{ gap: 4 }}>
@@ -320,7 +318,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
       </ScrollView>
 
       <GlassModal title="Novo plano" visible={criando} onClose={() => setCriando(false)}>
-        {criando && <NovoPlano pairing={pairing} aoCriar={(ps, msg) => { setCriando(false); setPlanos(ps); const novo = ps[0]; if (novo) setPlanoAberto(novo); if (msg) Alert.alert('Pronto', msg); }} />}
+        {criando && <NovoPlano pairing={pairing} aoCriarLocal={(p) => { setCriando(false); setPlanoAberto(p); }} aoCriar={(ps, msg) => { setCriando(false); void sincronizarHoje(pairing); const novo = ps[0]; if (novo) setPlanoAberto(novo); if (msg) Alert.alert('Pronto', msg); }} />}
       </GlassModal>
       <GlassModal title="Sua semana" visible={revisao !== null} onClose={() => setRevisao(null)}>
         {revisao && <Text variant="body" style={{ lineHeight: 22 }}>{revisao.texto}</Text>}
@@ -328,7 +326,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
       {tarefasAbertas && <TarefasScreen pairing={pairing} onClose={() => { setTarefasAbertas(false); void carregar(); }} onMudou={() => { /* recarrega ao fechar */ }} />}
       {planoAberto && (
         <PlanoScreen pairing={pairing} plano={planoAberto} onClose={() => { setPlanoAberto(null); void carregar(); }}
-          onMudou={(p) => setPlanos((ps) => ps && (p ? ps.map((x) => (x.id === p.id ? p : x)) : ps.filter((x) => x.id !== planoAberto.id)))}
+          onMudou={() => { /* a cópia do Hoje já mudou pela fila */ }}
           onPedir={(t) => { setPlanoAberto(null); onPedir?.(t); }} />
       )}
     </View>
@@ -344,9 +342,18 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
   }
 }
 
-function NovoPlano({ pairing, aoCriar }: { pairing: Pairing; aoCriar: (planos: Plano[], mensagem: string) => void }) {
+function NovoPlano({ pairing, aoCriar, aoCriarLocal }: { pairing: Pairing; aoCriar: (planos: Plano[], mensagem: string) => void; aoCriarLocal: (p: Plano) => void }) {
   const { palette, tokens } = useTheme();
   const [pedido, setPedido] = useState('');
+  // 16/12: sem internet a Ely não monta — escrevendo à mão (um item por linha) o plano fica no celular e sobe depois.
+  const [aMao, setAMao] = useState(false);
+  const [titulo, setTitulo] = useState('');
+  function criarAMao() {
+    const p = criarPlanoAMao(titulo, pedido, modelo);
+    if (!p) { Alert.alert('Falta o que pôr', 'Escreva os itens, um por linha.'); return; }
+    void haptica.sucesso();
+    aoCriarLocal(p);
+  }
   const [tipo, setTipo] = useState<string>('geral');
   const [hora, setHora] = useState('');
   // 14/12: o jeito do plano (vazio = a Ely escolhe pelo pedido).
@@ -358,13 +365,27 @@ function NovoPlano({ pairing, aoCriar }: { pairing: Pairing; aoCriar: (planos: P
     try {
       const r = await callRpc(pairing, 'planos.criar', { pedido: pedido.trim(), tipo, ...(modelo ? { modelo } : {}), ...(hora.trim() ? { hora: hora.trim() } : {}) }, { timeoutMs: 150000 });
       aoCriar(r.planos, r.mensagem);
-    } catch (e) { Alert.alert('Não consegui montar', errMessage(e)); setMontando(false); }
+    } catch (e) {
+      setMontando(false);
+      // Sem conexão: oferece escrever à mão em vez de só falhar.
+      Alert.alert('Não consegui falar com o PC', `${errMessage(e)}\n\nQuer escrever o plano você mesmo? Fica no celular e sobe quando o PC voltar.`, [
+        { text: 'Agora não', style: 'cancel' },
+        { text: 'Escrever eu mesmo', onPress: () => { setAMao(true); setTitulo(''); } },
+      ]);
+    }
   }
   return (
     <View style={{ gap: tokens.spacing.md }}>
-      <TextInput value={pedido} onChangeText={setPedido} multiline placeholder='O que você quer? "ver os filmes do Tim Burton, já vi o Edward"' placeholderTextColor={palette.textMuted}
+      {aMao && (
+        <TextInput value={titulo} onChangeText={setTitulo} placeholder="Nome do plano (ex.: Xbox)" placeholderTextColor={palette.textMuted}
+          style={[styles.campo, { color: palette.text, borderColor: palette.border, borderRadius: tokens.radii.md }]} />
+      )}
+      <TextInput value={pedido} onChangeText={setPedido} multiline placeholder={aMao ? 'Um item por linha:\nbaixar o tema\npendrive R$ 30\nlimpeza R$ 100' : 'O que você quer? "ver os filmes do Tim Burton, já vi o Edward"'} placeholderTextColor={palette.textMuted}
         style={[styles.campo, { color: palette.text, borderColor: palette.border, borderRadius: tokens.radii.md, minHeight: 80, textAlignVertical: 'top' }]} />
-      <View style={[styles.linha, { flexWrap: 'wrap', gap: 6 }]}>
+      <Pressable onPress={() => setAMao((v) => !v)} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'flex-start' }}>
+        <Text variant="caption" color={palette.primary}>{aMao ? 'Deixar a Ely montar' : 'Escrever eu mesmo (funciona sem internet)'}</Text>
+      </Pressable>
+      {!aMao && <View style={[styles.linha, { flexWrap: 'wrap', gap: 6 }]}>
         {TIPOS_DE_PLANO.map((t) => {
           const on = t.id === tipo;
           return (
@@ -374,7 +395,7 @@ function NovoPlano({ pairing, aoCriar }: { pairing: Pairing; aoCriar: (planos: P
             </Pressable>
           );
         })}
-      </View>
+      </View>}
       <View style={[styles.linha, { flexWrap: 'wrap', gap: 6 }]}>
         {(['', ...MODELOS] as (ModeloPlano | '')[]).map((m) => {
           const on = m === modelo;
@@ -386,9 +407,9 @@ function NovoPlano({ pairing, aoCriar }: { pairing: Pairing; aoCriar: (planos: P
           );
         })}
       </View>
-      <TextInput value={hora} onChangeText={(t) => setHora(t.replace(/[^\d:]/g, '').slice(0, 5))} keyboardType="numbers-and-punctuation" placeholder="Lembrete todo dia às… (opcional, ex.: 19:00)" placeholderTextColor={palette.textMuted}
-        style={[styles.campo, { color: palette.text, borderColor: palette.border, borderRadius: tokens.radii.md }]} />
-      {montando ? (
+      {!aMao && <TextInput value={hora} onChangeText={(t) => setHora(t.replace(/[^\d:]/g, '').slice(0, 5))} keyboardType="numbers-and-punctuation" placeholder="Lembrete todo dia às… (opcional, ex.: 19:00)" placeholderTextColor={palette.textMuted}
+        style={[styles.campo, { color: palette.text, borderColor: palette.border, borderRadius: tokens.radii.md }]} />}
+      {aMao ? <Button title="Criar" onPress={criarAMao} /> : montando ? (
         <View style={[styles.linha, { justifyContent: 'center', minHeight: 48 }]}>
           <ActivityIndicator color={palette.primary} />
           <Text variant="body" color={palette.textMuted}>A Ely está montando o plano…</Text>

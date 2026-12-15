@@ -16,6 +16,8 @@ import { marcarRecusa, marcarVivo } from './conexao/sinais';
 
 /** O desktop recusa (403) métodos destrutivos sem este header. */
 export class ConfirmationRequiredError extends Error {}
+/** 16/12: o PC respondeu com erro (404, 400…) — diferente de não ter conseguido falar com ele. */
+export class RpcHttpError extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
 
 export type RpcMethod =
   // 01/12: planos (rotina, lista e lembrete num lugar só) e "o que a Ely notou".
@@ -25,6 +27,7 @@ export type RpcMethod =
   | 'planos.removerItem'
   | 'planos.editar'
   | 'planos.editarItem'
+  | 'planos.adicionarItem'
   | 'planos.apagar'
   | 'planos.criar'
   | 'presenca.agora'
@@ -635,6 +638,8 @@ export type RpcResults = {
   'planos.removerItem': { plano: Plano };
   'planos.editar': { plano: Plano };
   'planos.editarItem': { plano: Plano };
+  /** 16/12: item posto à mão (o "+ Adicionar" do plano, com ou sem internet). */
+  'planos.adicionarItem': { plano: Plano };
   'planos.apagar': { ok: boolean };
   'planos.criar': { mensagem: string; planos: Plano[] };
   'presenca.agora': { notados: Notado[] };
@@ -1027,7 +1032,7 @@ export async function callRpc<M extends RpcMethod>(
       throw new ConfirmationRequiredError(detail || 'esta ação precisa de confirmação');
     }
     console.error(`[rpc] ${method} -> ${res.status}`, detail || '(sem corpo)');
-    throw new Error(detail || `servidor respondeu ${res.status}`);
+    throw new RpcHttpError(res.status, detail || `servidor respondeu ${res.status}`);
   }
 
   const body = (await res.json()) as { result: RpcResults[M] };

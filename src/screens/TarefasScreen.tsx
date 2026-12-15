@@ -5,6 +5,7 @@ import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { Pairing } from '../lib/pairing';
+import { mudarHoje, sincronizarHoje, useHoje } from '../lib/hojeOffline';
 import { callRpc, Tarefa } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
@@ -38,7 +39,8 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
 }) {
   const { palette, tokens } = useTheme();
   const insets = useSafeAreaInsets();
-  const [todas, setTodas] = useState<Tarefa[] | null>(null);
+  // 16/12: as tarefas moram na cópia do Hoje (abrem sem internet); concluir, reabrir, adiar e anotar vão pela fila.
+  const todas = useHoje().copia.tarefas;
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>('abertas');
   const [busca, setBusca] = useState('');
@@ -60,10 +62,8 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
   useEffect(() => { if (!ativa) onClose(); }, [ativa, onClose]);
 
   const carregar = useCallback(async () => {
-    try {
-      setTodas((await callRpc(pairing, 'tarefas.list', { filtro: 'todas' }, { timeoutMs: 15000 })).tarefas);
-      setErro(null);
-    } catch (e) { setErro(errMessage(e)); }
+    const ok = await sincronizarHoje(pairing);
+    setErro(ok ? null : 'Sem conexão com o PC — mostrando a cópia guardada; o que mudar aqui sobe quando ele voltar.');
   }, [pairing]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -85,14 +85,11 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
   async function concluirRapido(t: Tarefa) {
     haptica.sucesso();
     estourarNoToque();
-    setTodas(l => l && l.map(x => (x.id === t.id ? { ...x, feita: true, feitaEm: Date.now() } : x)));
-    try {
-      const r = await callRpc(pairing, 'tarefas.concluir', { id: t.id });
-      desfazer.mostrar(`Concluída: ${t.texto}${r.proxima ? ' · a próxima já está na lista' : ''}`, async () => {
-        try { await aposMudar((await callRpc(pairing, 'tarefas.reabrir', { id: t.id })).tarefas); } catch (e) { Alert.alert('Não deu para desfazer', errMessage(e)); }
-      });
-      await aposMudar(r.tarefas);
-    } catch (e) { Alert.alert('Não deu para concluir', errMessage(e)); void carregar(); }
+    desfazer.mostrar(`Concluída: ${t.texto}`, async () => {
+      try { await mudarHoje(pairing, 'tarefas.reabrir', { id: t.id }); } catch (e) { Alert.alert('Não deu para desfazer', errMessage(e)); }
+    });
+    try { await mudarHoje(pairing, 'tarefas.concluir', { id: t.id }); }
+    catch (e) { Alert.alert('Não deu para concluir', errMessage(e)); }
   }
 
   async function concluirComRessalva() {
@@ -102,9 +99,8 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
     setConcluindo(null);
     haptica.sucesso();
     try {
-      const r = await callRpc(pairing, 'tarefas.concluir', { id: t.id, ressalva: texto || undefined });
       setRessalva('');
-      await aposMudar(r.tarefas);
+      await mudarHoje(pairing, 'tarefas.concluir', { id: t.id, ressalva: texto || undefined });
     } catch (e) {
       // A ressalva digitada não se perde: o modal volta com ela.
       Alert.alert('Não deu para concluir', errMessage(e));
@@ -114,7 +110,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
 
   async function reabrir(t: Tarefa) {
     haptica.leve();
-    try { await aposMudar((await callRpc(pairing, 'tarefas.reabrir', { id: t.id })).tarefas); }
+    try { await mudarHoje(pairing, 'tarefas.reabrir', { id: t.id }); }
     catch (e) { Alert.alert('Não deu para reabrir', errMessage(e)); }
   }
 
@@ -134,8 +130,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
     setAdiando(null);
     haptica.leve();
     try {
-      const r = await callRpc(pairing, 'tarefas.adiar', { id: t.id, para });
-      await aposMudar(r.tarefas);
+      await mudarHoje(pairing, 'tarefas.adiar', { id: t.id, para });
     } catch (e) { Alert.alert('Não deu para adiar', errMessage(e)); }
   }
 
@@ -362,11 +357,11 @@ function QuickAdd({ pairing, aoCriar }: { pairing: Pairing; aoCriar: (doHoje?: T
     setEnviando(true);
     haptica.leve();
     try {
-      const r = await callRpc(pairing, 'tarefas.criar', { texto: t });
-      // Só limpa quando deu certo: horário que já passou volta como erro e o texto fica.
+      // 16/12: entra pela fila (sem internet fica guardada). Horário que já passou o PC recusa e o texto volta.
       setTexto(''); setPrevia(null);
       haptica.sucesso();
-      await aoCriar(r.tarefas);
+      try { await mudarHoje(pairing, 'tarefas.criar', { texto: t }); } catch (e) { setTexto(t); throw e; }
+      await aoCriar();
     } catch (e) { Alert.alert('Não deu para anotar', errMessage(e)); }
     finally { setEnviando(false); }
   }
@@ -425,9 +420,9 @@ function EditorTarefa({ pairing, base, aoTerminar, aoApagar }: {
     setSalvando(true);
     try {
       if (!base) {
-        const r = await callRpc(pairing, 'tarefas.criar', { texto: texto.trim(), quando, semHora: !!quando && !h, prioridade: estrela ? 'alta' : undefined, repete: repete === 'nao' ? undefined : repete, interpretar: !quando });
+        await mudarHoje(pairing, 'tarefas.criar', { texto: texto.trim(), quando, semHora: !!quando && !h, prioridade: estrela ? 'alta' : undefined, repete: repete === 'nao' ? undefined : repete, interpretar: !quando });
         haptica.sucesso();
-        await aoTerminar(r.tarefas);
+        await aoTerminar();
         return;
       }
       // Compara com a hora ORIGINAL (a revisão pegou: comparando com a do estado, trocar só a
