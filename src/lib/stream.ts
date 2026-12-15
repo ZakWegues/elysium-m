@@ -19,10 +19,11 @@ import { marcarRecusa, marcarVivo, recusaDoErro } from './conexao/sinais';
 
 import type { Fonte, MusicasDaResposta } from './chatHistoryStore';
 import { lerMusicas } from './musicasDaResposta';
+import { lerPlano, type PlanoDaBolha } from './planoDaBolha';
 import { estadoAgora } from './conhecerOApp';
 
 /** `id`: o do pedido de texto — a tela inteligente (frame `ui`) chega depois com ele. */
-type StreamResult = { transcript?: string; reply: string; fontes?: Fonte[]; local?: boolean; semCensura?: boolean; rapidas?: Rapidas; id?: string; /** 31/10: rótulo da ação reversível ("Desfazer"). */ desfazer?: string; /** 31/10: o que da memória do PC a resposta usou. */ memoria?: string[]; /** 23/11: músicas sugeridas nesta resposta. */ musicas?: MusicasDaResposta };
+type StreamResult = { transcript?: string; reply: string; fontes?: Fonte[]; local?: boolean; semCensura?: boolean; rapidas?: Rapidas; id?: string; /** 31/10: rótulo da ação reversível ("Desfazer"). */ desfazer?: string; /** 31/10: o que da memória do PC a resposta usou. */ memoria?: string[]; /** 23/11: músicas sugeridas nesta resposta. */ musicas?: MusicasDaResposta; /** 15/12: o plano criado ou mudado. */ plano?: PlanoDaBolha };
 
 /**
  * Recebe a resposta ACUMULADA a cada pedaço que o PC manda — o texto inteiro até agora,
@@ -298,7 +299,7 @@ export function openVoiceConnection(
   }
 
   function tratarMensagem(event: MessageEvent) {
-    let data: { recebido?: unknown; estado?: unknown; abrir?: unknown; desfazer?: unknown; memoria?: unknown; musicas?: unknown; rapidas?: unknown; type?: string; text?: string; reply?: string; error?: string; fontes?: Fonte[]; sugestoes?: string[]; local?: boolean; semCensura?: boolean; id?: string; direction?: string } & Partial<Entrega>;
+    let data: { recebido?: unknown; estado?: unknown; abrir?: unknown; desfazer?: unknown; memoria?: unknown; musicas?: unknown; plano?: unknown; rapidas?: unknown; type?: string; text?: string; reply?: string; error?: string; fontes?: Fonte[]; sugestoes?: string[]; local?: boolean; semCensura?: boolean; id?: string; direction?: string } & Partial<Entrega>;
     try {
       data = JSON.parse(event.data);
     } catch (err) {
@@ -356,7 +357,7 @@ export function openVoiceConnection(
     } else if (data.type === 'reply') {
       // 23/11: "abre o YouTube" pedido daqui — abre uma vez, com o pedido ainda pendente.
       if (data.abrir && pending && doPedido(data.id)) abrirDaResposta(data.abrir, avisarAbrir);
-      if (doPedido(data.id)) settlePending((p) => p.resolve({ transcript: p.transcript, reply: data.reply ?? p.parcial, fontes: Array.isArray(data.fontes) ? data.fontes : undefined, local: data.local === true, ...(data.semCensura === true ? { semCensura: true } : {}), rapidas: lerRapidas(data.rapidas), id: p.id, ...(typeof data.desfazer === 'string' && data.desfazer ? { desfazer: data.desfazer.slice(0, 200) } : {}), ...lerMemoria(data.memoria), ...lerMusicas(data.musicas) }));
+      if (doPedido(data.id)) settlePending((p) => p.resolve({ transcript: p.transcript, reply: data.reply ?? p.parcial, fontes: Array.isArray(data.fontes) ? data.fontes : undefined, local: data.local === true, ...(data.semCensura === true ? { semCensura: true } : {}), rapidas: lerRapidas(data.rapidas), id: p.id, ...(typeof data.desfazer === 'string' && data.desfazer ? { desfazer: data.desfazer.slice(0, 200) } : {}), ...lerMemoria(data.memoria), ...lerMusicas(data.musicas), ...lerPlano(data.plano) }));
     } else if (data.type === 'ui') {
       const f = lerUi(data);
       if (f) {

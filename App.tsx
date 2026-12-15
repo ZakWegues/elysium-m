@@ -299,6 +299,8 @@ function AppInner() {
 
   /** Fase 18: cada incremento abre as Tarefas em tela cheia (widget e elysium://tarefas). */
   const [pedidoTarefas, setPedidoTarefas] = useState(0);
+  // 15/12: o cartão do plano no chat ("Abrir") leva ao plano na aba Hoje.
+  const [pedidoPlano, setPedidoPlano] = useState<{ id: string; n: number } | null>(null);
   /** Fase 22: Rotinas virou gaveta (do Hoje, do card de atalhos, do link antigo). */
   const [rotinasAbertas, setRotinasAbertas] = useState(false);
   /** Fase 22: cada incremento abre o trackpad (atalho do ícone). */
@@ -611,6 +613,7 @@ function AppInner() {
     else if (base === 'pc') setScreen('control');
     else if (base === 'chat') { setModoChat('ia'); setScreen('chat'); }
     else if (base === 'hoje') setScreen('hoje');
+    else if (base === 'plano' && sub) { setScreen('hoje'); setPedidoPlano((v) => ({ id: sub, n: (v?.n ?? 0) + 1 })); }
     else if (base === 'inicio') setScreen('home');
     else if (base === 'conversas') setScreen('conversations');
     else if (base === 'clima') setClimaAberto(true);
@@ -725,7 +728,7 @@ function AppInner() {
           </AbaViva>
         )}
         {montadas.has('control') && <AbaViva ativa={screen === 'control'}><ControlScreen pairing={pairing} onUnpair={handleUnpair} pedidoTrackpad={pedidoTrackpad} pedidoPainel={pedidoPainel} /></AbaViva>}
-        {montadas.has('hoje') && <AbaViva ativa={screen === 'hoje'}><HojeScreen pairing={pairing} pedidoTarefas={pedidoTarefas} onAbrirRotinas={() => setRotinasAbertas(true)} onResponder={(pergunta) => { setFalaDaEly(pergunta); setModoChat('ia'); setScreen('chat'); }} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} onAbrirPlayer={() => setPlayerOpen(true)} onAbrirClima={() => setClimaAberto(true)} /></AbaViva>}
+        {montadas.has('hoje') && <AbaViva ativa={screen === 'hoje'}><HojeScreen pairing={pairing} pedidoTarefas={pedidoTarefas} pedidoPlano={pedidoPlano} onAbrirRotinas={() => setRotinasAbertas(true)} onResponder={(pergunta) => { setFalaDaEly(pergunta); setModoChat('ia'); setScreen('chat'); }} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} onAbrirPlayer={() => setPlayerOpen(true)} onAbrirClima={() => setClimaAberto(true)} /></AbaViva>}
         {screen === 'conversations' && (
           <AbaViva ativa>
             <ConversationsScreen

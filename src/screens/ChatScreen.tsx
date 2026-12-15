@@ -67,6 +67,8 @@ import type { ModoDaLista } from '../lib/rpc';
 import { encerrarIlha, ilhaDaEly, ilhaDaTela, ilhaDeEscuta, modoDaIlha, useAcaoDaIlha } from '../lib/ilha';
 import { paginaPedida, telaDaPergunta } from '../lib/manualDoApp';
 import { irPara } from '../lib/irPara';
+import type { PlanoDaBolha } from '../lib/planoDaBolha';
+import PlanoNaBolha from '../components/PlanoNaBolha';
 import { atualizarEstado } from '../lib/conhecerOApp';
 
 
@@ -540,7 +542,7 @@ export default function ChatScreen({
    * e os seguintes só trocam o texto dela — a bolha é a mesma, então nada pula. Devolve
    * uma função que recebe o texto acumulado.
    */
-  function bolhaEmPedacos(): { onChunk: (parcial: string) => void; fechar: (texto: string, fontes?: Fonte[], local?: boolean, rapidas?: Rapidas, pedidoId?: string, desfazer?: string, memoria?: string[], semCensura?: boolean, musicas?: MusicasDaResposta) => void; comecou: () => boolean; parcial: () => string } {
+  function bolhaEmPedacos(): { onChunk: (parcial: string) => void; fechar: (texto: string, fontes?: Fonte[], local?: boolean, rapidas?: Rapidas, pedidoId?: string, desfazer?: string, memoria?: string[], semCensura?: boolean, musicas?: MusicasDaResposta, plano?: PlanoDaBolha) => void; comecou: () => boolean; parcial: () => string } {
     const id = `reply-${Date.now()}`;
     let criada = false;
     let ultimo = '';
@@ -554,9 +556,9 @@ export default function ChatScreen({
       }
       setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, text: parcial } : m)));
     };
-    const fechar = (texto: string, fontes?: Fonte[], local?: boolean, rapidas?: Rapidas, pedidoId?: string, desfazer?: string, memoria?: string[], semCensura?: boolean, musicas?: MusicasDaResposta) => {
+    const fechar = (texto: string, fontes?: Fonte[], local?: boolean, rapidas?: Rapidas, pedidoId?: string, desfazer?: string, memoria?: string[], semCensura?: boolean, musicas?: MusicasDaResposta, plano?: PlanoDaBolha) => {
       setEscrevendoId(null);
-      const extra = { ...(fontes?.length ? { fontes } : {}), ...(local ? { local: true } : {}), ...(semCensura ? { semCensura: true } : {}), ...(rapidas ? { rapidas } : {}), ...(pedidoId ? { pedidoId } : {}), ...(desfazer ? { desfazer: { rotulo: desfazer, ate: Date.now() + DESFAZER_MS } } : {}), ...(memoria?.length ? { memoria } : {}), ...(musicas ? { musicas } : {}) };
+      const extra = { ...(fontes?.length ? { fontes } : {}), ...(local ? { local: true } : {}), ...(semCensura ? { semCensura: true } : {}), ...(rapidas ? { rapidas } : {}), ...(pedidoId ? { pedidoId } : {}), ...(desfazer ? { desfazer: { rotulo: desfazer, ate: Date.now() + DESFAZER_MS } } : {}), ...(memoria?.length ? { memoria } : {}), ...(musicas ? { musicas } : {}), ...(plano ? { plano } : {}) };
       if (criada) setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, text: texto, ...extra } : m)));
       else setMessages((prev) => [...prev, { id, from: 'reply', text: texto, ts: Date.now(), ...extra }]);
     };
@@ -750,6 +752,7 @@ export default function ChatScreen({
       let semCensura = false;
       let rapidas: Rapidas | undefined;
       let musicas: MusicasDaResposta | undefined;
+      let plano: PlanoDaBolha | undefined;
       let pedidoId: string | undefined;
       let desfazer: string | undefined;
       let memoria: string[] | undefined;
@@ -773,6 +776,7 @@ export default function ChatScreen({
         desfazer = r.desfazer;
         memoria = r.memoria;
         musicas = r.musicas;
+        plano = r.plano;
       } catch (wsErr) {
         // 21/10: só cai no HTTP se a conexão NEM ABRIU (o comando não chegou ao PC). Com o
         // comando já enviado, mandar de novo rodaria duas vezes — a retomada cuida da queda.
@@ -783,7 +787,7 @@ export default function ChatScreen({
         reply = await sendCommand(pairing, text, 'texto');
       }
       if (paradoRef.current) return;
-      bolha.fechar(reply, fontes, local, rapidas, pedidoId, desfazer, memoria, semCensura, musicas);
+      bolha.fechar(reply, fontes, local, rapidas, pedidoId, desfazer, memoria, semCensura, musicas, plano);
       // Resposta escrita pode ser longa: a voz lê só o começo (o resto está na tela).
       if (await lerRespostasEscritas()) speakReply(paraFala(reply));
     } catch (err) {
@@ -1008,13 +1012,13 @@ export default function ChatScreen({
       bolhaAtualRef.current = bolha;
       // A transcrição chega ANTES do primeiro pedaço, então a bolha "me" entra na ordem
       // certa — antes da resposta que vai começar a ser escrita logo depois.
-      const { reply, rapidas, id, desfazer, memoria, musicas } = await conn.sendAudio(uri, (parcial) => { setPensandoVoz(false); bolha.onChunk(parcial); ant.aoPedaco(parcial); }, (transcript) => {
+      const { reply, rapidas, id, desfazer, memoria, musicas, plano } = await conn.sendAudio(uri, (parcial) => { setPensandoVoz(false); bolha.onChunk(parcial); ant.aoPedaco(parcial); }, (transcript) => {
         transcricao = transcript;
         setMessages((prev) => prev.map((m) => (m.id === idAudio ? { ...m, text: transcript } : m)));
       }, setEtapa);
       if (paradoRef.current) { fala?.abortar(); return null; }
       // Com o id, a tela que o PC mandar depois (pedido de tela por voz) acha esta bolha.
-      bolha.fechar(reply, undefined, false, rapidas, id, desfazer, memoria, false, musicas);
+      bolha.fechar(reply, undefined, false, rapidas, id, desfazer, memoria, false, musicas, plano);
       return { reply, transcricao, fala, jaFalado: ant.jaFalado() };
     } catch (err) {
       // Erro no meio: o que já foi dito fica, e a voz para junto com a resposta.
@@ -1511,6 +1515,7 @@ export default function ChatScreen({
             ) : null}
             {/* 23/11: as músicas sugeridas, com trecho, joinha e tocar aqui ou no PC. */}
             {item.from === 'reply' && item.musicas?.itens.length ? <MusicasNaBolha pairing={pairing} musicas={item.musicas} /> : null}
+            {item.from === 'reply' && item.plano ? <PlanoNaBolha plano={item.plano} /> : null}
             {/* 31/10: o que da memória do PC esta resposta usou. */}
             {item.from === 'reply' && item.memoria?.length ? (
               <Text variant="caption" color={palette.textMuted} numberOfLines={1} style={styles.lembrei}>

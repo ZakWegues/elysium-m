@@ -16,6 +16,7 @@ import { estourarNoToque, fogos } from '../components/Estouros';
 import { useAbaAtiva, useAoReativar, useAVista } from '../components/AbaViva';
 import TarefasScreen from './TarefasScreen';
 import PlanoScreen from './PlanoScreen';
+import AvisoPcNovo from '../components/AvisoPcNovo';
 import { usePlanosLocais } from '../lib/planoLocal';
 import { linhaDoTotal, MODELOS, ROTULO_MODELO } from '../lib/planos';
 import type { ModeloPlano } from '../lib/rpc';
@@ -36,8 +37,8 @@ import { ehHoje, iconeDoNotado, TIPOS_DE_PLANO } from '../lib/hojeNova';
  * Atualizar = puxar a tela para baixo. Os avisos técnicos do PC moram nos Ajustes.
  */
 
-export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, onAbrirRotinas, onPedir, onAbrirPlayer, onAbrirClima }: {
-  pairing: Pairing; pedidoTarefas?: number; onResponder?: (pergunta: string) => void; onAbrirRotinas?: () => void; onPedir?: (texto: string) => void;
+export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, onResponder, onAbrirRotinas, onPedir, onAbrirPlayer, onAbrirClima }: {
+  pairing: Pairing; pedidoTarefas?: number; pedidoPlano?: { id: string; n: number } | null; onResponder?: (pergunta: string) => void; onAbrirRotinas?: () => void; onPedir?: (texto: string) => void;
   /** 02/12: a linha do topo abre o player de música e a página de clima. */
   onAbrirPlayer?: () => void; onAbrirClima?: () => void;
 }) {
@@ -66,6 +67,18 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
     ? { fonte: 'celular', faixa: cel.titulo, artista: cel.artista, tocando: cel.tocando, arte: cel.arte, cor: cel.cor, cores: cel.cores }
     : musicaPc;
   useEffect(() => { if (pedidoTarefas) setTarefasAbertas(true); }, [pedidoTarefas]);
+  // 15/12: "Abrir" no cartão do chat — o plano pode ter acabado de nascer, então lê de novo do PC.
+  useEffect(() => {
+    if (!pedidoPlano) return;
+    const local = locais.find((x) => x.id === pedidoPlano.id);
+    if (local) { setPlanoAberto(local); return; }
+    void callRpc(pairing, 'planos.listar', {}, { timeoutMs: 15000 }).then((r) => {
+      setPlanos(r.planos);
+      const p = r.planos.find((x) => x.id === pedidoPlano.id);
+      if (p) setPlanoAberto(p);
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidoPlano]);
 
   const carregar = useCallback(async () => {
     const [p, pl, no] = await Promise.allSettled([
@@ -181,6 +194,8 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, onResponder, on
             <Text variant="display" style={{ fontSize: 28, lineHeight: 34 }}>{painel.saudacao}</Text>
           </Animated.View>
         )}
+
+        {painel && <AvisoPcNovo pairing={pairing} />}
 
         {/* A música agora e o tempo: cada um abre a sua página. */}
         {painel && (

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { Pairing } from '../lib/pairing';
 import { callRpc, ItemPlano, ModeloPlano, Plano } from '../lib/rpc';
-import { dataDaEtapa, ICONE_MODELO, linhaDoTotal, modeloDe, MODELOS, precoDoItem, ROTULO_MODELO, secoesDoPlano } from '../lib/planos';
+import { comModelo, dataDaEtapa, ICONE_MODELO, linhaDoTotal, modeloDe, MODELOS, precoDe, precoDoItem, ROTULO_MODELO, secoesDoPlano } from '../lib/planos';
 import { mudarPlanoLocal } from '../lib/planoLocal';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
@@ -44,6 +44,9 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
   const [lembrete, setLembrete] = useState<{ hora: string; dias: number[] } | null>(null);
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const [fechadas, setFechadas] = useState<Set<string>>(new Set());
+  // 15/12: segurar um item abre o menu (mover de seção, preço, renomear, tirar) — sem precisar da Ely.
+  const [menu, setMenu] = useState<ItemPlano | null>(null);
+  const [editando, setEditando] = useState<{ campo: 'preco' | 'titulo' | 'secao'; valor: string } | null>(null);
   const modelo = modeloDe(p);
   const total$ = linhaDoTotal(p);
   const sobreposicao = useContext(SobreposicaoContext);
@@ -87,11 +90,35 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
     setEscolhendoModelo(false);
     if (m === modelo) return;
     void haptica.leve();
-    const otimista = { ...p, modelo: m };
+    // 15/12: virando seções, cada item ganha a sua pelo nome (antes ia tudo para "Outros").
+    const otimista = comModelo(p, m);
     setP(otimista);
     if (p.local) { mudarPlanoLocal(p.id, () => otimista); onMudou(otimista); return; }
-    try { const r = await callRpc(pairing, 'planos.editar', { id: p.id, modelo: m }); setP(r.plano); onMudou(r.plano); }
+    try {
+      const r = await callRpc(pairing, 'planos.editar', { id: p.id, modelo: m });
+      // PC antigo ignora o modelo e devolve o plano como estava: avisa em vez de voltar calado.
+      if ((r.plano.modelo ?? 'fichas') !== m) { setP(p); setErro('O PC está numa versão antiga e não troca o modelo. Atualize o PC (aviso no topo do Hoje).'); return; }
+      setP(r.plano); onMudou(r.plano);
+    }
     catch (e) { setP(p); setErro(errMessage(e)); }
+  }
+
+  /** Muda um item (preço, nome, seção) — no PC ou na fila local. */
+  async function mudarItem(i: ItemPlano, m: { preco?: number | null; titulo?: string; secao?: string }) {
+    setMenu(null); setEditando(null);
+    void haptica.leve();
+    const otimista = { ...p, itens: p.itens.map((x) => (x.id === i.id ? { ...x, ...m, ...(m.preco === null ? { preco: undefined, precoEstimado: undefined } : m.preco !== undefined ? { precoEstimado: undefined } : {}) } as ItemPlano : x)) };
+    setP(otimista);
+    if (p.local) { mudarPlanoLocal(p.id, () => otimista); onMudou(otimista); return; }
+    try { const r = await callRpc(pairing, 'planos.editarItem', { plano: p.id, item: i.id, ...m }); setP(r.plano); onMudou(r.plano); }
+    catch (e) { setP(p); setErro(errMessage(e)); }
+  }
+  function salvarEdicao() {
+    if (!menu || !editando) return;
+    const v = editando.valor.trim();
+    if (editando.campo === 'preco') { const n = v ? precoDe(v.includes('R$') ? v : `R$ ${v}`) : null; void mudarItem(menu, { preco: v ? n : null }); return; }
+    if (!v) { setEditando(null); return; }
+    void mudarItem(menu, editando.campo === 'titulo' ? { titulo: v } : { secao: v.charAt(0).toUpperCase() + v.slice(1) });
   }
 
   /** Caixa de marcar (as quatro formas usam). */
@@ -108,7 +135,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
     return (
       <Animated.View key={i.id} layout={LinearTransition} entering={FadeIn.delay(Math.min(n, 10) * 20)} style={[styles.linha, styles.linhaSimples, { opacity: i.feito ? 0.6 : 1 }]}>
         {caixa(i, 26)}
-        <Pressable onPress={() => (i.link ? void Linking.openURL(i.link) : void marcar(i))} onLongPress={() => void remover(i)} style={{ flex: 1 }} accessibilityHint="Segure para tirar do plano">
+        <Pressable onPress={() => (i.link ? void Linking.openURL(i.link) : void marcar(i))} onLongPress={() => { void haptica.medio(); setMenu(i); }} style={{ flex: 1 }} accessibilityHint="Segure para mais opções">
           <Text variant="body" style={i.feito ? { textDecorationLine: 'line-through' } : undefined}>{i.titulo}{i.link ? ' ↗' : ''}</Text>
         </Pressable>
         {preco ? <Text variant="label" color={i.precoEstimado && typeof i.preco !== 'number' ? palette.textMuted : palette.text}>{preco}</Text> : null}
@@ -184,7 +211,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
                     {caixa(i, 26)}
                     {!ultima && <View style={{ flex: 1, width: 2, minHeight: 18, backgroundColor: i.feito ? palette.primary : palette.border, marginVertical: 2 }} />}
                   </View>
-                  <Pressable onLongPress={() => void remover(i)} style={{ flex: 1, paddingBottom: ultima ? 0 : 14, gap: 2, opacity: i.feito ? 0.6 : 1 }} accessibilityHint="Segure para tirar do plano">
+                  <Pressable onLongPress={() => { void haptica.medio(); setMenu(i); }} style={{ flex: 1, paddingBottom: ultima ? 0 : 14, gap: 2, opacity: i.feito ? 0.6 : 1 }} accessibilityHint="Segure para mais opções">
                     <Text variant="body" style={i.feito ? { textDecorationLine: 'line-through' } : undefined}>{i.titulo}</Text>
                     {data ? <Text variant="caption" color={data.atrasada ? palette.error : palette.textMuted}>{data.atrasada ? `atrasada · ${data.texto}` : data.texto}</Text> : null}
                     {i.resumo ? <Text variant="caption" color={palette.textMuted}>{i.resumo}</Text> : null}
@@ -208,7 +235,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
                   style={[styles.check, { borderColor: i.feito ? palette.primary : palette.textMuted, backgroundColor: i.feito ? palette.primary : 'transparent' }]}>
                   {i.feito && <Feather name="check" size={16} color={palette.onPrimary} />}
                 </Pressable>
-                <Pressable onPress={() => setAberto(abertoAqui ? null : i.id)} onLongPress={() => void remover(i)} style={{ flex: 1, gap: 4 }} accessibilityRole="button" accessibilityHint="Toque para ver a ficha; segure para tirar do plano">
+                <Pressable onPress={() => setAberto(abertoAqui ? null : i.id)} onLongPress={() => { void haptica.medio(); setMenu(i); }} style={{ flex: 1, gap: 4 }} accessibilityRole="button" accessibilityHint="Toque para ver a ficha; segure para mais opções">
                   <Text variant="subheading" style={i.feito ? { textDecorationLine: 'line-through' } : undefined}>{i.titulo}</Text>
                   {etiquetas.length > 0 && (
                     <View style={[styles.linha, { flexWrap: 'wrap', gap: 6 }]}>
@@ -249,6 +276,52 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
           <Text variant="label" color={palette.primary}>Pedir à Ely (pôr mais, mudar a ordem…)</Text>
         </Pressable>
       </ScrollView>
+
+      <GlassModal title={menu?.titulo ?? ''} visible={!!menu} onClose={() => { setMenu(null); setEditando(null); }}>
+        {menu && !editando && (
+          <View style={{ gap: 8 }}>
+            {modelo === 'secoes' && (
+              <View style={{ gap: 6 }}>
+                <Text variant="caption" color={palette.textMuted}>Mover para</Text>
+                <View style={[styles.linha, { flexWrap: 'wrap', gap: 8 }]}>
+                  {[...new Set([...secoesDoPlano(p).map((s) => s.nome), 'Baixar', 'Comprar', 'Fazer'])].map((nome) => {
+                    const aqui = (menu.secao ?? '') === nome;
+                    return (
+                      <Pressable key={nome} onPress={() => (aqui ? setMenu(null) : void mudarItem(menu, { secao: nome }))} accessibilityRole="button" accessibilityState={{ selected: aqui }}
+                        style={[styles.pilula, { borderColor: aqui ? palette.primary : palette.border, backgroundColor: aqui ? palette.primarySoft : 'transparent', paddingVertical: 8 }]}>
+                        <Text variant="label" color={aqui ? palette.primary : palette.text}>{nome}</Text>
+                      </Pressable>
+                    );
+                  })}
+                  <Pressable onPress={() => setEditando({ campo: 'secao', valor: '' })} accessibilityRole="button" style={[styles.pilula, { borderColor: palette.border, paddingVertical: 8 }]}>
+                    <Feather name="plus" size={13} color={palette.textMuted} />
+                    <Text variant="label" color={palette.textMuted}>Nova</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+            {[
+              { icone: 'dollar-sign', rotulo: typeof menu.preco === 'number' ? `Preço (${precoDoItem(menu)})` : 'Pôr preço', acao: () => setEditando({ campo: 'preco', valor: typeof menu.preco === 'number' ? String(menu.preco).replace('.', ',') : '' }) },
+              { icone: 'edit-3', rotulo: 'Renomear', acao: () => setEditando({ campo: 'titulo', valor: menu.titulo }) },
+              { icone: 'trash-2', rotulo: 'Tirar do plano', acao: () => { const i = menu; setMenu(null); void remover(i); } },
+            ].map((o) => (
+              <Pressable key={o.rotulo} onPress={o.acao} accessibilityRole="button" style={[styles.linha, styles.opcao, { borderColor: palette.border, borderRadius: tokens.radii.md }]}>
+                <Feather name={o.icone as 'edit-3'} size={17} color={o.icone === 'trash-2' ? palette.error : palette.text} />
+                <Text variant="body" color={o.icone === 'trash-2' ? palette.error : palette.text}>{o.rotulo}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {menu && editando && (
+          <View style={{ gap: 10 }}>
+            <Text variant="caption" color={palette.textMuted}>{editando.campo === 'preco' ? 'Preço em reais (vazio tira o preço)' : editando.campo === 'titulo' ? 'Novo nome' : 'Nome da seção'}</Text>
+            <TextInput autoFocus value={editando.valor} onChangeText={(v) => setEditando({ ...editando, valor: v })} onSubmitEditing={salvarEdicao}
+              keyboardType={editando.campo === 'preco' ? 'decimal-pad' : 'default'} returnKeyType="done" placeholder={editando.campo === 'preco' ? '30' : ''} placeholderTextColor={palette.textMuted}
+              style={[styles.opcao, { borderColor: palette.border, borderRadius: tokens.radii.md, color: palette.text, fontSize: 17 }]} />
+            <Button title="Salvar" onPress={salvarEdicao} />
+          </View>
+        )}
+      </GlassModal>
 
       <GlassModal title="Como mostrar o plano" visible={escolhendoModelo} onClose={() => setEscolhendoModelo(false)}>
         <View style={{ gap: 8 }}>

@@ -17,7 +17,7 @@ export function totalDoPlano(p: Pick<Plano, 'itens' | 'tipo'>): { total: number;
   let total = 0, falta = 0, semPreco = 0, comPreco = 0;
   for (const i of p.itens) {
     if (typeof i.preco === 'number') { total += i.preco; comPreco++; if (!i.feito) falta += i.preco; }
-    else if (/compr/i.test(i.secao ?? '') || (p.tipo === 'compras' && !i.secao)) semPreco++;
+    else if (/compr/i.test(i.secao ?? '') || (p.tipo === 'compras' && !i.secao && (pistaDeSecao(i) ?? 'Comprar') === 'Comprar')) semPreco++;
   }
   return { total: Math.round(total * 100) / 100, falta: Math.round(falta * 100) / 100, semPreco, comPreco };
 }
@@ -76,4 +76,29 @@ export function precoDe(t: unknown): number | null {
   if (!m) return null;
   const n = Number(m[1].replace(/\./g, '')) + (m[2] ? Number(m[2].padEnd(2, '0')) / 100 : 0);
   return Number.isFinite(n) && n < 1e7 ? n : null;
+}
+
+/**
+ * 15/12: a seção que o nome indica (igual ao PC, `planos.ts`), ou null se não diz nada ("Series 360").
+ * Serviço com preço (a limpeza de R$100) é de fazer, não de comprar.
+ */
+export function pistaDeSecao(i: Pick<ItemPlano, 'titulo' | 'preco'>): string | null {
+  const t = i.titulo.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  if (/\b(baix\w*|download|instal\w*|tema|app|aplicativo|jogo|rom|iso|god'?s?|loja|emulador|mod|patch|atualiza\w*|orbita|xcloud)\b/.test(t)) return 'Baixar';
+  if (/\b(limp\w*|consert\w*|arrum\w*|lav\w*|levar|marcar|agend\w*|ligar|organiz\w*|servico|manutencao|formatar|trocar a|pagar)\b/.test(t)) return 'Fazer';
+  if (typeof i.preco === 'number' || /\b(compr\w*|pendrive|cabo|hdmi|controle|fone|carregador|cartao|ssd|hd|memoria|mouse|teclado|monitor|r\$|preco)\b/.test(t)) return 'Comprar';
+  return null;
+}
+
+/** Seções para quem não tem: pela pista do nome; sem pista, a do item de cima (ele fala em blocos). */
+export function secoesSugeridas(itens: Pick<ItemPlano, 'titulo' | 'preco' | 'secao'>[], tipo?: string): string[] {
+  const pistas = itens.map((i) => i.secao ?? pistaDeSecao(i));
+  return pistas.map((s, k) => s ?? pistas.slice(0, k).reverse().find(Boolean) ?? pistas.slice(k + 1).find(Boolean) ?? (tipo === 'compras' ? 'Comprar' : 'Fazer'));
+}
+
+/** O plano no modelo novo; virando seções, cada item sem seção ganha a sua. */
+export function comModelo(p: Plano, m: ModeloPlano): Plano {
+  if (m !== 'secoes') return { ...p, modelo: m };
+  const sug = secoesSugeridas(p.itens, p.tipo);
+  return { ...p, modelo: m, itens: p.itens.map((i, k) => ({ ...i, secao: i.secao ?? sug[k] })) };
 }
