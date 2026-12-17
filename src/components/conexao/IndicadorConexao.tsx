@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import * as IntentLauncher from 'expo-intent-launcher';
 import Feather from '@expo/vector-icons/Feather';
@@ -10,6 +10,7 @@ import type { EstadoConexao } from '../../lib/conexao/maquina';
 import type { Descricao } from '../../lib/estadoPc';
 import { fraseDoAcordar, type ResultadoAcordar } from '../../lib/acordarPc';
 import { oQueMostrar } from '../../lib/conexao/oQueMostrar';
+import { ouvirCadeado, semCadeado } from '../../lib/tls';
 
 /**
  * O estado da conexão com o PC, no lugar da antiga faixa vermelha (26/10, pedido do dono).
@@ -49,6 +50,8 @@ export function IndicadorConexao({
 }) {
   const [recolhido, setRecolhido] = useState(false);
   const [mostrarTexto, setMostrarTexto] = useState(false);
+  // 17/12: em casa, o https caiu e está indo em http assinado (a sonda tenta voltar sozinha).
+  const semHttps = useSyncExternalStore(ouvirCadeado, semCadeado) && caminho === 'casa';
   const serio = estado === 'offline' || estado === 'token' || estado === 'bloqueado';
   // 27/11 ("às vezes parece que não tá, mas tá"): quando a volta foi visível (pílula com texto ou
   // cartão), a confirmação aparece por 2,5 s dizendo por onde voltou. Volta rápida continua muda.
@@ -99,13 +102,15 @@ export function IndicadorConexao({
   if (serio) return <Pilula texto={queued > 0 ? `Offline · ${queued} na fila` : 'Offline'} icone="wifi-off" onPress={() => setRecolhido(false)} />;
   if (estado === 'reconectando' || estado === 'procurando') return <Pilula texto={mostrarTexto ? 'Reconectando ao PC…' : null} onPress={mostrarTexto ? () => setForcarCartao(true) : undefined} />;
   if (queued > 0) return <Pilula texto={`Reenviando ${queued} comando${queued > 1 ? 's' : ''}…`} icone="upload-cloud" />;
-  if (voltou) return <Pilula texto={textoDoCaminho(caminho)} icone="check" />;
+  if (voltou) return <Pilula texto={textoDoCaminho(caminho, semHttps)} icone="check" />;
+  if (semHttps && estado === 'conectado') return <Pilula texto="Em casa · sem https" icone="unlock" />;
   return null;
 }
 
-/** 27/11: a pílula de quando a conexão volta. Pura. */
-export function textoDoCaminho(caminho: 'casa' | 'ponte'): string {
-  return caminho === 'ponte' ? 'Conectado ao PC · pela ponte' : 'Conectado ao PC · em casa';
+/** 27/11: a pílula de quando a conexão volta. 17/12: diz quando está sem https. Pura. */
+export function textoDoCaminho(caminho: 'casa' | 'ponte', semHttps = false): string {
+  if (caminho === 'ponte') return 'Conectado ao PC · pela ponte';
+  return semHttps ? 'Conectado ao PC · em casa · sem https' : 'Conectado ao PC · em casa';
 }
 
 /** A aura: um anel que respira na cor do tema. Para com "reduzir movimento". */

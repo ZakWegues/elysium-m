@@ -145,4 +145,10 @@ Chega no aparelho em segundos, sem reinstalar. A versão de runtime usa polític
 npm run typecheck
 ```
 
-Não há testes automatizados nos dois repositórios — a validação é manual, contra o PC rodando.
+```
+npx vitest run
+```
+
+Os testes (Vitest, em `tests/`) cobrem a lógica pura: conexão, fila e cópia do Hoje sem internet, RPC, planos, notificações, TLS. O CI do GitHub roda `tsc`, os testes e o bundle Android a cada push. Tela, gestos e o que depende do aparelho continuam conferidos à mão, no celular de verdade ligado ao PC.
+
+O contrato com o PC fica em `contracts/rpc-methods.json` (cópia do que o desktop gera).

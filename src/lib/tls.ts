@@ -41,9 +41,24 @@ export function tlsUtil(tls: InfoTls | undefined): boolean {
   return !!tls && !semTlsNestaSessao && nativo() !== null;
 }
 
-export function desligarTlsNestaSessao(): void {
-  if (!semTlsNestaSessao) diagTela('tls: o https não passou; em http assinado até a próxima sonda');
+/**
+ * 17/12 (auditoria): a queda para http não é mais muda. A pílula de conexão mostra "sem https"
+ * enquanto durar, e o motivo vai para o diagnóstico. A volta continua na sonda seguinte (`comTls`).
+ */
+const ouvintesDoCadeado = new Set<() => void>();
+function avisarCadeado(): void { for (const f of ouvintesDoCadeado) f(); }
+/** Está em http assinado porque o https falhou nesta sessão (com o módulo nativo presente). */
+export function semCadeado(): boolean { return semTlsNestaSessao && nativo() !== null; }
+export function ouvirCadeado(f: () => void): () => void {
+  ouvintesDoCadeado.add(f);
+  return () => { ouvintesDoCadeado.delete(f); };
+}
+
+export function desligarTlsNestaSessao(motivo?: string): void {
+  if (!semTlsNestaSessao) diagTela(`tls: o https não passou${motivo ? ` (${motivo.slice(0, 120)})` : ''}; em http assinado até a próxima sonda`);
+  const mudou = !semTlsNestaSessao;
   semTlsNestaSessao = true;
+  if (mudou) avisarCadeado();
 }
 
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
@@ -89,7 +104,9 @@ export function fixarSeValido(token: string, tls: { porta?: unknown; sha256?: un
   }
   try { m.fixar(sha256); } catch { return null; }
   if (semTlsNestaSessao || !avisouTls) { avisouTls = true; diagTela(`tls: ligado (porta ${porta})`); }
+  const voltou = semTlsNestaSessao;
   semTlsNestaSessao = false;
+  if (voltou) avisarCadeado();
   return { porta, sha256 };
 }
 

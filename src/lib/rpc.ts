@@ -1012,7 +1012,7 @@ export async function callRpc<M extends RpcMethod>(
     // 31/10: o https não passou (porta 4201 bloqueada, certificado trocado): o resto da sessão vai
     // em http (assinado), e a próxima sonda refaz a fixação. Tenta de novo já, uma vez.
     if (!url.startsWith('https:')) throw err;
-    desligarTlsNestaSessao();
+    desligarTlsNestaSessao(err instanceof Error ? err.message : String(err));
     return callRpc(pairing, method, params, options);
   }
 
