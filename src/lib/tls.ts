@@ -54,6 +54,16 @@ export function ouvirCadeado(f: () => void): () => void {
   return () => { ouvintesDoCadeado.delete(f); };
 }
 
+/**
+ * 18/12: só derruba o https o erro que é do https (porta fechada, certificado, conexão recusada).
+ * Pedido cancelado pelo próprio app ou PC demorando não são — antes viravam "sem https" à toa. Pura.
+ */
+export function quedaDoHttps(err: unknown): boolean {
+  if (err instanceof Error && (err.name === 'TimeoutError' || err.constructor?.name === 'TimeoutError')) return false;
+  const msg = err instanceof Error ? err.message : String(err);
+  return !/cancel|abort|não respondeu/i.test(msg);
+}
+
 export function desligarTlsNestaSessao(motivo?: string): void {
   if (!semTlsNestaSessao) diagTela(`tls: o https não passou${motivo ? ` (${motivo.slice(0, 120)})` : ''}; em http assinado até a próxima sonda`);
   const mudou = !semTlsNestaSessao;

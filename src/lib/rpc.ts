@@ -10,6 +10,7 @@ import { baseUrl, Pairing } from './pairing';
 import { desligarTlsNestaSessao } from './tls';
 import { cabecalhoAssinado } from './assinatura';
 import { AuthError, fetchWithTimeout, DEFAULT_TIMEOUT_MS } from './http';
+import { quedaDoHttps } from './tls';
 import type { EstadoAppPc } from './estadoPc';
 import contrato from '../../contracts/rpc-methods.json';
 import { marcarRecusa, marcarVivo } from './conexao/sinais';
@@ -1011,7 +1012,7 @@ export async function callRpc<M extends RpcMethod>(
   } catch (err) {
     // 31/10: o https não passou (porta 4201 bloqueada, certificado trocado): o resto da sessão vai
     // em http (assinado), e a próxima sonda refaz a fixação. Tenta de novo já, uma vez.
-    if (!url.startsWith('https:')) throw err;
+    if (!url.startsWith('https:') || !quedaDoHttps(err)) throw err;
     desligarTlsNestaSessao(err instanceof Error ? err.message : String(err));
     return callRpc(pairing, method, params, options);
   }

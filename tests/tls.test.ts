@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as crypto from 'node:crypto';
-import { assinaturaEsperada, desligarTlsNestaSessao, fixarSeValido, ouvirCadeado, semCadeado, tlsUtil } from '../src/lib/tls';
+import { assinaturaEsperada, desligarTlsNestaSessao, fixarSeValido, ouvirCadeado, quedaDoHttps, semCadeado, tlsUtil } from '../src/lib/tls';
+import { TimeoutError } from '../src/lib/http';
 
 // 31/10: a impressão do certificado do PC só é fixada com a assinatura certa (HMAC com o token).
 
@@ -24,5 +25,12 @@ describe('TLS com o PC', () => {
     expect(avisos).toBe(1);
     expect(semCadeado()).toBe(false); // prévia/APK sem o módulo: nunca teve https para perder
     parar();
+  });
+
+  it('18/12: pedido cancelado ou PC demorando não derrubam o https; conexão recusada sim', () => {
+    expect(quedaDoHttps(new TypeError('Fetch request has been canceled'))).toBe(false);
+    expect(quedaDoHttps(new TimeoutError('o PC não respondeu em 8s'))).toBe(false);
+    expect(quedaDoHttps(new TypeError('Network request failed'))).toBe(true);
+    expect(quedaDoHttps(new Error('java.security.cert.CertificateException'))).toBe(true);
   });
 });
