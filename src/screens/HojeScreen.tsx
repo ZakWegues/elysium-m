@@ -7,6 +7,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { Pairing } from '../lib/pairing';
 import { callRpc, Clima, Habito, Notado, PainelHoje, Plano, Revisao, Tarefa } from '../lib/rpc';
 import { CartaoClima, MiniPlayer, type MusicaAgora } from '../components/hoje/CartoesAgora';
+import { CartaoEscola } from '../components/hoje/CartaoEscola';
 import { useMidiaDoCelular } from '../lib/midiaCelular';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
@@ -85,7 +86,9 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pedidoPlano]);
 
+  const [versaoEscola, setVersaoEscola] = useState(0);
   const carregar = useCallback(async () => {
+    setVersaoEscola((v) => v + 1);
     await carregarHojeOffline();
     // A fila sobe primeiro e depois relê tudo; sem o PC a cópia continua na tela.
     const [ok, no] = await Promise.allSettled([
@@ -307,6 +310,8 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
             })}
           </View>
         )}
+
+        <CartaoEscola pairing={pairing} versao={versaoEscola} aoAtualizar={() => void sincronizarHoje(pairing)} />
 
         {painel && (
           <View style={[styles.linha, { flexWrap: 'wrap', gap: 10, justifyContent: 'center', paddingTop: 4 }]}>

@@ -185,6 +185,26 @@
       "destructive": false
     },
     {
+      "method": "escola.atualizar",
+      "destructive": false
+    },
+    {
+      "method": "escola.enderecoNsa",
+      "destructive": false
+    },
+    {
+      "method": "escola.entrarNsa",
+      "destructive": false
+    },
+    {
+      "method": "escola.sairNsa",
+      "destructive": false
+    },
+    {
+      "method": "escola.status",
+      "destructive": false
+    },
+    {
       "method": "estudo.planejar",
       "destructive": false
     },

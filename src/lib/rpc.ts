@@ -87,6 +87,11 @@ export type RpcMethod =
   | 'hoje.ideia'
   | 'hoje.ocultar'
   | 'hoje.revisao'
+  | 'escola.status'
+  | 'escola.atualizar'
+  | 'escola.entrarNsa'
+  | 'escola.sairNsa'
+  | 'escola.enderecoNsa'
   | 'hoje.testar'
   | 'corpo.painel'
   | 'corpo.dica'
@@ -705,6 +710,11 @@ export type RpcResults = {
   'hoje.ideia': { ideia: string };
   'hoje.ocultar': { ocultos: string[] };
   'hoje.revisao': Revisao;
+  'escola.status': EscolaStatus;
+  'escola.atualizar': { classroom: { novas: number; planoId: string } | null; nsa: { lidoEm: number } | null; erroClassroom: string | null; erroNsa: string | null };
+  'escola.entrarNsa': { ok: boolean; mensagem: string };
+  'escola.sairNsa': { ok: boolean };
+  'escola.enderecoNsa': { endereco: string };
   'hoje.testar': { feitos: string[] };
   'corpo.painel': PainelCorpo;
   'corpo.dica': { dica: { texto: string; em: number } };
@@ -988,6 +998,12 @@ export type CampoAjustePc = { chave: string; rotulo: string; dica?: string; valo
   | { tipo: 'texto'; max: number }
   | { tipo: 'faixa'; min: number; max: number; passo: number; unidade: string });
 export type GrupoAjustesPc = { grupo: string; nota?: string; campos: CampoAjustePc[] };
+
+/** 20/12: Classroom + NSA (lidos no PC só quando ele pede). */
+export interface EscolaStatus {
+  classroom: { configurado: boolean; conectado: boolean; conta: string; lidoEm: number; pendentes: { materia: string; titulo: string; prazo: number | null; quando: string; link: string; atrasada: boolean }[] };
+  nsa: { endereco: string; entrou: boolean; lidoEm: number; materias: { nome: string; mencoes: string[]; faltas?: number; aulas?: number; frequencia?: number; cabem: number | null }[]; avisos: string[] };
+}
 
 export async function callRpc<M extends RpcMethod>(
   pairing: Pairing,
