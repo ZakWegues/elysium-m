@@ -10,6 +10,7 @@ import ChatHub from './src/screens/ChatHub';
 import ControlScreen from './src/screens/ControlScreen';
 import RotinasScreen from './src/screens/RotinasScreen';
 import HojeScreen from './src/screens/HojeScreen';
+import EstudoScreen from './src/screens/EstudoScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import SpotifyPlayer from './src/screens/SpotifyPlayer';
 import ClimaScreen from './src/screens/ClimaScreen';
@@ -142,7 +143,7 @@ function AppInner() {
   const respostaTratada = useRef<string | null>(null);
   useEffect(() => {
     AsyncStorage.getItem('elysium_aba').then((v) => {
-      if (v === 'chat' || v === 'hoje' || v === 'control' || v === 'home') setScreen(v);
+      if (v === 'chat' || v === 'hoje' || v === 'estudo' || v === 'control' || v === 'home') setScreen(v);
     }).catch(() => {}).finally(() => { abaLida.current = true; });
   }, []);
   useEffect(() => {
@@ -615,6 +616,7 @@ function AppInner() {
     else if (base === 'pc') setScreen('control');
     else if (base === 'chat') { setModoChat('ia'); setScreen('chat'); }
     else if (base === 'hoje') setScreen('hoje');
+    else if (base === 'estudo') setScreen('estudo');
     else if (base === 'plano' && sub) { setScreen('hoje'); setPedidoPlano((v) => ({ id: sub, n: (v?.n ?? 0) + 1 })); }
     else if (base === 'inicio') setScreen('home');
     else if (base === 'conversas') setScreen('conversations');
@@ -748,6 +750,7 @@ function AppInner() {
           </AbaViva>
         )}
         {/* Chat e Caixa moram no mesmo destino, escolhidos por um switch. Ver ChatHub. */}
+        {montadas.has('estudo') && <AbaViva ativa={screen === 'estudo'}><EstudoScreen pairing={pairing} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} /></AbaViva>}
         {montadas.has('chat') && (
           <AbaViva ativa={screen === 'chat'}>
             <ChatHub

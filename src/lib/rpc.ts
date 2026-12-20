@@ -92,6 +92,17 @@ export type RpcMethod =
   | 'escola.entrarNsa'
   | 'escola.sairNsa'
   | 'escola.enderecoNsa'
+  | 'estudo.status'
+  | 'estudo.edital'
+  | 'estudo.questoes'
+  | 'estudo.responder'
+  | 'estudo.apostila'
+  | 'estudo.videos'
+  | 'estudo.marcar'
+  | 'estudo.redacao'
+  | 'estudo.leituras'
+  | 'estudo.marcarLeitura'
+  | 'estudo.datas'
   | 'hoje.testar'
   | 'corpo.painel'
   | 'corpo.dica'
@@ -715,6 +726,17 @@ export type RpcResults = {
   'escola.entrarNsa': { ok: boolean; mensagem: string };
   'escola.sairNsa': { ok: boolean };
   'escola.enderecoNsa': { endereco: string };
+  'estudo.status': EstudoStatus;
+  'estudo.edital': { materias: EstudoMateria[] };
+  'estudo.questoes': { sessao: string; tipo: TipoSessaoEstudo; prova: ProvaEstudo; questoes: QuestaoEstudo[] };
+  'estudo.responder': { ok: number; n: number; porMateria: { materia: string; ok: number; n: number }[]; errados: string[] };
+  'estudo.apostila': { texto: string };
+  'estudo.videos': { videos: { titulo: string; canal: string; url: string }[]; busca: string };
+  'estudo.marcar': EstudoStatus;
+  'estudo.redacao': CorrecaoRedacao;
+  'estudo.leituras': EstudoStatus;
+  'estudo.marcarLeitura': EstudoStatus;
+  'estudo.datas': EstudoStatus;
   'hoje.testar': { feitos: string[] };
   'corpo.painel': PainelCorpo;
   'corpo.dica': { dica: { texto: string; em: number } };
@@ -1004,6 +1026,27 @@ export interface EscolaStatus {
   classroom: { configurado: boolean; conectado: boolean; conta: string; lidoEm: number; pendentes: { materia: string; titulo: string; prazo: number | null; quando: string; link: string; atrasada: boolean }[] };
   nsa: { endereco: string; entrou: boolean; lidoEm: number; materias: { nome: string; mencoes: string[]; faltas?: number; aulas?: number; frequencia?: number; cabem: number | null }[]; avisos: string[] };
 }
+
+/** 20/12: aba Estudo (Fuvest, Enem, Provão Paulista). Mora no PC. */
+export type ProvaEstudo = 'fuvest' | 'enem' | 'provao';
+export type TipoSessaoEstudo = 'tema' | 'materia' | 'mini' | 'simulado' | 'erros';
+export interface BlocoEstudo { id: string; tipo: 'revisao' | 'fraco' | 'novo' | 'simulado' | 'erros' | 'redacao' | 'leitura'; titulo: string; detalhe: string; tema?: string; essencial: boolean; feito: boolean }
+export interface QuestaoEstudo { id: string; tema: string; materia: string; prova: ProvaEstudo; enunciado: string; alternativas: string[]; certa: number; explicacao: string }
+export interface EstudoMateria { id: string; nome: string; temas: { id: string; nome: string; ok: number; n: number; apostila: boolean }[] }
+export interface EstudoStatus {
+  plano: BlocoEstudo[];
+  proxima: { dias: number; prova: string; fase: string } | null;
+  datas: { lista: { prova: string; fase: string; data: string }[]; fontes: string[]; em: number } | null;
+  materias: { id: string; nome: string; ok: number; n: number }[];
+  fracos: { tema: string; acc: number; n: number; nome: string; materia: string }[];
+  erros: number;
+  ultimo: { tipo: TipoSessaoEstudo; prova: ProvaEstudo; ok: number; n: number; em: number } | null;
+  historico: { tipo: TipoSessaoEstudo; prova: ProvaEstudo; ok: number; n: number; em: number }[];
+  redacoes: { em: number; prova: ProvaEstudo; nota: number; max: number; resumo: string }[];
+  leituras: { ano: string; fontes: string[]; lista: { id: string; titulo: string; autor: string; lida: boolean }[] } | null;
+  cartoesVencidos: number;
+}
+export interface CorrecaoRedacao { nota: number; max: number; criterios: { nome: string; nota: number; max: number; comentario: string }[]; melhorar: string[]; resumo: string }
 
 export async function callRpc<M extends RpcMethod>(
   pairing: Pairing,

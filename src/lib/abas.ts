@@ -11,7 +11,7 @@
  *
  * Conversas não fica viva: é uma lista que sai de dentro do Chat e deve sempre abrir fresca.
  */
-export type Aba = 'home' | 'chat' | 'hoje' | 'control' | 'conversations';
+export type Aba = 'home' | 'chat' | 'hoje' | 'estudo' | 'control' | 'conversations';
 
 export const ABAS_PRE_CARREGADAS: readonly Aba[] = ['home', 'hoje', 'chat'];
 const SOB_DEMANDA: readonly Aba[] = ['conversations'];

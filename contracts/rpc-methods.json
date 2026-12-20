@@ -205,7 +205,51 @@
       "destructive": false
     },
     {
+      "method": "estudo.apostila",
+      "destructive": false
+    },
+    {
+      "method": "estudo.datas",
+      "destructive": false
+    },
+    {
+      "method": "estudo.edital",
+      "destructive": false
+    },
+    {
+      "method": "estudo.leituras",
+      "destructive": false
+    },
+    {
+      "method": "estudo.marcar",
+      "destructive": false
+    },
+    {
+      "method": "estudo.marcarLeitura",
+      "destructive": false
+    },
+    {
       "method": "estudo.planejar",
+      "destructive": false
+    },
+    {
+      "method": "estudo.questoes",
+      "destructive": false
+    },
+    {
+      "method": "estudo.redacao",
+      "destructive": false
+    },
+    {
+      "method": "estudo.responder",
+      "destructive": false
+    },
+    {
+      "method": "estudo.status",
+      "destructive": false
+    },
+    {
+      "method": "estudo.videos",
       "destructive": false
     },
     {

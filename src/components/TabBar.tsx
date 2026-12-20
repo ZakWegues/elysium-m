@@ -15,7 +15,7 @@ import { GlassFill, useBlurDaBarra } from './ui';
 export const FOLGA_DA_BARRA = 80;
 
 /** Ajustes não está aqui: virou gaveta, e gaveta não é destino de navegação. */
-export type Screen = 'home' | 'chat' | 'hoje' | 'control' | 'conversations';
+export type Screen = 'home' | 'chat' | 'hoje' | 'estudo' | 'control' | 'conversations';
 
 // Os desenhos (cheio na aba ativa, contorno nas outras) são do Material Design Icons (Apache 2.0);
 // só estes, porque o pacote inteiro pesa 2,5 MB.
@@ -38,12 +38,18 @@ const HOJE = desenho(
   'M3.55 19.09L4.96 20.5L6.76 18.71L5.34 17.29M12 6C8.69 6 6 8.69 6 12S8.69 18 12 18 18 15.31 18 12C18 8.68 15.31 6 12 6M12 8A4 4 0 1 1 12 16A4 4 0 1 1 12 8M20 13H23V11H20M17.24 18.71L19.04 20.5L20.45 19.09L18.66 17.29M20.45 5L19.04 3.6L17.24 5.39L18.66 6.81M13 1H11V4H13M6.76 5.39L4.96 3.6L3.55 5L5.34 6.81L6.76 5.39M1 13H4V11H1M13 20H11V23H13',
 );
 
-/** Só destinos de verdade. Quatro, como o dono pediu: Início, Chat, PC e Hoje. */
+const ESTUDO = desenho(
+  'M12,3L1,9L12,15L21,10.09V17H23V9M5,13.18V17.18L12,21L19,17.18V13.18L12,17L5,13.18Z',
+  'M12 3L1 9L5 11.18V17.18L12 21L19 17.18V11.18L21 10.09V17H23V9L12 3M18.82 9L12 12.72L5.18 9L12 5.28L18.82 9M17 16L12 18.72L7 16V12.27L12 15L17 12.27V16Z',
+);
+
+/** Só destinos de verdade: Início, Chat, PC e Hoje, e (20/12) Estudo, que o dono pediu como aba. */
 const TABS: { screen: Screen; label: string; desenho: Desenho }[] = [
   { screen: 'home', label: 'Início', desenho: INICIO },
   { screen: 'chat', label: 'Chat', desenho: CHAT },
   { screen: 'control', label: 'PC', desenho: PC },
   { screen: 'hoje', label: 'Hoje', desenho: HOJE },
+  { screen: 'estudo', label: 'Estudo', desenho: ESTUDO },
 ];
 
 const CONFIG = { layout: { iconSize: 24, itemHeight: 54, trackHeight: 64 } };
