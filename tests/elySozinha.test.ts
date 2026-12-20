@@ -4,7 +4,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem
 vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => {}, deleteItemAsync: async () => {} }));
 vi.mock('../src/lib/rpc', () => ({ callRpc: vi.fn() }));
 
-import { montarSistema, ordemDosProvedores, pedeLembrar, pedeOPc, pedePesquisa, proximoModo, respondeSozinha } from '../src/lib/elySozinha';
+import { linhaDeHoje, montarSistema, ordemDosProvedores, pedeLembrar, pedeOPc, pedePesquisa, proximoModo, respondeSozinha } from '../src/lib/elySozinha';
 
 describe('Ely do celular sem o PC (10/12)', () => {
   it('modo: Automático só assume com o PC fora; Só celular sempre; Só PC nunca; sem chaves, nunca', () => {
@@ -130,5 +130,21 @@ describe('corrida e resposta aos poucos (13/12)', () => {
     expect(visto).toEqual(['Bom ', 'Bom dia!']);
     expect(pedido).toMatchObject({ stream: true, reasoning_effort: 'low' });
     _usarFetch(null);
+  });
+});
+
+describe('20/12: o recente pesquisa, com acento e na continuação', () => {
+  it('"última", "amanhã" e modelos de IA pesquisam; piada não', () => {
+    expect(pedePesquisa('qual foi a última coisa lançada no espaço?')).toBe(true);
+    expect(pedePesquisa('vai chover amanhã?')).toBe(true);
+    expect(pedePesquisa('compara o opus e o gpt mais novos')).toBe(true);
+    expect(pedePesquisa('me conta uma piada')).toBe(false);
+    expect(pedePesquisa('não, tô falando do Astra 6.3', 'qual o modelo mais recente da openai?')).toBe(true);
+  });
+  it('o sistema diz a data de hoje e que a memória é velha', () => {
+    const l = linhaDeHoje(new Date(2026, 11, 20, 15));
+    expect(l).toContain('20 de dezembro de 2026');
+    expect(l).toContain('Nunca diga que algo não existe');
+    expect(montarSistema([])).toContain('Hoje é');
   });
 });

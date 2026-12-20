@@ -1,3 +1,4 @@
+import { pedeAtualidade } from './atualidade';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
@@ -124,10 +125,23 @@ export function pedeOPc(texto: string): boolean {
     || /\b(?:print|captura) da tela\b/.test(t);
 }
 
-/** Precisa de informação de agora (vai ao Gemini com a busca do Google). Pura. */
-export function pedePesquisa(texto: string): boolean {
+/**
+ * Precisa de informação de agora (vai ao Gemini com a busca do Google). Pura.
+ * 20/12: sem acento antes de comparar ("última", "amanhã" nunca casavam com o `\b`), mais a regra do
+ * PC para o que é recente (`atualidade.ts`), com a continuação ("não, tô falando do…").
+ */
+export function pedePesquisa(texto: string, anterior = ''): boolean {
+  const t = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   return /https?:\/\//.test(texto)
-    || /\b(?:hoje|agora|amanh[ãa]|ontem|atual|últim[oa]s?|not[íi]cias?|resultado|placar|jogo d[oe]|pre[çc]o|quanto custa|cota[çc][ãa]o|clima|previs[ãa]o|tempo em|lan[çc]ou|lan[çc]amento|saiu|estreia|pesquisa|procura|busca)\b/i.test(texto);
+    || /\b(?:hoje|agora|amanha|ontem|resultado|jogo d[oe]|preco|quanto custa|clima|previsao|tempo em|pesquisa|procura|busca)\b/.test(t)
+    || pedeAtualidade(texto, anterior);
+}
+
+/** 20/12: a data de hoje e o aviso de que a memória do modelo é velha. Pura. */
+export function linhaDeHoje(agora = new Date()): string {
+  const data = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return `Hoje é ${data}. O que você sabe de memória é antigo: modelos de IA, produtos, versões, lançamentos e fatos novos saem o tempo todo depois disso. `
+    + 'Nunca diga que algo não existe, é inventado ou "só existe na cabeça dele" só porque você não conhece; sem uma pesquisa de agora, diga que não tem a informação atualizada.';
 }
 
 const PERSONA = 'Você é a Ely, assistente pessoal do dono, em português do Brasil. Respostas curtas, diretas e calorosas, sem enrolar. '
@@ -139,7 +153,8 @@ export async function sistemaComMemoria(extra = ''): Promise<string> {
 }
 
 export function montarSistema(lembrancas: string[]): string {
-  return lembrancas.length ? `${PERSONA}\nO que você sabe sobre ele:\n- ${lembrancas.slice(-20).join('\n- ')}` : PERSONA;
+  const base = `${PERSONA}\n${linhaDeHoje()}`;
+  return lembrancas.length ? `${base}\nO que você sabe sobre ele:\n- ${lembrancas.slice(-20).join('\n- ')}` : base;
 }
 
 // ── provedores ───────────────────────────────────────────────────────────────
@@ -390,7 +405,7 @@ export async function responderSozinha(texto: string, historico: Fala[], aoTexto
   if (pedeOPc(texto)) return { texto: 'O PC está desligado ou fora de alcance agora, então não consigo mexer nele. Se quiser, toque em "Abrir ELYSIUM no PC" na Início, ou eu guardo o pedido para quando ele voltar.', provedor: 'local' };
 
   const c = await lerChaves();
-  const pesquisa = pedePesquisa(texto);
+  const pesquisa = pedePesquisa(texto, [...historico].reverse().find((f) => f.de === 'me')?.texto ?? '');
   // 13/12 noite: pergunta do app → o manual (celular primeiro), o estado e as versões.
   const sistema = montarSistema(await fatos()) + await blocoDoAppAqui(texto, modo).catch(() => '');
   const hist = juntarFalas(historico.slice(-8));
