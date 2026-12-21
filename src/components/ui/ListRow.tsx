@@ -1,10 +1,11 @@
 import Feather from '@expo/vector-icons/Feather';
 import { ReactNode } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { corDaArea, useTheme, type Area } from '../../theme';
 import { altura } from '../../theme/tokens';
 import { Text } from './Text';
 import { Toque } from './Toque';
+import { VidroSwitch } from './VidroSwitch';
 
 /**
  * 20/12 (sistema de design) — a linha de lista e de Ajustes (56 px): ícone (na cor da área),
@@ -47,7 +48,8 @@ export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenh
       {direita}
       {acessorio === 'seta' && <Feather name="chevron-right" size={18} color={palette.textFaint} />}
       {acessorio === 'check' && ligado && <Feather name="check" size={19} color={palette.primary} />}
-      {acessorio === 'switch' && <Switch value={!!ligado} onValueChange={onToggle} trackColor={{ true: palette.primary, false: palette.selecao }} thumbColor={palette.claro ? '#fff' : '#f2f2f2'} accessibilityLabel={titulo} />}
+      {/* 21/12: o mesmo switch de vidro do resto do app (o do sistema destoava). */}
+      {acessorio === 'switch' && <VidroSwitch value={!!ligado} onValueChange={(v) => onToggle?.(v)} accessibilityLabel={titulo} />}
     </>
   );
   const estilo = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, minHeight: altura.linha, paddingVertical: 8, borderTopWidth: divisor ? 1 : 0, borderTopColor: palette.divisor };

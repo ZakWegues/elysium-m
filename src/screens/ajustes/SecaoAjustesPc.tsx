@@ -1,5 +1,7 @@
+import { avisar } from '../../lib/aviso';
+import { erroDe } from '../../lib/textos';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { Pairing } from '../../lib/pairing';
 import { callRpc, CampoAjustePc, GrupoAjustesPc } from '../../lib/rpc';
@@ -39,7 +41,7 @@ export function SecaoAjustesPc({ pairing }: { pairing: Pairing }) {
       haptica.leve();
     } catch (e) {
       setGrupos(antes);
-      Alert.alert('Não mudou no PC', errMessage(e));
+      avisar(erroDe('mudar no PC', errMessage(e)));
     } finally {
       setGravando(null);
     }

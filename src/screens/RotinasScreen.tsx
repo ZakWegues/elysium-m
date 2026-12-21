@@ -9,7 +9,7 @@ import { callRpc, Entrega, Reminder, Rotina } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { useTheme } from '../theme';
-import { Button, Card, GlassCircle, GlassModal, ScreenHeader, Text, Toque, useFolgaDoTopo, VidroSwitch, FundoVidro } from '../components/ui';
+import { Button, Card, GlassCircle, GlassModal, ListGroup, ListRow, ScreenHeader, SectionHeader, Text, Toque, useFolgaDoTopo, VidroSwitch, FundoVidro } from '../components/ui';
 import { notificacoesAtivas, definirNotificacoesAtivas, pedirPermissao, sincronizarNotificacoes } from '../lib/notificacoes';
 import { useAoReativar } from '../components/AbaViva';
 import { comConfirmacao } from '../lib/confirm';
@@ -212,21 +212,19 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
           if (carregando || !livres.length) return null;
           return (
             <>
-              <Text variant="label" color={palette.textMuted} style={styles.secao}>MODELOS PRONTOS</Text>
-              <View style={styles.chips}>
+              <SectionHeader titulo="Modelos prontos" />
+              {/* 21/12: linhas em vez de pílulas douradas empilhadas — o dourado fica para a ação. */}
+              <ListGroup>
                 {livres.map((m, i) => (
-                  <Toque key={i} onPress={() => setEditando(m)} hitSlop={{ top: 4, bottom: 4 }} accessibilityRole="button" style={[styles.chip, { backgroundColor: palette.primarySoft }]}>
-                <FundoVidro cor={palette.primarySoft} />
-                    <Text variant="caption" color={palette.primary}>+ {m.nome} · {m.hora}</Text>
-                  </Toque>
+                  <ListRow key={i} divisor={i > 0} icone="plus" area="hoje" titulo={m.nome ?? ''} valor={m.hora} onPress={() => setEditando(m)} />
                 ))}
-              </View>
+              </ListGroup>
             </>
           );
         })()}
 
         {/* Rotinas */}
-        <Text variant="label" color={palette.textMuted} style={styles.secao}>ROTINAS</Text>
+        <SectionHeader titulo="Rotinas" />
         {!carregando && rotinas.length === 0 && (
           <Card glass>
             <Text variant="body">Nenhuma rotina ainda.</Text>
@@ -293,7 +291,7 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
         ))}
 
         {/* Lembretes */}
-        <Text variant="label" color={palette.textMuted} style={styles.secao}>LEMBRETES</Text>
+        <SectionHeader titulo="Lembretes" />
         <Card glass>
           {lembretes.length === 0 && <Text variant="caption" color={palette.textMuted}>Nada agendado. Diga “me lembra às 15h de…” no Chat.</Text>}
           {lembretes.map(l => (
@@ -311,7 +309,7 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
         </Card>
 
         {/* Entregas */}
-        <Text variant="label" color={palette.textMuted} style={styles.secao}>ENTREGUES A ESTE CELULAR</Text>
+        <SectionHeader titulo="Entregues a este celular" />
         <Card glass>
           {entregas.length === 0 && <Text variant="caption" color={palette.textMuted}>Nada ainda. Rotinas com destino “celular” e lembretes aparecem aqui.</Text>}
           {entregas.slice(0, 12).map(e => (
@@ -492,7 +490,6 @@ function FormRotina({ base, eventos, onSalvar, onCancelar }: {
 
 const styles = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  secao: { marginTop: 8, letterSpacing: 0.4, fontSize: 11 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 999 },
   dias: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 6 },

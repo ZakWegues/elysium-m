@@ -1,3 +1,5 @@
+import { avisar } from '../lib/aviso';
+import { erroDe } from '../lib/textos';
 import { AlturaAvisosContext, useFolgaDaBarra } from '../lib/folgaBarra';
 import { CartaoErro, textoDoErro } from '../components/chat/CartaoErro';
 import { telasSalvasMudaram } from '../lib/telasMandadas';
@@ -648,7 +650,7 @@ export default function ChatScreen({
         if (!t?.programa) return;
         callRpc(pairingRef.current, 'telas.salvas.salvar', { programa: t.programa, ...(t.estado ? { estado: t.estado } : {}) })
           .then((r) => { haptica.sucesso(); telasSalvasMudaram(); Alert.alert('Tela salva', `“${r.tela.titulo}” está no Hoje → Telas salvas (aqui e no PC).`); })
-          .catch((e) => Alert.alert('Não consegui salvar', errMessage(e)));
+          .catch((e) => avisar(erroDe('salvar a tela', errMessage(e))));
       },
       falhou: semTela,
       cancelar: (id) => {
@@ -887,7 +889,7 @@ export default function ChatScreen({
         avisarTokenRecusado();
         return;
       }
-      Alert.alert('Falha ao enviar o arquivo', errMessage(err));
+      avisar(erroDe('enviar o arquivo', errMessage(err)));
     } finally {
       setSending(false);
     }

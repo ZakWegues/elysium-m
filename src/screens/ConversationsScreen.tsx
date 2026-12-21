@@ -1,6 +1,6 @@
 import { useFolgaDaBarra } from '../lib/folgaBarra';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, TextInput, View, Alert } from 'react-native';
+import { ActivityIndicator, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 import { conversaEmMarkdown } from '../lib/exportarConversa';
 import { emFluxoExterno } from '../lib/atualizacaoOta';
 import Feather from '@expo/vector-icons/Feather';
@@ -11,7 +11,7 @@ import { syncChats } from '../lib/chatSync';
 import { callRpc } from '../lib/rpc';
 import { Pairing } from '../lib/pairing';
 import { useTheme } from '../theme';
-import { Button, Card, GlassCircle, ScreenHeader, Text, useFolgaDoTopo } from '../components/ui';
+import { ActionSheet, Button, Card, ConfirmDialog, GlassCircle, IconButton, ScreenHeader, Text, useFolgaDoTopo } from '../components/ui';
 import { buscarNasConversas } from '../lib/buscaConversas';
 import Animated from 'react-native-reanimated';
 import { LAYOUT, ENTRA, SAI } from '../lib/motion';
@@ -49,6 +49,9 @@ export default function ConversationsScreen({
   // aqui era o verbo que faltava, e é a mesma edição no lugar, sem caixa de diálogo.
   const [renomeando, setRenomeando] = useState<string | null>(null);
   const [rascunho, setRascunho] = useState('');
+  /** 21/12: o menu ⋯ de uma conversa e a que espera a confirmação de apagar. */
+  const [menu, setMenu] = useState<ChatSession | null>(null);
+  const [apagando, setApagando] = useState<ChatSession | null>(null);
   /** Busca dentro das conversas (bloco 133): com 3+ letras, a lista vira os trechos achados. */
   const [consulta, setConsulta] = useState('');
   const achados = consulta.trim().length >= 3 ? buscarNasConversas(sessions, consulta) : null;
@@ -102,16 +105,11 @@ export default function ConversationsScreen({
     emFluxoExterno(() => Share.share({ title: sessao.title, message: conversaEmMarkdown(sessao) })).catch(() => {});
   }
 
-  /** Apagar pergunta antes (08/10): a lixeira ficava a 8 px do compartilhar e não tinha volta. */
-  function handleDelete(id: string, titulo: string) {
-    Alert.alert('Apagar a conversa?', `"${titulo}" some deste celular e do PC.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Apagar', style: 'destructive', onPress: async () => {
-        await deleteSession(id);
-        await refresh();
-        sync();
-      } },
-    ]);
+  /** Apagar pergunta antes (08/10): não tem volta, some daqui e do PC. */
+  async function apagar(id: string) {
+    await deleteSession(id);
+    await refresh();
+    sync();
   }
 
   return (
@@ -171,7 +169,7 @@ export default function ConversationsScreen({
         <Text variant="caption" color={offline ? palette.error : palette.textMuted}>
           {offline
             ? 'PC fora de alcance — mostrando a cópia local. Sincroniza sozinho quando voltar.'
-            : 'Sincronizado com o PC. As 5 mais recentes ficam guardadas; a estrela fixa no topo e tira dessa contagem.'}
+            : 'Ficam as 5 mais recentes e as fixadas com a estrela.'}
         </Text>
 
         {!achados && !loading && sessions.length === 0 && (
@@ -208,37 +206,27 @@ export default function ConversationsScreen({
                   </Text>
                 </Pressable>
               )}
-              <Pressable accessibilityLabel="Renomear" accessibilityRole="button"
-                onPress={() => { setRascunho(session.title); setRenomeando(session.id); }}
-                hitSlop={12}
-                style={{ marginRight: 8 }}
-              >
-                <Feather name="edit-2" size={17} color={palette.textMuted} />
-              </Pressable>
-              <Pressable onPress={() => handleToggleFavorite(session.id)} hitSlop={12} style={{ marginRight: 8 }} accessibilityRole="button" accessibilityLabel={session.favorite ? 'Desafixar' : 'Fixar no topo'}>
-                <Feather name="star" size={20} color={session.favorite ? '#F5A623' : palette.border} />
-              </Pressable>
-              <Pressable
-                onPress={() => compartilhar(session.id)}
-                hitSlop={12}
-                style={{ marginRight: 8 }}
-                accessibilityLabel="Compartilhar a conversa"
-              >
-                <Feather name="share-2" size={18} color={palette.textMuted} />
-              </Pressable>
-              <Pressable onPress={() => handleDelete(session.id, session.title)} hitSlop={12} style={{ marginLeft: 12 }} accessibilityRole="button" accessibilityLabel="Apagar a conversa">
-                <Feather name="trash-2" size={20} color={palette.textMuted} />
-              </Pressable>
+              {/* 21/12: estrela à vista (fixar é o que mais se usa); o resto no ⋯, longe de um toque errado. */}
+              <IconButton icone="star" rotulo={session.favorite ? 'Desafixar' : 'Fixar no topo'} tom={session.favorite ? 'destaque' : 'neutro'}
+                onPress={() => void handleToggleFavorite(session.id)} style={session.favorite ? undefined : { opacity: 0.45 }} />
+              <IconButton icone="more-vertical" rotulo={`Mais opções de ${session.title}`} onPress={() => setMenu(session)} />
             </Card>
           </Animated.View>
         ))}
       </Animated.ScrollView>
+      <ActionSheet visivel={!!menu} onFechar={() => setMenu(null)} titulo={menu?.title} opcoes={menu ? [
+        { rotulo: 'Renomear', icone: 'edit-2', onPress: () => { setRascunho(menu.title); setRenomeando(menu.id); } },
+        { rotulo: 'Compartilhar', icone: 'share-2', onPress: () => compartilhar(menu.id) },
+        { rotulo: 'Apagar', icone: 'trash-2', perigo: true, onPress: () => setApagando(menu) },
+      ] : []} />
+      <ConfirmDialog visivel={!!apagando} titulo="Apagar a conversa?" texto={apagando ? `"${apagando.title}" some deste celular e do PC.` : undefined}
+        confirmar="Apagar" onConfirmar={() => { if (apagando) void apagar(apagando.id); }} onCancelar={() => setApagando(null)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', paddingVertical: 32 },
-  row: { flexDirection: 'row', alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingRight: 4 },
   busca: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderWidth: StyleSheet.hairlineWidth },
 });

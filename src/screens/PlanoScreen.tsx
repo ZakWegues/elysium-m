@@ -1,3 +1,5 @@
+import { avisar } from '../lib/aviso';
+import { erroDe } from '../lib/textos';
 import { useContext, useEffect, useState } from 'react';
 import { Alert, BackHandler, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, SlideInRight, SlideOutRight } from 'react-native-reanimated';
@@ -92,7 +94,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
     if (p.local) { mudarPlanoLocal(p.id, () => null); onMudou(null); onClose(); return; }
     onClose();
     try { await mudarHoje(pairing, 'planos.apagar', { id: p.id }); onMudou(null); }
-    catch (e) { Alert.alert('Não deu para apagar', errMessage(e)); }
+    catch (e) { avisar(erroDe('apagar', errMessage(e))); }
   }
 
   async function trocarModelo(m: ModeloPlano) {

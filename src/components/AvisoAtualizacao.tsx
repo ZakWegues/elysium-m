@@ -1,3 +1,5 @@
+import { avisar } from '../lib/aviso';
+import { erroDe } from '../lib/textos';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
@@ -84,7 +86,7 @@ export default function AvisoAtualizacao({ pairing, modo }: { pairing: Pairing; 
       );
     } catch (e) {
       haptica.erro();
-      if (!/cancel/i.test(errMessage(e))) Alert.alert('Não deu para atualizar', errMessage(e));
+      if (!/cancel/i.test(errMessage(e))) avisar(erroDe('atualizar', errMessage(e)));
     } finally {
       setProgresso(null);
     }
@@ -97,11 +99,11 @@ export default function AvisoAtualizacao({ pairing, modo }: { pairing: Pairing; 
     if (ok !== 'confirmed') return;
     setInstalandoPc(true);
     try {
-      Alert.alert('Atualizando o PC', await instalarNoPc(pairing));
+      avisar(await instalarNoPc(pairing));
       haptica.sucesso();
     } catch (e) {
       haptica.erro();
-      Alert.alert('Não deu para atualizar o PC', errMessage(e));
+      avisar(erroDe('atualizar o PC', errMessage(e)));
     } finally {
       setInstalandoPc(false);
     }

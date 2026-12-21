@@ -1,3 +1,5 @@
+import { avisar } from '../../lib/aviso';
+import { erroDe } from '../../lib/textos';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
@@ -46,7 +48,7 @@ export function CartaoIlha({ pairing }: { pairing: Pairing }) {
       }
       Alert.alert('Tradutores salvos', `${lista.length} arquivos em "${pasta}". No HyperBridge: Design → Tradutores → Importar, um de cada vez.`);
     } catch (e) {
-      Alert.alert('Não deu para salvar', String((e as Error)?.message ?? e));
+      avisar(erroDe('salvar', String((e as Error)?.message ?? e)));
     }
   }
 

@@ -1,5 +1,6 @@
+import { avisar } from '../lib/aviso';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { Pairing } from '../lib/pairing';
 import { callRpc } from '../lib/rpc';
@@ -62,7 +63,7 @@ export default function BuscaPanel({
   const [itens, setItens] = useState<Item[]>([]);
   const [carregando, setCarregando] = useState(false);
 
-  const toast = (msg: string) => Alert.alert('ELYSIUM-M', msg);
+  const toast = avisar;
   const rpc = (metodo: Parameters<typeof callRpc>[1], params?: Record<string, unknown>, ok?: string, confirmado = false) =>
     async () => {
       try {

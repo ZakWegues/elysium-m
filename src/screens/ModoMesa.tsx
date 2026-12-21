@@ -1,5 +1,7 @@
+import { avisar } from '../lib/aviso';
+import { erroDe } from '../lib/textos';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeIn, FadeOut, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useRef } from 'react';
@@ -59,7 +61,7 @@ function Conteudo({ pairing, visivel, origem, aoFechar, aoSumir }: { pairing: Pa
   const aoErro = useCallback((e: unknown) => {
     if (e instanceof AuthError) { avisarTokenRecusado(); return; }
     void haptica.erro();
-    Alert.alert('Modo Mesa', errMessage(e));
+    avisar(erroDe('mudar o Modo Mesa', errMessage(e)));
   }, []);
 
   // Entrar: libera o giro e segura a tela acesa. Sair: tudo de volta como estava.

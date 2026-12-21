@@ -8,6 +8,7 @@ import { useTheme } from '../theme';
 import { callRpc } from '../lib/rpc';
 import type { Pairing } from '../lib/pairing';
 import { errMessage } from '../lib/errors';
+import { erroDe } from '../lib/textos';
 import { haptica } from '../lib/haptica';
 import { textoPuro } from '../lib/markdown';
 
@@ -29,7 +30,7 @@ export function ComandosIa({ texto, pairing }: { texto: string; pairing: Pairing
   useEffect(() => {
     callRpc(pairing, 'comandos.list')
       .then(r => setComandos(r.comandos))
-      .catch(e => setErro(`O PC não respondeu (ou é anterior à 1.8.0): ${errMessage(e)}`));
+      .catch(e => setErro(erroDe('ler os comandos do PC', errMessage(e))));
   }, [pairing]);
 
   async function rodar(id: string, titulo: string) {

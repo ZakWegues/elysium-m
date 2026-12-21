@@ -1,3 +1,5 @@
+import { avisar } from '../lib/aviso';
+import { erroDe } from '../lib/textos';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -49,8 +51,8 @@ export default function PresetsPopover({
     try {
       const r = await callRpc(pairing, 'presets.run', { name: nome });
       onFechar();
-      Alert.alert('ELYSIUM-M', r.reply);
-    } catch (e) { Alert.alert('Preset', errMessage(e)); }
+      avisar(r.reply);
+    } catch (e) { avisar(erroDe('mexer no preset', errMessage(e))); }
     finally { setOcupado(false); }
   }
 
@@ -61,7 +63,7 @@ export default function PresetsPopover({
         try {
           await callRpc(pairing, 'presets.delete', { name: nome }, { confirmed: true });
           await carregar();
-        } catch (e) { Alert.alert('Preset', errMessage(e)); }
+        } catch (e) { avisar(erroDe('mexer no preset', errMessage(e))); }
       } },
     ]);
   }
@@ -148,8 +150,8 @@ function CriarPreset({
   }, [pairing]);
 
   async function salvar() {
-    if (!nome.trim()) { Alert.alert('Preset', 'Dê um nome ao preset.'); return; }
-    if (!marcados.length) { Alert.alert('Preset', 'Escolha ao menos um programa.'); return; }
+    if (!nome.trim()) { avisar('Dê um nome ao preset.'); return; }
+    if (!marcados.length) { avisar('Escolha ao menos um programa.'); return; }
     try {
       const r = await comConfirmacao(confirmed => callRpc(pairing, 'presets.save', {
         name: nome.trim(),
@@ -159,7 +161,7 @@ function CriarPreset({
       }, { confirmed }), 'Gravar o preset', 'Ele tem uma ação que desliga ou apaga algo.');
       if (r === null) return;
       onPronto();
-    } catch (e) { Alert.alert('Preset', errMessage(e)); }
+    } catch (e) { avisar(erroDe('mexer no preset', errMessage(e))); }
   }
 
   return (

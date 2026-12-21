@@ -1,3 +1,5 @@
+import { avisar } from '../lib/aviso';
+import { erroDe } from '../lib/textos';
 import { useFolgaDaBarra } from '../lib/folgaBarra';
 import { useRolagemDaBarra } from '../lib/barraRolagem';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,7 +15,7 @@ import { useMidiaDoCelular } from '../lib/midiaCelular';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { useTheme } from '../theme';
-import { Button, GlassModal, ScreenHeader, Text, useFolgaDoTopo } from '../components/ui';
+import { Button, GlassModal, ScreenHeader, SectionHeader, Text, useFolgaDoTopo } from '../components/ui';
 import { estourarNoToque, fogos } from '../components/Estouros';
 import { useAbaAtiva, useAoReativar, useAVista } from '../components/AbaViva';
 import TarefasScreen from './TarefasScreen';
@@ -142,32 +144,32 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
       if (outros.length && outros.every((x) => x.feitoHoje)) setTimeout(() => fogos(largura, altura), 250);
     }
     try { await mudarHoje(pairing, 'habitos.marcar', { id: h.id, feito: !h.feitoHoje }); }
-    catch (e) { Alert.alert('Não deu para marcar', errMessage(e)); }
+    catch (e) { avisar(erroDe('marcar', errMessage(e))); }
   }
 
   async function concluir(t: Tarefa) {
     void haptica.sucesso();
     estourarNoToque();
     try { await mudarHoje(pairing, 'tarefas.concluir', { id: t.id }); }
-    catch (e) { Alert.alert('Não deu para concluir', errMessage(e)); }
+    catch (e) { avisar(erroDe('concluir', errMessage(e))); }
   }
 
   // 20/12 (Fase 3): prazo da ETEC e bloco do estudo marcados aqui, com ou sem internet.
   async function marcarEtec(plano: string, item: string, feito: boolean) {
     if (feito) { void haptica.sucesso(); estourarNoToque(); } else void haptica.medio();
     try { await mudarHoje(pairing, 'planos.marcar', { plano, item, feito }); }
-    catch (e) { Alert.alert('Não deu para marcar', errMessage(e)); }
+    catch (e) { avisar(erroDe('marcar', errMessage(e))); }
   }
   async function marcarBloco(bloco: string, feito: boolean) {
     if (feito) { void haptica.sucesso(); estourarNoToque(); } else void haptica.medio();
     try { await mudarHoje(pairing, 'estudo.marcar', { bloco, feito }); }
-    catch (e) { Alert.alert('Não deu para marcar', errMessage(e)); }
+    catch (e) { avisar(erroDe('marcar', errMessage(e))); }
   }
 
   async function marcarTreino(id: string, feito: boolean) {
     if (feito) { void haptica.sucesso(); estourarNoToque(); } else void haptica.medio();
     try { await mudarHoje(pairing, 'treinos.marcar', { id, feito }); }
-    catch (e) { Alert.alert('Não deu para marcar', errMessage(e)); }
+    catch (e) { avisar(erroDe('marcar', errMessage(e))); }
   }
 
   async function dispensar(n: Notado) {
@@ -237,7 +239,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         {/* O que a Ely notou */}
         {notados.length > 0 && (
           <View style={{ gap: 8 }}>
-            <Text variant="label" color={palette.textMuted}>A Ely notou</Text>
+            <SectionHeader titulo="A Ely notou" />
             {notados.map((n) => (
               <Animated.View key={n.id} layout={LinearTransition} entering={FadeIn} exiting={FadeOut}
                 style={[styles.notado, { borderColor: palette.border, backgroundColor: palette.surface, borderRadius: tokens.radii.lg }]}>
@@ -264,7 +266,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         {/* Hoje */}
         {painel && (
           <View style={{ gap: 8 }}>
-            <Text variant="label" color={palette.textMuted}>Para hoje</Text>
+            <SectionHeader titulo="Para hoje" />
             {hoje.length === 0 && habitos.length === 0 && painel.timers.length === 0 && prazosEtec.length === 0 && blocosEstudo.length === 0 && !treinoDia && (
               <Text variant="body" color={palette.textMuted}>Nada marcado para hoje.</Text>
             )}
@@ -284,7 +286,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                 </View>
               </Animated.View>
             ))}
-            {prazosEtec.length > 0 && <Text variant="caption" color={palette.textMuted} style={styles.sub}>ETEC</Text>}
+            {prazosEtec.length > 0 && <Text variant="label" color={palette.textMuted} style={styles.sub}>ETEC</Text>}
             {planoEtec && prazosEtec.map((i) => {
               const atras = !i.feito && i.prazo! < Date.now();
               return (
@@ -300,7 +302,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                 </Animated.View>
               );
             })}
-            {blocosEstudo.length > 0 && <Text variant="caption" color={palette.textMuted} style={styles.sub}>Estudo</Text>}
+            {blocosEstudo.length > 0 && <Text variant="label" color={palette.textMuted} style={styles.sub}>Estudo</Text>}
             {blocosEstudo.map((b) => (
               <Animated.View key={b.id} layout={LinearTransition} style={styles.tarefa}>
                 <Pressable onPress={() => void marcarBloco(b.id, !b.feito)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: b.feito }} accessibilityLabel={b.titulo}
@@ -312,7 +314,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                 </Pressable>
               </Animated.View>
             ))}
-            {treinoDia && <Text variant="caption" color={palette.textMuted} style={styles.sub}>Academia</Text>}
+            {treinoDia && <Text variant="label" color={palette.textMuted} style={styles.sub}>Academia</Text>}
             {treinoDia && (
               <Animated.View layout={LinearTransition} style={styles.tarefa}>
                 <Pressable onPress={() => void marcarTreino(treinoDia.id, !treinoDia.feito)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: treinoDia.feito }} accessibilityLabel={treinoDia.nome}
@@ -341,13 +343,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         {/* Planos */}
         {listaPlanos && (
           <View style={{ gap: 8 }}>
-            <View style={styles.linha}>
-              <Text variant="label" color={palette.textMuted} style={{ flex: 1 }}>Planos</Text>
-              <Pressable onPress={() => setCriando(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Novo plano" style={styles.linha}>
-                <Feather name="plus" size={16} color={palette.primary} />
-                <Text variant="label" color={palette.primary}>Novo</Text>
-              </Pressable>
-            </View>
+            <SectionHeader titulo="Planos" acao={{ rotulo: '+ Novo plano', onPress: () => setCriando(true) }} />
             {listaPlanos.length === 0 && (
               <Text variant="body" color={palette.textMuted}>Diga à Ely o que você quer fazer — "quero ver os filmes do Tim Burton", "comprar o material de matemática" — e ela monta aqui, com tudo.</Text>
             )}
@@ -387,7 +383,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
             <Rodape icone="check-square" rotulo={`Todas as tarefas${semPrazo ? ` (${semPrazo} sem data)` : ''}`} onPress={() => setTarefasAbertas(true)} />
             {onAbrirRotinas && <Rodape icone="repeat" rotulo="Automações" onPress={onAbrirRotinas} />}
             {!treinoDia && <Rodape icone="activity" rotulo="Academia" onPress={() => onAbrirAcademia?.()} />}
-            {fimDeSemana && <Rodape icone="calendar" rotulo="Sua semana" onPress={() => { void callRpc(pairing, 'hoje.revisao').then(setRevisao).catch((e) => Alert.alert('Não consegui', errMessage(e))); }} />}
+            {fimDeSemana && <Rodape icone="calendar" rotulo="Sua semana" onPress={() => { void callRpc(pairing, 'hoje.revisao').then(setRevisao).catch((e) => avisar(erroDe('abrir a semana', errMessage(e)))); }} />}
           </View>
         )}
       </ScrollView>
@@ -425,7 +421,7 @@ function NovoPlano({ pairing, aoCriar, aoCriarLocal }: { pairing: Pairing; aoCri
   const [titulo, setTitulo] = useState('');
   function criarAMao() {
     const p = criarPlanoAMao(titulo, pedido, modelo);
-    if (!p) { Alert.alert('Falta o que pôr', 'Escreva os itens, um por linha.'); return; }
+    if (!p) { avisar('Escreva os itens, um por linha.'); return; }
     void haptica.sucesso();
     aoCriarLocal(p);
   }
@@ -501,7 +497,8 @@ const styles = StyleSheet.create({
   acao: { alignSelf: 'flex-start', paddingHorizontal: 14, minHeight: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   tarefa: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   check: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5 },
-  sub: { textTransform: 'uppercase', letterSpacing: 1, paddingTop: 4 },
+  // 21/12: subgrupo do "Para hoje" — abaixo do título da seção (overline), sem competir com ele.
+  sub: { paddingTop: 6 },
   habito: { paddingHorizontal: 12, minHeight: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   plano: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: StyleSheet.hairlineWidth },
   trilho: { height: 4, borderRadius: 2, overflow: 'hidden' },

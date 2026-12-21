@@ -1,5 +1,6 @@
+import { avisar } from '../../lib/aviso';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { carregarHojeOffline, mudarHoje, useHoje } from '../../lib/hojeOffline';
 import { callRpc, Clima, DiskEntry, EstadoFoco, ItemSaude, Lista as ListaPc, PowerOperation, Reminder, Sugestao, TimerPc } from '../../lib/rpc';
@@ -9,6 +10,7 @@ import { haptica } from '../../lib/haptica';
 import { TelemetryFrame } from '../../lib/telemetry';
 import { findMetric } from '../../lib/telemetryFormat';
 import { errMessage } from '../../lib/errors';
+import { SEM_PC, erroDe } from '../../lib/textos';
 import { falar, pararDeFalar, useFala } from '../../lib/falar';
 import { useTheme } from '../../theme';
 import { SpotifyBar } from '../SpotifyPlayer';
@@ -188,14 +190,14 @@ function Lembretes({
   async function enviar() {
     const t = texto.trim();
     const m = /^(\d{1,2}):(\d{2})$/.exec(hora.trim());
-    if (!t || !m) { Alert.alert('Lembrete', 'Escreva o texto e a hora no formato 14:30.'); return; }
+    if (!t || !m) { avisar('Escreva o texto e a hora no formato 14:30.'); return; }
     // A hora digitada é sempre a PRÓXIMA ocorrência: 08:00 às 14h vira amanhã. Senão o
     // lembrete nasceria vencido e o desktop recusaria com "dueAt já passou".
     const quando = new Date();
     quando.setHours(Number(m[1]), Number(m[2]), 0, 0);
     if (quando.getTime() <= Date.now()) quando.setDate(quando.getDate() + 1);
     try { await criar(t, quando); setTexto(''); setHora(''); }
-    catch (e) { Alert.alert('Lembrete', errMessage(e)); }
+    catch (e) { avisar(erroDe('criar o lembrete', errMessage(e))); }
   }
 
   return (
@@ -265,12 +267,12 @@ function Listas({ listas: doPc, pairing, recarregar }: { listas: ListaPc[] | nul
   // 16/12: as listas também ficam no celular — marcar, tirar e pôr funcionam sem internet (sobem depois).
   useEffect(() => { void carregarHojeOffline(); }, []);
   const listas = useHoje().copia.listas ?? doPc;
-  if (!listas) return <Text variant="caption" color={palette.textMuted}>O PC não respondeu (ou é anterior à 1.8.0).</Text>;
+  if (!listas) return <Text variant="caption" color={palette.textMuted}>{SEM_PC}</Text>;
   const alvo = listas[0]?.nome ?? 'Compras';
   async function agir(fn: () => Promise<unknown>) {
     // Já aparece na hora (a cópia muda antes de subir): nada de travar a lista esperando o PC.
     haptica.leve();
-    try { await fn(); } catch (e) { Alert.alert('Listas', errMessage(e)); }
+    try { await fn(); } catch (e) { avisar(erroDe('mexer na lista', errMessage(e))); }
     finally { setOcupado(false); recarregar(); }
   }
   return (
@@ -326,10 +328,10 @@ function Timers({ estado, pairing, recarregar }: { estado: { lista: TimerPc[]; d
     const id = setInterval(() => setAgora(Date.now()), 1000);
     return () => clearInterval(id);
   }, [vivos.length]);
-  if (!estado) return <Text variant="caption" color={palette.textMuted}>O PC não respondeu (ou é anterior à 1.8.0).</Text>;
+  if (!estado) return <Text variant="caption" color={palette.textMuted}>{SEM_PC}</Text>;
   async function agir(fn: () => Promise<unknown>) {
     setOcupado(true);
-    try { await fn(); haptica.leve(); } catch (e) { Alert.alert('Timers', errMessage(e)); }
+    try { await fn(); haptica.leve(); } catch (e) { avisar(erroDe('mexer no timer', errMessage(e))); }
     finally { setOcupado(false); recarregar(); }
   }
   return (
@@ -363,7 +365,7 @@ function Hoje({ texto, pairing }: { texto: string | null; pairing: Pairing }) {
   const fala = useFala();
   const [meu, setMeu] = useState(false);
   const falando = meu && fala.falando;
-  if (!texto) return <Text variant="caption" color={palette.textMuted}>O PC não respondeu (ou é anterior à 1.7.1).</Text>;
+  if (!texto) return <Text variant="caption" color={palette.textMuted}>{SEM_PC}</Text>;
   async function ouvir() {
     haptica.leve();
     if (falando) { pararDeFalar(); return; }
@@ -385,13 +387,13 @@ function Hoje({ texto, pairing }: { texto: string | null; pairing: Pairing }) {
 function Aprendi({ lista, pairing, recarregar }: { lista: { id: string; text: string }[] | null; pairing: Pairing; recarregar: () => void }) {
   const { palette, tokens } = useTheme();
   const [ocupado, setOcupado] = useState<string | null>(null);
-  if (!lista) return <Text variant="caption" color={palette.textMuted}>O PC não respondeu (ou é anterior à 1.6.2).</Text>;
+  if (!lista) return <Text variant="caption" color={palette.textMuted}>{SEM_PC}</Text>;
   if (!lista.length) return <Text variant="caption" color={palette.textMuted}>Nada novo. Quando você contar algo sobre você numa conversa, aparece aqui para guardar.</Text>;
   async function decidir(id: string, guardar: boolean) {
     haptica.leve();
     setOcupado(id);
     try { await callRpc(pairing, guardar ? 'memory.aceitar' : 'memory.recusar', { id }); }
-    catch (e) { Alert.alert('Memória', errMessage(e)); }
+    catch (e) { avisar(erroDe('mexer na memória', errMessage(e))); }
     finally { setOcupado(null); recarregar(); }
   }
   return (
@@ -421,7 +423,7 @@ function Foco({ estado, pairing, recarregar }: { estado: EstadoFoco | null; pair
   async function agir(fn: () => Promise<unknown>) {
     haptica.medio();
     setOcupado(true);
-    try { await fn(); haptica.sucesso(); } catch (e) { haptica.erro(); Alert.alert('Modo foco', errMessage(e)); }
+    try { await fn(); haptica.sucesso(); } catch (e) { haptica.erro(); avisar(erroDe('mudar o modo foco', errMessage(e))); }
     finally { setOcupado(false); recarregar(); }
   }
 
@@ -482,10 +484,10 @@ function Saude({ itens, pairing, navegar, recarregar }: {
         ? await callRpc(pairing, 'update.install', {}, { confirmed: true })
         : await callRpc(pairing, 'system.saude.consertar', { item: c.valor }, { timeoutMs: 30000 });
       haptica.sucesso();
-      Alert.alert(i.titulo, 'message' in r ? r.message : r.mensagem);
+      avisar('message' in r ? r.message : r.mensagem);
     } catch (e) {
       haptica.erro();
-      Alert.alert('Não deu certo', errMessage(e));
+      avisar(erroDe('consertar', errMessage(e)));
     } finally {
       setOcupado(null);
       recarregar();
@@ -596,11 +598,11 @@ function Energia({
   function confirmarHora() {
     const segundos = segundosAte(horaTexto);
     if (segundos === null) {
-      Alert.alert('Hora inválida', 'Escreva no formato 23:30.');
+      avisar('Escreva a hora no formato 23:30.');
       return;
     }
     if (segundos > LIMITE_AGENDAMENTO_S) {
-      Alert.alert('Longe demais', 'O Windows aceita agendar o desligamento com até 24 horas de antecedência.');
+      avisar('O Windows aceita agendar o desligamento com até 24 horas de antecedência.');
       return;
     }
     setAbrindoHora(false);
@@ -758,7 +760,8 @@ const styles = StyleSheet.create({
   botaoIcone: { paddingVertical: 9, paddingHorizontal: 12 },
   caixaTexto: { padding: 10, borderWidth: StyleSheet.hairlineWidth },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  ladrilho: { flexGrow: 1, minWidth: '30%', alignItems: 'center', gap: 6, paddingVertical: 16 },
+  // 21/12: 4 atalhos em 2×2 (com 30% sobrava um sozinho, esticado, na segunda linha).
+  ladrilho: { flexGrow: 1, minWidth: '45%', alignItems: 'center', gap: 6, paddingVertical: 16 },
   linhaEnergia: { flexDirection: 'row', gap: 8 },
   botaoEnergia: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 12 },
   agendaAtiva: {

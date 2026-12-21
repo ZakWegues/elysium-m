@@ -1,5 +1,7 @@
+import { avisar } from '../../lib/aviso';
+import { erroDe } from '../../lib/textos';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import Feather from '@expo/vector-icons/Feather';
 import * as Application from 'expo-application';
@@ -44,7 +46,7 @@ export function OuvirResumo({ pairing }: { pairing: Pairing }) {
       setMeu(true);
       await falar(texto, pairing);
     } catch (e) {
-      Alert.alert('Resumo', errMessage(e));
+      avisar(erroDe('fazer o resumo', errMessage(e)));
     } finally {
       setBuscando(false);
       setMeu(false);
@@ -101,7 +103,7 @@ export function CardIdeia({ ideia: inicial, pairing }: { ideia: string; pairing:
     haptica.leve();
     setTrocando(true);
     try { setIdeia((await callRpc(pairing, 'hoje.ideia', {}, { timeoutMs: 25000 })).ideia); }
-    catch (e) { Alert.alert('Ideia', errMessage(e)); }
+    catch (e) { avisar(erroDe('trazer outra ideia', errMessage(e))); }
     finally { setTrocando(false); }
   }
   return (
@@ -130,7 +132,7 @@ export function CardElysium({ e, pairing }: { e: NonNullable<PainelHoje['elysium
       setItens(l => l.map(x => ({ ...x, feito: r.feitos.includes(x.item) })));
     } catch (err) {
       setItens(l => l.map(x => (x.item === item ? { ...x, feito: !feito } : x)));
-      Alert.alert('Não deu para marcar', errMessage(err));
+      avisar(erroDe('marcar', errMessage(err)));
     }
   }
   const ota = Updates.updateId && Updates.createdAt ? ` · atualizado ${Updates.createdAt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : '';
@@ -211,7 +213,7 @@ export function CardPadroes({ pairing }: { pairing: Pairing }) {
       else await callRpc(pairing, 'padroes.silenciar', { chave: p.chave });
       setPadroes((ps) => (ps ?? []).filter((x) => x.chave !== p.chave));
     } catch (e) {
-      Alert.alert('Não deu', errMessage(e));
+      avisar(erroDe('guardar a escolha', errMessage(e)));
     } finally {
       setOcupado(null);
     }
@@ -271,7 +273,7 @@ export function CardTelasSalvas({ pairing }: { pairing: Pairing }) {
       const { tela } = await callRpc(pairing, 'telas.salvas.obter', { id });
       setAberta({ id: tela.id, programa: tela.programa, ...(tela.estado ? { estado: tela.estado } : {}) });
     } catch (e) {
-      Alert.alert('Não abriu', errMessage(e));
+      avisar(erroDe('abrir', errMessage(e)));
     } finally {
       setAbrindo(null);
     }
@@ -308,7 +310,7 @@ export function TelaMandada({ pairing, id, onFechar }: { pairing: Pairing; id: s
     setTela(null);
     callRpc(pairing, 'telas.salvas.obter', { id })
       .then(({ tela: t }) => { if (vivo) setTela({ programa: t.programa, ...(t.estado ? { estado: t.estado } : {}) }); })
-      .catch((e) => { if (vivo) { Alert.alert('Não abriu a tela', errMessage(e)); onFechar(); } });
+      .catch((e) => { if (vivo) { avisar(erroDe('abrir a tela', errMessage(e))); onFechar(); } });
     return () => { vivo = false; };
   }, [pairing, id]);
   if (!tela) return null;

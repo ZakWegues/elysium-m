@@ -1,3 +1,4 @@
+import { avisar } from '../lib/aviso';
 import { useEstadoPc } from '../lib/estadoPc';
 import { useFolgaDaBarra } from '../lib/folgaBarra';
 import { useRolagemDaBarra } from '../lib/barraRolagem';
@@ -5,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, TextInput, View,
 } from 'react-native';
-import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import * as Clipboard from 'expo-clipboard';
 import { falar } from '../lib/falar';
 import Feather from '@expo/vector-icons/Feather';
@@ -19,7 +19,6 @@ import {
 import { confirmDestructive } from '../lib/confirm';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
-import { MOV } from '../lib/motion';
 import { openTelemetryStream, TelemetryFrame, TelemetryStatus } from '../lib/telemetry';
 import Svg, { Path } from 'react-native-svg';
 import {
@@ -41,7 +40,7 @@ import { PreviaTelaCheia } from '../components/pc/PreviaTelaCheia';
 import { ORDEM_QUALIDADE, QUALIDADES } from '../lib/previa';
 import { avisarTokenRecusado } from '../lib/erroRpc';
 import {
-  Button, Card, GlassCircle, GlassModal, MetricBar, ScreenHeader, Text, Toque,
+  Button, Card, GlassCircle, GlassModal, ListGroup, ListRow, MetricBar, ScreenHeader, SectionHeader, Text, Toque,
   useFolgaDoTopo, VidroSwitch,
   FundoVidro,
 } from '../components/ui';
@@ -50,38 +49,38 @@ type ErrorHandler = (err: unknown, context: string) => void;
 
 /**
  * Os painéis da aba PC. Cada um abre numa gaveta de vidro (`GlassModal`) por cima da
- * tela, a partir de um azulejo na grade.
+ * tela, a partir de uma linha da lista.
  *
- * 🔴 POR QUE AZULEJOS, E NÃO GAVETAS EMPILHADAS. Até o bloco 55 esta tela era o espelho
- * mais OITO `Drawer` recolhíveis um embaixo do outro. Oito cabeçalhos iguais em coluna
- * leem como lista de configuração, não como painel de controle — e para chegar em
- * "Energia" era preciso rolar por todos os outros fechados. Uma grade de 2 colunas põe as
- * oito funções na mesma dobra, com ícone grande e um resumo do que há lá dentro. Abrir um
- * painel não empurra os outros: ele sobe por cima e volta com o botão físico de voltar.
+ * 🔴 Até o bloco 55 eram OITO `Drawer` recolhíveis empilhados (para chegar em "Energia" era
+ * preciso rolar por todos fechados). Depois virou uma grade de azulejos iguais, que punha tudo
+ * na mesma dobra mas dava a mesma cara para coisas diferentes. 21/12 (Etapa 5): linhas de um
+ * toque, separadas pelo que fazem, com o resumo vivo à direita. Abrir um painel continua não
+ * empurrando nada: ele sobe por cima e volta com o botão físico de voltar.
  */
 type PainelId =
   | 'lembretes' | 'memoria' | 'monitor' | 'processos'
   | 'programas' | 'janelas' | 'energia' | 'transferencia' | 'armazenamento';
 
-const PAINEIS: {
-  id: PainelId | 'spotify';
-  titulo: string;
-  icone: keyof typeof Feather.glyphMap;
-  resumo: string;
-  /** Cor do ícone quando não é a primária — só o Spotify, que tem marca própria. */
-  cor?: string;
-}[] = [
-  { id: 'lembretes', titulo: 'Lembretes', icone: 'bell', resumo: 'Ver e cancelar' },
-  { id: 'memoria', titulo: 'O que a Ely sabe', icone: 'bookmark', resumo: 'Fatos e conversas' },
-  { id: 'monitor', titulo: 'Monitor', icone: 'activity', resumo: 'CPU, RAM e discos' },
-  { id: 'processos', titulo: 'Processos', icone: 'cpu', resumo: 'Encerrar à força' },
-  { id: 'programas', titulo: 'Programas', icone: 'grid', resumo: 'Abertos, abrir e fechar' },
-  { id: 'janelas', titulo: 'Janelas', icone: 'layers', resumo: 'Focar, minimizar, só esta' },
-  { id: 'armazenamento', titulo: 'Armazenamento', icone: 'hard-drive', resumo: 'O que ocupa o disco' },
-  { id: 'energia', titulo: 'Energia', icone: 'power', resumo: 'Bloquear, desligar' },
-  { id: 'transferencia', titulo: 'Transferência', icone: 'clipboard', resumo: 'Colar entre os dois' },
-  { id: 'spotify', titulo: 'Spotify', icone: 'music', resumo: 'Player completo', cor: '#1db954' },
+type Painel = { id: PainelId | 'spotify'; titulo: string; icone: keyof typeof Feather.glyphMap; resumo: string; area: 'pc' | 'ely' | 'musica' };
+const GRUPOS_PAINEIS: { titulo: string; paineis: Painel[] }[] = [
+  { titulo: 'No PC agora', paineis: [
+    { id: 'monitor', titulo: 'Monitor', icone: 'activity', resumo: 'CPU, RAM e discos', area: 'pc' },
+    { id: 'programas', titulo: 'Programas', icone: 'grid', resumo: 'Abertos, abrir e fechar', area: 'pc' },
+    { id: 'janelas', titulo: 'Janelas', icone: 'layers', resumo: 'Focar, minimizar, só esta', area: 'pc' },
+    { id: 'processos', titulo: 'Processos', icone: 'cpu', resumo: 'Encerrar à força', area: 'pc' },
+  ] },
+  { titulo: 'Arquivos e energia', paineis: [
+    { id: 'armazenamento', titulo: 'Armazenamento', icone: 'hard-drive', resumo: 'O que ocupa o disco', area: 'pc' },
+    { id: 'transferencia', titulo: 'Transferência', icone: 'clipboard', resumo: 'Colar entre os dois', area: 'pc' },
+    { id: 'energia', titulo: 'Energia', icone: 'power', resumo: 'Bloquear, desligar', area: 'pc' },
+  ] },
+  { titulo: 'Ely e música', paineis: [
+    { id: 'lembretes', titulo: 'Lembretes', icone: 'bell', resumo: 'Ver e cancelar', area: 'ely' },
+    { id: 'memoria', titulo: 'O que a Ely sabe', icone: 'bookmark', resumo: 'Fatos e conversas', area: 'ely' },
+    { id: 'spotify', titulo: 'Spotify', icone: 'music', resumo: 'Player completo', area: 'musica' },
+  ] },
 ];
+const PAINEIS = GRUPOS_PAINEIS.flatMap((g) => g.paineis);
 
 /**
  * Guia única de controle do PC: espelho no topo, teclas de mídia logo abaixo (a ação
@@ -124,7 +123,7 @@ export default function ControlScreen({
       return;
     }
     haptica.erro();
-    Alert.alert(context, errMessage(err));
+    avisar(`${context}: ${errMessage(err)}`);
   }, [onUnpair]);
 
   // 09/12: uma prévia só para a aba (topo, tela cheia e faixa do trackpad).
@@ -139,7 +138,7 @@ export default function ControlScreen({
     try {
       const r = await callRpc(pairing, 'screen.screenshot', {}, { timeoutMs: 20000 });
       haptica.sucesso();
-      Alert.alert('Print', r.message);
+      avisar(r.message);
     } catch (err) {
       handleError(err, 'Falha ao tirar o print');
     } finally {
@@ -176,30 +175,17 @@ export default function ControlScreen({
 
         <BarraMidia pairing={pairing} onError={handleError} />
 
-        <View style={styles.grade}>
-          {PAINEIS.map((p, i) => (
-            <Animated.View
-              key={p.id}
-              style={styles.celula}
-              // Escalonado em 30 ms por azulejo: a grade "assenta" em vez de piscar
-              // inteira. 8 × 30 = 240 ms no último, dentro do teto de 300 do bloco 24.
-              entering={FadeInDown.delay(i * 30).duration(MOV.base).reduceMotion(ReduceMotion.System)}
-            >
-              <Toque
-                onPress={() => (p.id === 'spotify' ? setPlayerOpen(true) : setPainel(p.id))}
-                style={{ flex: 1 }}
-              >
-                <Card glass style={styles.azulejo}>
-                  <View style={[styles.iconeAzulejo, { backgroundColor: palette.primarySoft, borderRadius: tokens.radii.md }]}>
-                    <Feather name={p.icone} size={20} color={p.cor ?? palette.primary} />
-                  </View>
-                  <Text variant="label" numberOfLines={1}>{p.titulo}</Text>
-                  <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{resumos[p.id] ?? p.resumo}</Text>
-                </Card>
-              </Toque>
-            </Animated.View>
-          ))}
-        </View>
+        {GRUPOS_PAINEIS.map((g) => (
+          <View key={g.titulo} style={{ gap: 6 }}>
+            <SectionHeader titulo={g.titulo} />
+            <ListGroup>
+              {g.paineis.map((p, i) => (
+                <ListRow key={p.id} divisor={i > 0} icone={p.icone} area={p.area} titulo={p.titulo} detalhe={resumos[p.id] ?? p.resumo} acessorio="seta"
+                  onPress={() => (p.id === 'spotify' ? setPlayerOpen(true) : setPainel(p.id))} />
+              ))}
+            </ListGroup>
+          </View>
+        ))}
       </ScrollView>
 
       <TrackpadFullscreen
@@ -1008,7 +994,7 @@ function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: 
     try {
       const r = await callRpc(pairing, 'storage.clean', { alvo }, { confirmed: true, timeoutMs: 150000 });
       haptica.sucesso();
-      Alert.alert('Pronto', r.message);
+      avisar(r.message);
       await load();
     } catch (err) { onError(err, 'Não consegui limpar'); }
     finally { setOcupado(null); }
@@ -1018,7 +1004,7 @@ function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: 
     haptica.leve();
     try {
       const r = await callRpc(pairing, 'storage.open', nome ? { alvo, nome } : { alvo });
-      if (!r.ok) Alert.alert('Armazenamento', r.message);
+      if (!r.ok) avisar(r.message);
     } catch (err) { onError(err, 'Não consegui abrir no PC'); }
   }
 
@@ -1044,12 +1030,12 @@ function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: 
           <View key={d.name} style={{ gap: 4 }}>
             <View style={styles.procRow}>
               <Text variant="body" style={{ flex: 1 }}>Disco {d.name}</Text>
-              <Text variant="caption" color={d.usedPct >= 95 ? palette.error : palette.textMuted}>
+              <Text variant="caption" color={d.usedPct >= 95 ? palette.error : d.usedPct >= 90 ? palette.warning : palette.textMuted}>
                 {String(d.freeGB).replace('.', ',')} GB livres de {String(d.totalGB).replace('.', ',')} GB
               </Text>
             </View>
             <View style={{ height: 6, borderRadius: 3, backgroundColor: palette.primarySoft, overflow: 'hidden' }}>
-              <View style={{ width: `${Math.min(100, d.usedPct)}%`, height: '100%', backgroundColor: d.usedPct >= 95 ? palette.error : palette.primary }} />
+              <View style={{ width: `${Math.min(100, d.usedPct)}%`, height: '100%', backgroundColor: d.usedPct >= 95 ? palette.error : d.usedPct >= 90 ? palette.warning : palette.primary }} />
             </View>
           </View>
         ))}
@@ -1288,7 +1274,7 @@ function PainelEnergia({ pairing, onError }: { pairing: Pairing; onError: ErrorH
     try {
       const r = await callRpc(pairing, 'system.saude.consertar', { item: 'ollama' }, { timeoutMs: 30000 });
       haptica.sucesso();
-      Alert.alert('Ollama', r.message);
+      avisar(r.message);
     } catch (err) {
       onError(err, 'Não consegui ligar o Ollama');
     } finally {
@@ -1303,7 +1289,7 @@ function PainelEnergia({ pairing, onError }: { pairing: Pairing; onError: ErrorH
     try {
       const res = await callRpc(pairing, 'power.control', { operation: op }, { confirmed: true });
       haptica.sucesso();
-      Alert.alert('ELYSIUM-M', res.message);
+      avisar(res.message);
     } catch (err) {
       onError(err, `Falha ao ${label.toLowerCase()}`);
     }
@@ -1366,13 +1352,13 @@ function PainelTransferencia({ pairing, onError }: { pairing: Pairing; onError: 
     try {
       const value = await Clipboard.getStringAsync();
       if (!value) {
-        Alert.alert('Vazio', 'Não há nada copiado no celular.');
+        avisar('Não há nada copiado no celular.');
         return;
       }
       await callRpc(pairing, 'clipboard.set', { text: value });
       setText(value);
       haptica.sucesso();
-      Alert.alert('Pronto', 'Colado na área de transferência do PC.');
+      avisar('Colado na área de transferência do PC.');
     } catch (err) {
       onError(err, 'Falha ao enviar para o PC');
     } finally {
@@ -1438,12 +1424,6 @@ const styles = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, minHeight: 36 },
   linhaHero: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconeHero: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  // Duas colunas: `gap` de 12 entre elas e cada célula com 48% cabem em qualquer largura
-  // sem cálculo, e o card de meia largura da Início usa a mesma proporção.
-  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  celula: { width: '48%', flexGrow: 1 },
-  azulejo: { gap: 4, minHeight: 112, justifyContent: 'flex-end', flex: 1 },
-  iconeAzulejo: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   barraMidia: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   grupoMidia: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   divisor: { width: 1, height: 22 },

@@ -1,3 +1,5 @@
+import { avisar } from '../lib/aviso';
+import { erroDe } from '../lib/textos';
 import { useFolgaDaBarra } from '../lib/folgaBarra';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, Pressable, Share, StyleSheet, View } from 'react-native';
@@ -348,7 +350,7 @@ export default function MailboxScreen({
       const cache = await loadCache();
       await saveCache({ messages: cache.messages.filter(m => m.id !== message.id) });
     } catch (err) {
-      Alert.alert('Falha ao apagar', errMessage(err));
+      avisar(erroDe('apagar', errMessage(err)));
     }
   }
 
@@ -378,13 +380,13 @@ export default function MailboxScreen({
       if (escolha === 'abrir') await abrirArquivo(arquivo, meta.name, meta.mimeType);
       else {
         const pasta = await salvarArquivo(arquivo, meta.name, meta.mimeType, escolha === 'trocar');
-        Alert.alert('Salvo', `${meta.name} está em ${pasta}.`);
+        avisar(`${meta.name} está em ${pasta}.`);
       }
     } catch (err) {
       setBaixando(null);
       // Fechar o seletor de pasta não é erro.
       if (/cancel/i.test(errMessage(err))) return;
-      Alert.alert(escolha === 'abrir' ? 'Não deu para abrir' : 'Não deu para salvar', errMessage(err));
+      avisar(erroDe(escolha === 'abrir' ? 'abrir' : 'salvar', errMessage(err)));
     }
   }
 
@@ -439,7 +441,11 @@ export default function MailboxScreen({
         renderItem={({ item }) => {
           const mine = item.from === 'mobile';
           // Fase 23.1: mesma bolha do chat da Ely e do PC — translúcida, não um bloco sólido.
-          const bg = mine ? palette.bolhaMinha : palette.bolhaEla;
+          // 21/12: no tema Básico a resposta da Ely não tem bolha (é texto corrido); recado é
+          // conversa curta com hora, então o do PC ganha a superfície para não flutuar solto.
+          const bg = mine ? palette.bolhaMinha : palette.bolhaEla === 'rgba(0,0,0,0)' ? palette.surface : palette.bolhaEla;
+          const borda = mine ? palette.bolhaMinhaBorda : palette.bolhaElaBorda === 'rgba(0,0,0,0)' ? palette.border : palette.bolhaElaBorda;
+          const arquivo = item.attachment && !(item.attachment.mimeType.startsWith('image/')) ? item.attachment : null;
           const color = palette.text;
           const isImage = item.attachment?.mimeType.startsWith('image/') ?? false;
           return (
@@ -458,14 +464,13 @@ export default function MailboxScreen({
                     padding: isImage ? tokens.spacing.xs : tokens.spacing.md,
                     backgroundColor: bg,
                     borderWidth: 1,
-                    borderColor: mine ? palette.bolhaMinhaBorda : palette.bolhaElaBorda,
+                    borderColor: borda,
                   },
                 ]}
               >
-                {!isImage && (
+                {!isImage && favorites[item.id] && (
                   <View style={styles.bubbleHeader}>
-                    {item.attachment && <Feather name="paperclip" size={14} color={color} />}
-                    {favorites[item.id] && <Feather name="star" size={12} color="#F5A623" />}
+                    <Feather name="star" size={12} color={palette.primary} />
                   </View>
                 )}
 
@@ -481,13 +486,25 @@ export default function MailboxScreen({
                       <ActivityIndicator size="small" color={palette.primary} />
                     </View>
                   )
+                ) : arquivo ? (
+                  // 21/12: arquivo como cartão (ícone, nome e tamanho), não um clipe solto com o nome.
+                  <View style={styles.arquivo}>
+                    <View style={[styles.arquivoIcone, { backgroundColor: palette.selecao }]}>
+                      <Feather name="file-text" size={18} color={palette.textMuted} />
+                    </View>
+                    <View style={{ flexShrink: 1 }}>
+                      <Text variant="bodyStrong" numberOfLines={2}>{arquivo.name}</Text>
+                      <Text variant="caption">{tamanhoDoArquivo(arquivo.sizeBytes)} · toque para abrir</Text>
+                    </View>
+                  </View>
                 ) : (
-                  <TextoComLinks texto={item.text ?? item.attachment?.name ?? '(sem conteúdo)'} cor={color} />
+                  <TextoComLinks texto={item.text ?? '(sem conteúdo)'} cor={color} />
                 )}
+                {arquivo && item.text ? <TextoComLinks texto={item.text} cor={color} /> : null}
 
                 {isImage && favorites[item.id] && (
                   <View style={styles.imageFavorite}>
-                    <Feather name="star" size={12} color="#F5A623" />
+                    <Feather name="star" size={12} color={palette.primary} />
                   </View>
                 )}
                 {isImage && item.text && (
@@ -573,10 +590,18 @@ export default function MailboxScreen({
   );
 }
 
+/** "482 KB", "1,4 MB". */
+function tamanhoDoArquivo(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+}
+
 const styles = StyleSheet.create({
   center: { alignItems: 'center', paddingVertical: 32 },
   bubble: { gap: 4 },
   bubbleHeader: { flexDirection: 'row', gap: 4 },
+  arquivo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  arquivoIcone: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   previewImage: { width: 220, height: 220 },
   previewLoading: { alignItems: 'center', justifyContent: 'center' },
   imageFavorite: { position: 'absolute', top: 8, right: 8 },

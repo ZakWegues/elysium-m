@@ -54,12 +54,13 @@ export function useDesfazer() {
   return { aviso, mostrar, desfazer, fechar };
 }
 
-export function Snackbar({ estado }: { estado: EstadoDesfazer }) {
+/** `folga`: quanto subir além da área segura (a barra de abas, no aviso global). */
+export function Snackbar({ estado, folga = 0 }: { estado: EstadoDesfazer; folga?: number }) {
   const { palette, tokens } = useTheme();
   const insets = useSafeAreaInsets();
   if (!estado.aviso) return null;
   return (
-    <View pointerEvents="box-none" style={[styles.camada, { bottom: insets.bottom + 16 }]}>
+    <View pointerEvents="box-none" style={[styles.camada, { bottom: Math.max(insets.bottom + 16, folga + 8) }]}>
       <Animated.View
         key={estado.aviso.id}
         entering={FadeInDown.duration(180)}

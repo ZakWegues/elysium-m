@@ -1,3 +1,5 @@
+import { avisar } from '../../lib/aviso';
+import { erroDe } from '../../lib/textos';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
@@ -34,7 +36,7 @@ export function CartaoEscola({ pairing, versao, aoAtualizar }: { pairing: Pairin
       if (erros.length) Alert.alert('Não deu tudo', erros.join('\n'), r.erroNsa?.includes('venceu') ? [{ text: 'Depois' }, { text: 'Entrar no NSA (no PC)', onPress: () => { void callRpc(pairing, 'escola.entrarNsa').then((x) => Alert.alert('NSA', x.mensagem)).catch(() => {}); } }] : undefined);
       ler();
       aoAtualizar();
-    } catch (err) { Alert.alert('Não consegui', errMessage(err)); }
+    } catch (err) { avisar(erroDe('atualizar a escola', errMessage(err))); }
     setLendo(false);
   }
 

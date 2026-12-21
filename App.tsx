@@ -41,6 +41,7 @@ import { useKeyboard } from './src/lib/useKeyboard';
 import { flushQueue, listQueue } from './src/lib/commandQueue';
 import * as SystemUI from 'expo-system-ui';
 import { ModalNovidades } from './src/components/ModalNovidades';
+import { AvisoGlobal } from './src/components/AvisoGlobal';
 import { guardarNotasDoPc, marcarNovidadeDoPcVista, novidadeDoPc, type Novidade } from './src/lib/novidades';
 import { marcarNovidadesVistas, novidadesPendentes, situacaoAtualizacao } from './src/lib/atualizacao';
 import { subirLembretesLocais } from './src/lib/lembreteLocal';
@@ -864,6 +865,8 @@ function AppInner() {
       <CamadaEstouros />
       {/* 22/10: a folha de compartilhar própria, por cima até das gavetas. */}
       <FolhaCompartilhar />
+      {/* 21/12: o aviso curto de qualquer tela (lib/aviso.ts), por cima das gavetas. */}
+      <AvisoGlobal folga={(barraNaTela ? insets.bottom + FOLGA_DA_BARRA : 0) + alturaAvisos} />
       {/* 26/10: a esfera se formando enquanto conecta; some quando a conexão sai (teto 2,5 s). */}
       {abrindo && <Abertura pronto={estadoConexao === 'conectado'} aoSumir={() => setAbrindo(false)} />}
       {!abrindo && novidades && (

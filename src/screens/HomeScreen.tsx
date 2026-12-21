@@ -1,3 +1,4 @@
+import { avisar } from '../lib/aviso';
 import { useFolgaDaBarra } from '../lib/folgaBarra';
 import { useRolagemDaBarra } from '../lib/barraRolagem';
 import { lembrado, lembrar } from '../lib/conexao/cache';
@@ -344,7 +345,7 @@ export default function HomeScreen({
       avisarTokenRecusado();
       return;
     }
-    Alert.alert(contexto, errMessage(err));
+    avisar(`${contexto}: ${errMessage(err)}`);
   }
 
   async function energia(op: PowerOperation, label: string, aviso: string) {
@@ -358,7 +359,7 @@ export default function HomeScreen({
       // justamente no caso em que a pessoa mais se arrepende.
       if (op === 'shutdown') await gravarAgendamento(Date.now() + 30_000);
       if (op === 'cancel') await gravarAgendamento(null);
-      Alert.alert('ELYSIUM-M', res.message);
+      avisar(res.message);
     } catch (err) { tratarErro(err, `Falha ao ${label.toLowerCase()}`); }
     finally { setOcupado(false); }
   }
@@ -388,7 +389,7 @@ export default function HomeScreen({
         { confirmed: true },
       );
       await gravarAgendamento(quando.getTime());
-      Alert.alert('ELYSIUM-M', res.message);
+      avisar(res.message);
     } catch (err) { tratarErro(err, 'Falha ao agendar'); }
     finally { setOcupado(false); }
   }
@@ -398,7 +399,7 @@ export default function HomeScreen({
     try {
       const res = await callRpc(pairing, 'power.control', { operation: 'cancel' }, { confirmed: true });
       await gravarAgendamento(null);
-      Alert.alert('ELYSIUM-M', res.message);
+      avisar(res.message);
     } catch (err) { tratarErro(err, 'Falha ao cancelar'); }
     finally { setOcupado(false); }
   }
@@ -425,7 +426,7 @@ export default function HomeScreen({
     setOcupado(true);
     try {
       await callRpc(pairing, s.acao.metodo as never, s.acao.params as never);
-      Alert.alert('ELYSIUM-M', s.acao.aviso ?? 'Feito.');
+      avisar(s.acao.aviso ?? 'Feito.');
       await carregar();
     } catch (err) { tratarErro(err, 'Não consegui executar'); }
     finally { setOcupado(false); }
