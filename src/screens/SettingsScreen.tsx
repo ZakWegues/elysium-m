@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as Application from 'expo-application';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import * as IntentLauncher from 'expo-intent-launcher';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
+import Feather from '@expo/vector-icons/Feather';
+import * as Clipboard from 'expo-clipboard';
+import * as Updates from 'expo-updates';
 import { CartaoIlha } from '../components/hoje/CartaoIlha';
 import { SecaoAjustesPc } from './ajustes/SecaoAjustesPc';
 import AvisoAtualizacao from '../components/AvisoAtualizacao';
 import { versaoInstalada } from '../lib/atualizacao';
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import * as IntentLauncher from 'expo-intent-launcher';
-import Animated, { FadeIn, FadeInDown, ReduceMotion } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
-import * as Clipboard from 'expo-clipboard';
-import * as Updates from 'expo-updates';
 import { aplicarOta, procurarOta } from '../lib/atualizacaoOta';
 import { MOV } from '../lib/motion';
 import { haptica } from '../lib/haptica';
@@ -20,14 +20,19 @@ import { useEstadoPc } from '../lib/estadoPc';
 import { buscarChavesDoPc, definirModoEly, esquecerChaves, ROTULO_MODO, temChaves, useModoEly, type ModoEly } from '../lib/elySozinha';
 import { modoDaIlha } from '../lib/ilha';
 import { resumoDaEly, resumoDaMemoria, resumoDoPareamento, resumoDoPc, resumoDosAvisos } from '../lib/resumosAjustes';
-import type { GrupoAjustesPc } from '../lib/rpc';
+import type { GrupoAjustesPc, ModoDaLista } from '../lib/rpc';
 import { callRpc, EstadoHermes, Perfil, PushCategory, PushPrefs } from '../lib/rpc';
 import { pushAvailability, registerForPush } from '../lib/pushNotifications';
 import { errMessage } from '../lib/errors';
+import { erroDe } from '../lib/textos';
+import { buscarAjustes, secaoDe, SECOES, type SecaoAjustes } from '../lib/ajustesIndice';
 import { useTheme, palettes, getPalette, ROTULO_FAMILIA, ROTULO_APARENCIA, FamiliaEscolha, ThemeName } from '../theme';
 import { PAPEIS, type PapelId } from '../theme/fundo';
 import { escolherImagemDeFundo } from '../theme/fundoGaleria';
-import { Button, Card, Text, Toque, VidroSwitch } from '../components/ui';
+import {
+  ActionSheet, Button, ConfirmDialog, IconButton, ListGroup, ListRow, SectionHeader, SegmentedControl, Sheet, Snackbar, Text, TextField, useDesfazer,
+  type EstadoDesfazer,
+} from '../components/ui';
 import { PainelMemoria } from './ControlScreen';
 import { falaAntecipadaLigada, lerRespostasEscritas, ligarFalaAntecipada, ligarLerRespostasEscritas } from '../lib/falar';
 import { ligarPalavra, palavraLigada, useEstadoPalavra } from '../lib/palavraNoCelular';
@@ -40,44 +45,34 @@ import { ligarEconomia, useEconomia } from '../lib/ritmo';
 import { BARRA_VIDRO } from '../components/BarraVidro';
 import { SecaoNotificacoes } from './ajustes/SecaoNotificacoes';
 import { VIDRO_NATIVO } from '../components/vidro/VidroNativo';
-import { confirmDestructive } from '../lib/confirm';
-import type { ModoDaLista } from '../lib/rpc';
 
 /**
- * As duas famílias, mais "seguir o aparelho".
- *
- * Eram "Claro / Escuro / Sistema", o que descrevia o brilho e escondia a escolha real:
- * as duas famílias são desenhos diferentes, não o mesmo desenho com o brilho trocado.
- * Agora a pergunta é a mesma que o desktop faz, com o mesmo vocabulário.
+ * 20/12 (Etapa 2) — os Ajustes em 8 grupos, numa lista (o dono: "configurações muito confusas,
+ * tudo igual"). Antes eram 8 azulejos iguais em grade, cada um misturando coisas; agora:
+ * Você · Ely · Aparência · Notificações · PC · Conexão e aparelhos · Sobre e ajuda · Zona de perigo.
+ * Cada linha mostra o que está valendo; a busca no topo acha um ajuste pelo nome ou sinônimo;
+ * texto salva sozinho ao sair do campo ("Salvo"); o que não volta (desparear, esquecer chaves)
+ * mora no fim, em vermelho, com confirmação.
  */
+
 const FAMILIA_OPTIONS: { value: FamiliaEscolha; label: string; icon: keyof typeof Feather.glyphMap; nota: string }[] = [
-  { value: 'dark', label: ROTULO_FAMILIA.dark, icon: 'circle', nota: 'Limpo e chapado, claro ou escuro, com o dourado do ELYSIUM' },
-  { value: 'glass', label: ROTULO_FAMILIA.glass, icon: 'droplet', nota: 'Vidro líquido flutuando sobre orbes coloridas' },
-  { value: 'stark', label: ROTULO_FAMILIA.stark, icon: 'cpu', nota: 'HUD escuro, em três cores de reator' },
+  { value: 'dark', label: ROTULO_FAMILIA.dark, icon: 'circle', nota: 'Chapado, claro ou escuro' },
+  { value: 'glass', label: ROTULO_FAMILIA.glass, icon: 'droplet', nota: 'Vidro sobre orbes coloridas' },
+  { value: 'stark', label: ROTULO_FAMILIA.stark, icon: 'cpu', nota: 'HUD escuro' },
 ];
 
-/**
- * Ajustes em azulejos (bloco 91) — o mesmo desenho que o desktop ganhou no bloco 65. Era
- * uma lista corrida: estilo, cor, voz, notificações e "Sobre" um embaixo do outro, e
- * "Desparear" no fim de tudo. Agora a gaveta abre num hub; cada azulejo mostra o valor que
- * está valendo e abre a seção, com uma seta para voltar.
- */
-// 09/12 (o dono: "não faz sentido a Ely flutuante e a Hyper Island em Jeito de responder; tem 9
-// blocos e um buraco"): 8 blocos, 2×4. Voz e Jeito de responder viraram "Ely"; a Ely flutuante e
-// a ilha moram em "Notificações e ilha"; o Cérebro (Hermes) foi para os Ajustes do PC.
-const SECOES_VALIDAS = ['pc', 'aparencia', 'ely', 'modos', 'memoria', 'avisos', 'pareamento', 'sobre'] as const;
-type Secao = 'pc' | 'aparencia' | 'ely' | 'modos' | 'memoria' | 'avisos' | 'pareamento' | 'sobre';
-
-export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicionarPc, secaoInicial }: { pairing: Pairing; onUnpair: () => void; onTrocarPc: (id: string) => void; onAdicionarPc: () => void; /** 13/12 noite: a Ely levou direto a um bloco ("me leva para a aparência"). */ secaoInicial?: string | null }) {
-  const { palette, tokens, familiaResolvida, name } = useTheme();
-  const [secao, setSecao] = useState<Secao | null>(() => (SECOES_VALIDAS as readonly string[]).includes(secaoInicial ?? '') ? (secaoInicial as Secao) : null);
+export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicionarPc, secaoInicial }: { pairing: Pairing; onUnpair: () => void; onTrocarPc: (id: string) => void; onAdicionarPc: () => void; /** 13/12 noite: a Ely levou direto a um grupo ("me leva para a aparência"). */ secaoInicial?: string | null }) {
+  const { tokens, familiaResolvida, name } = useTheme();
+  const [secao, setSecao] = useState<SecaoAjustes | null>(() => secaoDe(secaoInicial));
+  const [busca, setBusca] = useState('');
   const [avisos, setAvisos] = useState(false);
   const modo = useModo();
   const bolha = useBolha();
   const estadoPc = useEstadoPc();
+  const toast = useDesfazer();
   useEffect(() => { notificacoesAtivas().then(setAvisos); }, [secao]);
 
-  // 09/12: o que cada bloco mostra vem do que está valendo — lido uma vez ao abrir os Ajustes.
+  // O que cada linha mostra vem do que está valendo — lido ao abrir os Ajustes.
   const [ajustesPc, setAjustesPc] = useState<GrupoAjustesPc[] | null>(null);
   const [estilo, setEstilo] = useState<string | null>(null);
   const [nFatos, setNFatos] = useState<number | null>(null);
@@ -93,428 +88,342 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
   }, [pairing, secao]);
 
   const cor = getPalette(name, familiaResolvida);
-  const azulejos: { id: Secao; titulo: string; icone: keyof typeof Feather.glyphMap; resumo: string; bolinhas?: string[] }[] = [
-    // 12/11: os Ajustes do PC (Cérebro, sem censura, voz do PC…) — primeiro, que é o que mais se procura.
-    { id: 'pc', titulo: 'Ajustes do PC', icone: 'cpu', resumo: resumoDoPc(ajustesPc) },
-    { id: 'aparencia', titulo: 'Aparência', icone: 'droplet', resumo: cor.rotulo.startsWith(ROTULO_FAMILIA[familiaResolvida]) ? cor.rotulo : `${ROTULO_FAMILIA[familiaResolvida]} · ${cor.rotulo}`, bolinhas: [cor.primary, cor.background, cor.text] },
-    { id: 'ely', titulo: 'Ely', icone: 'message-circle', resumo: resumoDaEly(ajustesPc, estilo) },
-    { id: 'modos', titulo: 'Modos', icone: 'layers', resumo: modo ? `Ligado: ${modo.nome}` : 'Nenhum ligado' },
-    // Fase 23: a memória da Ely também mora aqui (é o mesmo painel da aba PC).
-    { id: 'memoria', titulo: 'O que a Ely sabe', icone: 'bookmark', resumo: resumoDaMemoria(nFatos) },
-    { id: 'avisos', titulo: 'Notificações e ilha', icone: 'bell', resumo: resumoDosAvisos(avisos, modoDaIlha() !== 'desligado', TEM_BOLHA && bolha.ligada) },
-    { id: 'pareamento', titulo: 'Pareamento', icone: 'wifi', resumo: resumoDoPareamento(estadoPc.online, pairing.activeIp === IP_DA_PONTE, nPcs) },
-    { id: 'sobre', titulo: 'Sobre', icone: 'info', resumo: `Versão ${versaoInstalada()}` },
-  ];
+  const resumo: Record<SecaoAjustes, string> = {
+    voce: resumoDaMemoria(nFatos),
+    ely: [resumoDaEly(ajustesPc, estilo), modo ? `modo ${modo.nome}` : null].filter(Boolean).join(' · '),
+    aparencia: cor.rotulo.startsWith(ROTULO_FAMILIA[familiaResolvida]) ? cor.rotulo : `${ROTULO_FAMILIA[familiaResolvida]} · ${cor.rotulo}`,
+    avisos: resumoDosAvisos(avisos, modoDaIlha() !== 'desligado', TEM_BOLHA && bolha.ligada),
+    pc: resumoDoPc(ajustesPc),
+    conexao: resumoDoPareamento(estadoPc.online, pairing.activeIp === IP_DA_PONTE, nPcs),
+    sobre: `Versão ${versaoInstalada()}`,
+    perigo: '',
+  };
 
   if (!secao) {
+    const achados = buscarAjustes(busca);
+    const grupo = (ids: SecaoAjustes[]) => (
+      <ListGroup>
+        {ids.map((id, i) => {
+          const s = SECOES.find((x) => x.id === id)!;
+          return (
+            <ListRow key={id} icone={s.icone as keyof typeof Feather.glyphMap} area={s.area ?? undefined} titulo={s.titulo} valor={resumo[id]} acessorio="seta"
+              perigo={id === 'perigo'} divisor={i > 0} onPress={() => setSecao(id)} />
+          );
+        })}
+      </ListGroup>
+    );
     return (
-      <View style={styles.hub}>
-        {azulejos.map((a, i) => (
-          <Animated.View key={a.id} style={styles.celula} entering={FadeInDown.delay(i * 30).duration(MOV.base).reduceMotion(ReduceMotion.System)}>
-            <Toque onPress={() => setSecao(a.id)} accessibilityRole="button" accessibilityLabel={`${a.titulo}: ${a.resumo}`} style={{ flex: 1 }}>
-              <Card glass style={styles.azulejo}>
-                <View style={[styles.iconeAzulejo, { backgroundColor: palette.primarySoft, borderRadius: tokens.radii.md }]}>
-                  <Feather name={a.icone} size={19} color={palette.primary} />
-                </View>
-                <Text variant="label" numberOfLines={1}>{a.titulo}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  {a.bolinhas?.map((b, k) => (
-                    <View key={k} style={[styles.bolinhaAzulejo, { backgroundColor: b, borderColor: palette.glassBorder }]} />
-                  ))}
-                  <Text variant="caption" color={palette.textMuted} numberOfLines={1} style={{ flexShrink: 1 }}>{a.resumo}</Text>
-                </View>
-              </Card>
-            </Toque>
-          </Animated.View>
-        ))}
+      <View style={{ gap: tokens.spacing.md }}>
+        <TextField value={busca} onChangeText={setBusca} placeholder="Buscar nos ajustes" returnKeyType="search" accessibilityLabel="Buscar nos ajustes" />
+        {busca.trim().length >= 2 ? (
+          achados.length ? (
+            <ListGroup>
+              {achados.map((a, i) => (
+                <ListRow key={a.nome} titulo={a.nome} valor={SECOES.find((s) => s.id === a.secao)?.titulo} acessorio="seta" divisor={i > 0}
+                  onPress={() => { setBusca(''); setSecao(a.secao); }} />
+              ))}
+            </ListGroup>
+          ) : <Text variant="caption" style={{ textAlign: 'center' }}>Nada com "{busca.trim()}".</Text>
+        ) : (
+          <>
+            {grupo(['voce', 'ely', 'aparencia', 'avisos'])}
+            {grupo(['pc', 'conexao', 'sobre'])}
+            {grupo(['perigo'])}
+          </>
+        )}
       </View>
     );
   }
 
   return (
     <Animated.View entering={FadeIn.duration(MOV.base).reduceMotion(ReduceMotion.System)} style={{ gap: tokens.spacing.lg }}>
-      <Pressable onPress={() => setSecao(null)} hitSlop={12} accessibilityRole="button" accessibilityHint="Volta aos Ajustes" style={styles.voltar}>
-        <Feather name="chevron-left" size={18} color={palette.primary} />
-        <Text variant="label" color={palette.primary}>{azulejos.find(a => a.id === secao)?.titulo}</Text>
-      </Pressable>
-      {secao === 'pc' && <CerebroHermes pairing={pairing} />}
-      {secao === 'pc' && <SecaoAjustesPc pairing={pairing} />}
+      <Voltar titulo={SECOES.find((s) => s.id === secao)!.titulo} onPress={() => setSecao(null)} />
+      {secao === 'voce' && <SecaoVoce pairing={pairing} toast={toast} />}
+      {secao === 'ely' && <SecaoEly pairing={pairing} toast={toast} />}
       {secao === 'aparencia' && <SecaoAparencia />}
-      {secao === 'ely' && <VozSection />}
-      {secao === 'ely' && <SecaoConversa pairing={pairing} />}
-      {secao === 'modos' && <SecaoModos pairing={pairing} />}
-      {secao === 'memoria' && <PainelMemoria pairing={pairing} onError={(err, ctx) => Alert.alert(ctx, errMessage(err))} />}
-      {/* Fase 22: uma seção só — o aviso local e o push do PC no mesmo cartão. */}
-      {secao === 'avisos' && (
-        <View style={{ gap: tokens.spacing.sm }}>
-          <CartaoBolha />
-          <CartaoIlha pairing={pairing} />
-        </View>
-      )}
-      {secao === 'avisos' && <SecaoNotificacoes pairing={pairing} />}
-      {secao === 'avisos' && (
-        <Card glass style={{ gap: tokens.spacing.md }}>
-          <AvisosLocais />
-          <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: palette.glassBorder }} />
-          <PushSection pairing={pairing} />
-        </Card>
-      )}
-      {secao === 'pareamento' && <SecaoPareamento pairing={pairing} onUnpair={onUnpair} onTrocarPc={onTrocarPc} onAdicionarPc={onAdicionarPc} />}
-      {secao === 'sobre' && <SecaoSobre pairing={pairing} />}
+      {secao === 'avisos' && <SecaoAvisos pairing={pairing} />}
+      {secao === 'pc' && (<><CerebroHermes pairing={pairing} /><SecaoAjustesPc pairing={pairing} /></>)}
+      {secao === 'conexao' && <SecaoConexao pairing={pairing} onTrocarPc={onTrocarPc} onAdicionarPc={onAdicionarPc} />}
+      {secao === 'sobre' && <SecaoSobre pairing={pairing} toast={toast} />}
+      {secao === 'perigo' && <SecaoPerigo onUnpair={onUnpair} toast={toast} />}
+      <Snackbar estado={toast} />
     </Animated.View>
   );
 }
 
-/**
- * Jeito de responder (bloco 134): o tamanho das respostas e as instruções em texto livre.
- * Mora na config do PC (dado pessoal fica nos dados do app, não no código) — o celular
- * só lê e grava pelo RPC.
- */
-/** 01/12: a Ely flutuante por cima dos apps (o nativo é o modules/bolha). 09/12: mora em "Notificações e ilha". */
-function CartaoBolha() {
-  const { palette, tokens } = useTheme();
-  const bolha = useBolha();
-  if (!TEM_BOLHA) return null;
+function Voltar({ titulo, onPress }: { titulo: string; onPress: () => void }) {
+  const { palette } = useTheme();
   return (
-        <View style={[styles.familiaBtn, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
-          <Feather name="circle" size={17} color={bolha.ligada ? palette.primary : palette.textMuted} />
-          <View style={{ flex: 1 }}>
-            <Text variant="body">Ely flutuante</Text>
-            <Text variant="caption" color={palette.textMuted}>
-              {bolha.ligada && !bolha.permissao
-                ? 'Falta permitir "exibir sobre outros apps".'
-                : 'Por cima de qualquer app, no canto inferior esquerdo. Arraste o canto; toque para falar, segure para escrever.'}
-            </Text>
-          </View>
-          <VidroSwitch value={bolha.ligada} onValueChange={(v) => { ligarBolha(v); }} accessibilityLabel="Ely flutuante por cima dos apps" />
-        </View>
+    <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button" accessibilityHint="Volta aos Ajustes" style={styles.voltar}>
+      <Feather name="chevron-left" size={20} color={palette.primary} />
+      <Text variant="subheading">{titulo}</Text>
+    </Pressable>
   );
 }
 
-function SecaoConversa({ pairing }: { pairing: Pairing }) {
-  const { palette, tokens } = useTheme();
+/** Lê e grava o perfil do PC (o jeito de responder mora lá — vale no PC e aqui). */
+function usePerfil(pairing: Pairing, toast: EstadoDesfazer) {
   const [perfil, setPerfil] = useState<Perfil | null>(null);
-  const [rascunho, setRascunho] = useState('');
-  const [tratamento, setTratamento] = useState('');
-  const [prontas, setProntas] = useState('');
-  const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
   useEffect(() => {
-    callRpc(pairing, 'perfil.get')
-      .then((p) => { setPerfil(p); setRascunho(p.instrucoesPessoais); setTratamento(p.tratamento ?? ''); setProntas((p.respostasProntas ?? []).join('\n')); })
-      .catch((e) => setErro(`O PC não respondeu (ou é anterior à 1.8.0): ${errMessage(e)}`));
+    callRpc(pairing, 'perfil.get').then(setPerfil).catch((e) => setErro(erroDe('ler o seu perfil', errMessage(e))));
   }, [pairing]);
-  async function gravar(patch: Partial<Perfil>) {
+  const gravar = useCallback(async (patch: Partial<Perfil>, aviso = 'Salvo') => {
     setSalvando(true);
-    try { setPerfil(await callRpc(pairing, 'perfil.set', patch)); haptica.leve(); }
-    catch (e) { Alert.alert('Jeito de responder', errMessage(e)); }
+    try { setPerfil(await callRpc(pairing, 'perfil.set', patch)); void haptica.leve(); toast.mostrar(aviso); }
+    catch (e) { Alert.alert('Não salvei', erroDe('salvar', errMessage(e))); }
     finally { setSalvando(false); }
-  }
-  if (erro) return <Text variant="caption" color={palette.textMuted}>{erro}</Text>;
-  if (!perfil) return <ActivityIndicator color={palette.primary} />;
-  const estilos: { valor: Perfil['estiloResposta']; rotulo: string; nota: string }[] = [
-    { valor: 'direto', rotulo: 'Direto', nota: 'O mínimo que resolve' },
-    { valor: 'equilibrado', rotulo: 'Equilibrado', nota: 'Conforme a pergunta' },
-    { valor: 'detalhado', rotulo: 'Detalhado', nota: 'Com o porquê e exemplos' },
-  ];
+  }, [pairing, toast]);
+  return { perfil, erro, salvando, gravar };
+}
+
+/** Você: como a Ely te chama, as suas instruções e o que ela sabe de você. */
+function SecaoVoce({ pairing, toast }: { pairing: Pairing; toast: EstadoDesfazer }) {
+  const { palette, tokens } = useTheme();
+  const { perfil, erro, gravar } = usePerfil(pairing, toast);
+  const [tratamento, setTratamento] = useState('');
+  const [instrucoes, setInstrucoes] = useState('');
+  useEffect(() => { if (perfil) { setTratamento(perfil.tratamento ?? ''); setInstrucoes(perfil.instrucoesPessoais); } }, [perfil]);
   return (
-    <View style={{ gap: tokens.spacing.sm }}>
-      <Text variant="subheading">Tamanho das respostas</Text>
-      {estilos.map(o => {
-        const sel = perfil.estiloResposta === o.valor;
-        return (
-          <Pressable key={o.valor} disabled={salvando} onPress={() => gravar({ estiloResposta: o.valor })}
-            style={[styles.familiaBtn, { borderRadius: tokens.radii.md, backgroundColor: sel ? palette.primarySoft : 'transparent', borderColor: sel ? palette.primary : palette.border }]}>
-            <View style={{ flex: 1 }}>
-              <Text variant="body" color={sel ? palette.primary : palette.text}>{o.rotulo}</Text>
-              <Text variant="caption" color={palette.textMuted}>{o.nota}</Text>
-            </View>
-            {sel && <Feather name="check" size={16} color={palette.primary} />}
-          </Pressable>
-        );
-      })}
-      {/* Fase 16: a persona chama o dono pelo tratamento ("chefe"). PC antigo não tem o campo. */}
-      {perfil.tratamento !== undefined && (
+    <View style={{ gap: tokens.spacing.lg }}>
+      {erro ? <Text variant="caption">{erro}</Text> : !perfil ? <ActivityIndicator color={palette.primary} /> : (
         <>
-          <Text variant="subheading" style={{ marginTop: tokens.spacing.md }}>Como a Ely te chama</Text>
-          <Text variant="caption" color={palette.textMuted}>Ex.: chefe, senhor, o seu nome. Vazio = sem tratamento.</Text>
-          <TextInput
-            value={tratamento}
-            onChangeText={setTratamento}
-            onEndEditing={() => { if (tratamento.trim() !== (perfil.tratamento ?? '')) gravar({ tratamento: tratamento.trim() }); }}
-            maxLength={30}
-            placeholder="chefe"
-            placeholderTextColor={palette.textMuted}
-            style={{ color: palette.text, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border, borderRadius: tokens.radii.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 }}
-          />
+          {perfil.tratamento !== undefined && (
+            <TextField rotulo="Como a Ely te chama" value={tratamento} onChangeText={setTratamento} maxLength={30} placeholder="chefe, o seu nome…"
+              ajuda="Vazio: sem tratamento."
+              onEndEditing={() => { if (tratamento.trim() !== (perfil.tratamento ?? '')) void gravar({ tratamento: tratamento.trim() }); }} />
+          )}
+          <TextField rotulo="Instruções pessoais" value={instrucoes} onChangeText={setInstrucoes} multiline maxLength={1500}
+            placeholder="Ex.: sem emoji; preço sempre em reais; me corrija se eu estiver errado."
+            ajuda="Salva sozinho ao sair do campo. Vale no PC e aqui."
+            onEndEditing={() => { if (instrucoes !== perfil.instrucoesPessoais) void gravar({ instrucoesPessoais: instrucoes }); }}
+            onBlur={() => { if (instrucoes !== perfil.instrucoesPessoais) void gravar({ instrucoesPessoais: instrucoes }); }} />
         </>
       )}
-      <Text variant="subheading" style={{ marginTop: tokens.spacing.md }}>Como a Ely responde</Text>
-      <Text variant="caption" color={palette.textMuted}>
-        Em texto livre: como você quer ser tratado, o que evitar, o que sempre incluir. Vale no PC e aqui.
-      </Text>
-      <TextInput
-        value={rascunho}
-        onChangeText={setRascunho}
-        multiline
-        maxLength={1500}
-        placeholder="Ex.: sem emoji; preço sempre em reais; me corrija se eu estiver errado."
-        placeholderTextColor={palette.textMuted}
-        style={{ minHeight: 110, textAlignVertical: 'top', color: palette.text, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border, borderRadius: tokens.radii.md, padding: 12, fontSize: 14 }}
-      />
-      <Button title={salvando ? 'Salvando…' : 'Salvar instruções'} disabled={salvando || rascunho === perfil.instrucoesPessoais} onPress={() => gravar({ instrucoesPessoais: rascunho })} />
-      {/* 05/11: com censura = o cérebro de sempre (Gemini); sem censura = a conversa no modelo do PC. */}
-      {perfil.semCensura !== undefined && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: tokens.spacing.md }}>
-          <View style={{ flex: 1 }}>
-            <Text variant="subheading">Modo sem censura</Text>
-            <Text variant="caption" color={palette.textMuted}>A conversa passa a ser escrita pelo modelo do PC, sem recusas. A pesquisa continua no Gemini; lembretes, apps e telas seguem iguais. Mais lento e mais simples. Também dá para falar “modo sem censura” e “modo com censura”.</Text>
-          </View>
-          <VidroSwitch value={perfil.semCensura} disabled={salvando} onValueChange={(v) => gravar({ semCensura: v })} accessibilityLabel="Modo sem censura" />
-        </View>
-      )}
-      {/* 05/11: dentro do modo sem censura, o nível "só o PC" — nada vai para o Gemini. */}
-      {perfil.semCensura === true && perfil.semCensuraSoLocal !== undefined && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: tokens.spacing.sm, paddingLeft: tokens.spacing.md }}>
-          <View style={{ flex: 1 }}>
-            <Text variant="subheading">Só o PC</Text>
-            <Text variant="caption" color={palette.textMuted}>Nada vai para o Gemini, nem a pesquisa — tudo é respondido pelo modelo do PC. Use quando o Gemini recusa antes. Perde a busca na web e o “me lembra de X” escrito livre.</Text>
-          </View>
-          <VidroSwitch value={perfil.semCensuraSoLocal} disabled={salvando} onValueChange={(v) => gravar({ semCensuraSoLocal: v })} accessibilityLabel="Sem censura só o PC" />
-        </View>
-      )}
-      {/* 22/10: respostas rápidas e telas interativas. PC anterior à 2.15 não tem os campos. */}
-      {perfil.respostasRapidas !== undefined && (
-        <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: tokens.spacing.md }}>
-            <View style={{ flex: 1 }}>
-              <Text variant="subheading">Respostas rápidas</Text>
-              <Text variant="caption" color={palette.textMuted}>Botões embaixo da resposta quando ela pergunta: Sim, Não, as opções dela e “Outra resposta…”. Falar continua valendo.</Text>
-            </View>
-            <VidroSwitch value={perfil.respostasRapidas} disabled={salvando} onValueChange={(v) => gravar({ respostasRapidas: v })} accessibilityLabel="Respostas rápidas" />
-          </View>
-          <Text variant="subheading" style={{ marginTop: tokens.spacing.sm }}>Respostas prontas</Text>
-          <Text variant="caption" color={palette.textMuted}>Uma por linha, até 6.</Text>
-          <TextInput
-            value={prontas}
-            onChangeText={setProntas}
-            multiline
-            maxLength={400}
-            style={{ minHeight: 90, textAlignVertical: 'top', color: palette.text, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border, borderRadius: tokens.radii.md, padding: 12, fontSize: 14 }}
-          />
-          <Button title="Salvar respostas prontas" disabled={salvando || prontas === (perfil.respostasProntas ?? []).join('\n')}
-            onPress={() => gravar({ respostasProntas: prontas.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 6) })} />
-          <Text variant="subheading" style={{ marginTop: tokens.spacing.md }}>Respostas interativas</Text>
-          <Text variant="caption" color={palette.textMuted}>Telas no chat (gráfico, mapa, tabela, calculadora, flashcards). Ainda em construção: por enquanto só fica guardado.</Text>
-          {([['nunca', 'Nunca'], ['pedir', 'Quando eu pedir'], ['perguntar', 'A Ely pergunta quando fizer sentido'], ['priorizar', 'Priorizar sempre que couber']] as const).map(([valor, rotulo]) => {
-            const sel = (perfil.respostasInterativas ?? 'perguntar') === valor;
-            return (
-              <Pressable key={valor} disabled={salvando} onPress={() => gravar({ respostasInterativas: valor })}
-                style={[styles.familiaBtn, { borderRadius: tokens.radii.md, backgroundColor: sel ? palette.primarySoft : 'transparent', borderColor: sel ? palette.primary : palette.border }]}>
-                <Text variant="body" color={sel ? palette.primary : palette.text} style={{ flex: 1 }}>{rotulo}</Text>
-                {sel && <Feather name="check" size={16} color={palette.primary} />}
-              </Pressable>
-            );
-          })}
-        </>
-      )}
+      <SectionHeader titulo="O que a Ely sabe" />
+      <PainelMemoria pairing={pairing} onError={(err, ctx) => Alert.alert(ctx, errMessage(err))} />
     </View>
   );
 }
 
-/**
- * Fase 21: o cérebro do PC. Com o Hermes ligado, ele pensa e age por trás da Ely; fora do ar,
- * responde a reserva (selo "RESERVA" na bolha). PC anterior à fase 21 não tem o método: some.
- */
-function CerebroHermes({ pairing }: { pairing: Pairing }) {
+/** Ely: voz, jeito de responder e modos. */
+function SecaoEly({ pairing, toast }: { pairing: Pairing; toast: EstadoDesfazer }) {
   const { palette, tokens } = useTheme();
+  const { perfil, erro, salvando, gravar } = usePerfil(pairing, toast);
+  const [prontas, setProntas] = useState('');
+  useEffect(() => { if (perfil) setProntas((perfil.respostasProntas ?? []).join('\n')); }, [perfil]);
+  return (
+    <View style={{ gap: tokens.spacing.lg }}>
+      <SectionHeader titulo="Voz" />
+      <VozSection />
+      <SectionHeader titulo="Jeito de responder" />
+      {erro ? <Text variant="caption">{erro}</Text> : !perfil ? <ActivityIndicator color={palette.primary} /> : (
+        <View style={{ gap: tokens.spacing.md }}>
+          <View style={{ gap: 6 }}>
+            <Text variant="label" color={palette.textMuted}>Tamanho das respostas</Text>
+            <SegmentedControl rotulo="Tamanho das respostas" valor={perfil.estiloResposta}
+              opcoes={[{ id: 'direto', rotulo: 'Direto' }, { id: 'equilibrado', rotulo: 'Equilibrado' }, { id: 'detalhado', rotulo: 'Detalhado' }]}
+              onChange={(v) => { if (!salvando) void gravar({ estiloResposta: v }); }} />
+          </View>
+          <ListGroup>
+            {perfil.respostasRapidas !== undefined && (
+              <ListRow icone="check-square" titulo="Respostas rápidas" detalhe="Botões Sim, Não e as opções dela" acessorio="switch" ligado={perfil.respostasRapidas} onToggle={(v) => void gravar({ respostasRapidas: v })} />
+            )}
+            {perfil.semCensura !== undefined && (
+              <ListRow icone="unlock" titulo="Modo sem censura" detalhe="A conversa vai para o modelo do PC" acessorio="switch" ligado={perfil.semCensura} onToggle={(v) => void gravar({ semCensura: v })} divisor />
+            )}
+            {perfil.semCensura === true && perfil.semCensuraSoLocal !== undefined && (
+              <ListRow icone="hard-drive" titulo="Só o PC" detalhe="Nada vai para o Gemini, nem a pesquisa" acessorio="switch" ligado={perfil.semCensuraSoLocal} onToggle={(v) => void gravar({ semCensuraSoLocal: v })} divisor />
+            )}
+          </ListGroup>
+          {perfil.respostasRapidas !== undefined && (
+            <TextField rotulo="Respostas prontas" value={prontas} onChangeText={setProntas} multiline maxLength={400} ajuda="Uma por linha, até 6. Salva ao sair do campo."
+              onEndEditing={() => { if (prontas !== (perfil.respostasProntas ?? []).join('\n')) void gravar({ respostasProntas: prontas.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6) }); }}
+              onBlur={() => { if (prontas !== (perfil.respostasProntas ?? []).join('\n')) void gravar({ respostasProntas: prontas.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6) }); }} />
+          )}
+          {perfil.respostasRapidas !== undefined && (
+            <View style={{ gap: 6 }}>
+              <Text variant="label" color={palette.textMuted}>Respostas interativas (telas no chat)</Text>
+              <ListGroup>
+                {([['nunca', 'Nunca'], ['pedir', 'Quando eu pedir'], ['perguntar', 'A Ely pergunta'], ['priorizar', 'Sempre que couber']] as const).map(([valor, rotulo], i) => (
+                  <ListRow key={valor} titulo={rotulo} acessorio="check" ligado={(perfil.respostasInterativas ?? 'perguntar') === valor} divisor={i > 0}
+                    onPress={() => void gravar({ respostasInterativas: valor })} />
+                ))}
+              </ListGroup>
+            </View>
+          )}
+        </View>
+      )}
+      <SectionHeader titulo="Modos" />
+      <SecaoModos pairing={pairing} toast={toast} />
+    </View>
+  );
+}
+
+/** O cérebro do PC: com o Hermes ligado ele pensa e age por trás da Ely; fora do ar, responde a reserva. */
+function CerebroHermes({ pairing }: { pairing: Pairing }) {
   const [h, setH] = useState<EstadoHermes | null>(null);
   const [mexendo, setMexendo] = useState(false);
   useEffect(() => { callRpc(pairing, 'hermes.status').then(setH).catch(() => setH(null)); }, [pairing]);
   if (!h) return null;
-  const rotulo = { pronto: 'No ar', subindo: 'Subindo…', 'sem-hermes': 'Não instalado no PC', erro: 'Fora do ar — respondendo a reserva', desligado: 'Desligado' }[h.estado];
+  const rotulo = { pronto: 'No ar', subindo: 'Subindo…', 'sem-hermes': 'Não instalado no PC', erro: 'Fora do ar — a reserva responde', desligado: 'Desligado' }[h.estado];
   async function alternar(ligar: boolean) {
+    if (mexendo) return;
     setMexendo(true);
-    try { setH(await callRpc(pairing, 'hermes.set', { cerebro: ligar ? 'hermes' : 'elysium' })); haptica.leve(); }
-    catch (e) { Alert.alert('Cérebro', errMessage(e)); }
+    try { setH(await callRpc(pairing, 'hermes.set', { cerebro: ligar ? 'hermes' : 'elysium' })); void haptica.leve(); }
+    catch (e) { Alert.alert('Cérebro', erroDe('trocar o cérebro', errMessage(e))); }
     finally { setMexendo(false); }
   }
   return (
-    <View style={{ gap: 4, marginBottom: tokens.spacing.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <Text variant="subheading">Cérebro Hermes</Text>
-          <Text variant="caption" color={h.ligado && h.estado === 'pronto' ? palette.primary : palette.textMuted}>
-            {h.ligado ? rotulo : 'Desligado — Groq e modelo local'}{h.ligado && h.modelo ? ` · ${h.modelo.split('/').pop()}` : ''}
-          </Text>
-        </View>
-        <VidroSwitch value={h.ligado} disabled={mexendo} onValueChange={alternar} accessibilityLabel="Usar o Hermes como cérebro" />
-      </View>
-      <Text variant="caption" color={palette.textMuted}>
-        O Hermes do PC pensa e age com a voz e o jeito da Ely. Se ele cair ou demorar, responde a reserva.
-      </Text>
-    </View>
+    <ListGroup>
+      <ListRow icone="cpu" area="pc" titulo="Cérebro Hermes" detalhe={`${h.ligado ? rotulo : 'Desligado — Groq e modelo local'}${h.ligado && h.modelo ? ` · ${h.modelo.split('/').pop()}` : ''}`}
+        acessorio="switch" ligado={h.ligado} onToggle={alternar} />
+    </ListGroup>
   );
 }
 
-/**
- * Modos da Ely (fase 20): um toque liga ou desliga; os criados por ele dá para apagar. Criar
- * aqui ou pela voz ("cria um modo entrevistador que…"). Tudo mora no PC.
- */
-function SecaoModos({ pairing }: { pairing: Pairing }) {
+/** Modos da Ely: um toque liga ou desliga; os criados por ele dá para apagar. Criar abre uma folha. */
+function SecaoModos({ pairing, toast }: { pairing: Pairing; toast: EstadoDesfazer }) {
   const { palette, tokens } = useTheme();
   const modo = useModo();
   const [lista, setLista] = useState<ModoDaLista[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [criando, setCriando] = useState(false);
+  const [apagando, setApagando] = useState<ModoDaLista | null>(null);
   const [nome, setNome] = useState('');
   const [icone, setIcone] = useState('');
   const [instrucao, setInstrucao] = useState('');
   const [salvando, setSalvando] = useState(false);
   const carregar = useCallback(() => {
-    callRpc(pairing, 'modos.list')
-      .then(r => { setLista(r.modos); setErro(null); })
-      .catch(e => setErro(`O PC não respondeu (ou ainda não tem modos): ${errMessage(e)}`));
+    callRpc(pairing, 'modos.list').then((r) => { setLista(r.modos); setErro(null); }).catch((e) => setErro(erroDe('ler os modos', errMessage(e))));
   }, [pairing]);
   useEffect(() => { carregar(); }, [carregar]);
 
   async function alternar(m: ModoDaLista) {
-    haptica.leve();
-    try { await trocarModo(pairing, modo?.id === m.id ? null : m.id); }
-    catch (e) { Alert.alert('Modos', errMessage(e)); }
+    void haptica.leve();
+    try { await trocarModo(pairing, modo?.id === m.id ? null : m.id); } catch (e) { Alert.alert('Modos', erroDe('trocar o modo', errMessage(e))); }
   }
   async function apagar(m: ModoDaLista) {
-    if ((await confirmDestructive(`Apagar o modo ${m.nome}?`, 'A instrução dele some do PC.')) !== 'confirmed') return;
-    try { await callRpc(pairing, 'modos.delete', { id: m.id }, { confirmed: true }); carregar(); }
-    catch (e) { Alert.alert('Modos', errMessage(e)); }
+    try { await callRpc(pairing, 'modos.delete', { id: m.id }, { confirmed: true }); toast.mostrar(`Modo ${m.nome} apagado`); carregar(); }
+    catch (e) { Alert.alert('Modos', erroDe('apagar', errMessage(e))); }
   }
   async function criar() {
-    if (!nome.trim() || !instrucao.trim()) return;
+    if (!nome.trim() || instrucao.trim().length < 10) return;
     setSalvando(true);
     try {
       await callRpc(pairing, 'modos.save', { nome: nome.trim(), instrucao: instrucao.trim(), ...(icone.trim() ? { icone: icone.trim() } : {}) });
-      setNome(''); setIcone(''); setInstrucao('');
-      haptica.sucesso();
-      carregar();
-    } catch (e) { Alert.alert('Modos', errMessage(e)); }
+      setNome(''); setIcone(''); setInstrucao(''); setCriando(false);
+      void haptica.sucesso(); toast.mostrar('Modo criado'); carregar();
+    } catch (e) { Alert.alert('Modos', erroDe('criar o modo', errMessage(e))); }
     finally { setSalvando(false); }
   }
 
-  if (erro) return <Text variant="caption" color={palette.textMuted}>{erro}</Text>;
+  if (erro) return <Text variant="caption">{erro}</Text>;
   if (!lista) return <ActivityIndicator color={palette.primary} />;
-  const linha = (m: ModoDaLista) => {
-    const sel = modo?.id === m.id;
-    return (
-      <Pressable key={m.id} onPress={() => alternar(m)} accessibilityLabel={`${sel ? 'Desligar' : 'Ligar'} o modo ${m.nome}`}
-        style={[styles.familiaBtn, { borderRadius: tokens.radii.md, backgroundColor: sel ? palette.primarySoft : 'transparent', borderColor: sel ? palette.primary : palette.border }]}>
-        <Text variant="label" color={palette.primary} style={{ minWidth: 28, textAlign: 'center' }}>{m.icone}</Text>
-        <View style={{ flex: 1 }}>
-          <Text variant="body" color={sel ? palette.primary : palette.text}>{m.nome}</Text>
-          <Text variant="caption" color={palette.textMuted} numberOfLines={2}>{m.meu ? m.instrucao ?? m.resumo : m.resumo}</Text>
-        </View>
-        {sel && <Feather name="check" size={16} color={palette.primary} />}
-        {m.meu && (
-          <Pressable onPress={() => apagar(m)} hitSlop={10} accessibilityLabel={`Apagar o modo ${m.nome}`}>
-            <Feather name="trash-2" size={16} color={palette.textMuted} />
-          </Pressable>
-        )}
-      </Pressable>
-    );
-  };
-  const meus = lista.filter(m => m.meu);
+  const linha = (m: ModoDaLista, i: number) => (
+    <ListRow key={m.id} titulo={`${m.icone ? `${m.icone}  ` : ''}${m.nome}`} detalhe={m.meu ? m.instrucao ?? m.resumo : m.resumo} acessorio="check" ligado={modo?.id === m.id}
+      divisor={i > 0} onPress={() => void alternar(m)}
+      direita={m.meu ? <IconButton icone="trash-2" rotulo={`Apagar o modo ${m.nome}`} onPress={() => setApagando(m)} tamanho={16} /> : undefined} />
+  );
+  const meus = lista.filter((m) => m.meu);
   return (
-    <View style={{ gap: tokens.spacing.sm }}>
-      <Text variant="caption" color={palette.textMuted}>
-        Diga “modo matemática”, “modo inglês”… e a Ely muda o jeito de responder até você dizer “sai do modo” (ou ficar 6 horas sem usar). Vale no PC e aqui.
-      </Text>
-      {lista.filter(m => !m.meu).map(linha)}
-      <Text variant="subheading" style={{ marginTop: tokens.spacing.md }}>Os seus{meus.length ? ` (${meus.length} de 12)` : ''}</Text>
-      {meus.length ? meus.map(linha) : <Text variant="caption" color={palette.textMuted}>Nenhum ainda. Pela voz: “cria um modo entrevistador que me faz perguntas de entrevista de emprego”.</Text>}
-      <View style={{ flexDirection: 'row', gap: tokens.spacing.sm, marginTop: tokens.spacing.sm }}>
-        <TextInput value={icone} onChangeText={setIcone} maxLength={2} placeholder="✦" placeholderTextColor={palette.textMuted}
-          style={{ width: 52, textAlign: 'center', color: palette.text, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border, borderRadius: tokens.radii.md, paddingVertical: 10, fontSize: 15 }} />
-        <TextInput value={nome} onChangeText={setNome} maxLength={30} placeholder="Nome (ex.: Entrevistador)" placeholderTextColor={palette.textMuted}
-          style={{ flex: 1, color: palette.text, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border, borderRadius: tokens.radii.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 }} />
-      </View>
-      <TextInput value={instrucao} onChangeText={setInstrucao} multiline maxLength={1500}
-        placeholder="Como a Ely responde neste modo (ex.: uma pergunta de entrevista por vez, e avalie minha resposta)"
-        placeholderTextColor={palette.textMuted}
-        style={{ minHeight: 90, textAlignVertical: 'top', color: palette.text, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border, borderRadius: tokens.radii.md, padding: 12, fontSize: 14 }} />
-      <Button title={salvando ? 'Criando…' : 'Criar modo'} disabled={salvando || !nome.trim() || instrucao.trim().length < 10} onPress={criar} />
+    <View style={{ gap: tokens.spacing.md }}>
+      <ListGroup>{lista.filter((m) => !m.meu).map(linha)}</ListGroup>
+      {meus.length > 0 && <ListGroup>{meus.map(linha)}</ListGroup>}
+      <Button title="Novo modo" variant="secondary" icone="plus" onPress={() => setCriando(true)} disabled={meus.length >= 12} />
+      <Text variant="micro">Ou pela voz: "cria um modo entrevistador que…". "Sai do modo" volta ao normal.</Text>
+      <Sheet visivel={criando} onFechar={() => setCriando(false)} titulo="Novo modo">
+        <View style={{ gap: tokens.spacing.md }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ width: 70 }}><TextField rotulo="Ícone" value={icone} onChangeText={setIcone} maxLength={2} placeholder="✦" style={{ textAlign: 'center' }} /></View>
+            <View style={{ flex: 1 }}><TextField rotulo="Nome" value={nome} onChangeText={setNome} maxLength={30} placeholder="Entrevistador" /></View>
+          </View>
+          <TextField rotulo="Como a Ely responde neste modo" value={instrucao} onChangeText={setInstrucao} multiline maxLength={1500}
+            placeholder="Uma pergunta de entrevista por vez, e avalie minha resposta." />
+          <Button title="Criar modo" size="g" largo loading={salvando} disabled={!nome.trim() || instrucao.trim().length < 10} onPress={() => void criar()} />
+        </View>
+      </Sheet>
+      <ConfirmDialog visivel={!!apagando} titulo={`Apagar o modo ${apagando?.nome ?? ''}?`} texto="A instrução dele some do PC." confirmar="Apagar"
+        onConfirmar={() => { if (apagando) void apagar(apagando); }} onCancelar={() => setApagando(null)} />
     </View>
   );
 }
 
-function SecaoPareamento({ pairing, onUnpair, onTrocarPc, onAdicionarPc }: { pairing: Pairing; onUnpair: () => void; onTrocarPc: (id: string) => void; onAdicionarPc: () => void }) {
-  const { palette, tokens } = useTheme();
-  // Vários PCs (bloco 121): a lista, o ativo marcado, trocar com um toque.
+/** Conexão e aparelhos: os PCs, a Ely sem o PC, rodar no fundo e os endereços. */
+function SecaoConexao({ pairing, onTrocarPc, onAdicionarPc }: { pairing: Pairing; onTrocarPc: (id: string) => void; onAdicionarPc: () => void }) {
+  const { tokens } = useTheme();
   const [pcs, setPcs] = useState<{ id: string; nome: string; ativo: boolean }[]>([]);
   useEffect(() => { listarPcs().then(setPcs).catch(() => setPcs([])); }, [pairing]);
   return (
     <View style={{ gap: tokens.spacing.lg }}>
-      <View style={{ gap: tokens.spacing.xs }}>
-        <Text variant="subheading">PCs pareados</Text>
-        {pcs.map(p => (
-          <Pressable key={p.id} onPress={() => !p.ativo && onTrocarPc(p.id)} style={styles.linhaEndereco} disabled={p.ativo}>
-            <Feather name={p.ativo ? 'check-circle' : 'monitor'} size={15} color={p.ativo ? palette.success : palette.textMuted} />
-            <Text variant="body" style={{ flex: 1 }}>{p.nome}</Text>
-            <Text variant="caption" color={p.ativo ? palette.success : palette.primary}>{p.ativo ? 'em uso' : 'usar este'}</Text>
-          </Pressable>
+      <SectionHeader titulo="PCs pareados" />
+      <ListGroup>
+        {pcs.map((p, i) => (
+          <ListRow key={p.id} icone="monitor" area={p.ativo ? 'pc' : undefined} titulo={p.nome} valor={p.ativo ? 'Em uso' : 'Usar este'} acessorio={p.ativo ? 'check' : 'seta'} ligado={p.ativo}
+            divisor={i > 0} onPress={p.ativo ? undefined : () => onTrocarPc(p.id)} />
         ))}
-        <Button title="Parear outro PC" variant="secondary" onPress={onAdicionarPc} />
-        <Text variant="caption" color={palette.textMuted}>
-          Cada PC tem as próprias conversas e recados neste celular. Até 5 PCs.
-        </Text>
-      </View>
+        <ListRow icone="plus" titulo="Parear outro PC" detalhe="Até 5 PCs; cada um com as próprias conversas" acessorio="seta" onPress={onAdicionarPc} divisor={pcs.length > 0} />
+      </ListGroup>
+      <SectionHeader titulo="Ely sem o PC" />
       <ElySemOPc pairing={pairing} />
-      {/* 21/10: o Android fecha app "economizando bateria" e a conversa caía no fundo. */}
       {Platform.OS === 'android' && (
-        <View style={{ gap: tokens.spacing.xs }}>
-          <Text variant="subheading">Rodar no fundo</Text>
-          <Button title="Deixar a Ely rodar com o app minimizado" variant="secondary" onPress={() => {
-            IntentLauncher.startActivityAsync('android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', { data: 'package:com.zak.elysium.m' })
-              .catch(() => IntentLauncher.startActivityAsync('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(() => {}));
-          }} />
-          <Text variant="caption" color={palette.textMuted}>
-            Tira o ELYSIUM da economia de bateria do Android: a conexão com o PC e o modo live não são cortados quando você minimiza. Gasta um pouco mais de bateria.
-          </Text>
-        </View>
+        <>
+          <SectionHeader titulo="Bateria" />
+          <ListGroup>
+            <ListRow icone="battery-charging" titulo="Rodar no fundo" detalhe="Tira o ELYSIUM da economia de bateria do Android" acessorio="seta"
+              onPress={() => {
+                IntentLauncher.startActivityAsync('android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', { data: 'package:com.zak.elysium.m' })
+                  .catch(() => IntentLauncher.startActivityAsync('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS').catch(() => {}));
+              }} />
+          </ListGroup>
+        </>
       )}
-      <Card glass style={{ gap: tokens.spacing.md, flexDirection: 'row', alignItems: 'center' }}>
-        <View
-          style={[
-            styles.pairedIcon,
-            { backgroundColor: palette.primarySoft, borderRadius: tokens.radii.full },
-          ]}
-        >
-          <Feather name="wifi" size={18} color={palette.primary} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text variant="subheading">Pareado</Text>
-          <Text variant="body" color={palette.textMuted}>
-            {pairing.activeIp}:{pairing.port}
-          </Text>
-          {pairing.endpoints.length > 1 && (
-            <Text variant="caption" color={palette.textMuted}>
-              {pairing.endpoints.length} endereços conhecidos
-              {pairing.hostname ? ` · ${pairing.hostname}` : ''}
-            </Text>
-          )}
-        </View>
-      </Card>
-      <View style={{ gap: tokens.spacing.xs }}>
-        <Text variant="subheading">Endereços do PC</Text>
-        <Text variant="caption" color={palette.textMuted}>
-          O app tenta todos e fica no que responde. O do túnel é o que vale fora de casa.
-        </Text>
-        {pairing.endpoints.map(ip => (
-          <View key={ip} style={styles.linhaEndereco}>
-            <Feather name={ip === pairing.activeIp ? 'check-circle' : 'circle'} size={14} color={ip === pairing.activeIp ? palette.success : palette.textMuted} />
-            <Text variant="body" style={{ flex: 1 }}>{ip}</Text>
-            {/^100\./.test(ip) && <Text variant="caption" color={palette.textMuted}>túnel</Text>}
-          </View>
+      <SectionHeader titulo="Endereços do PC" />
+      <ListGroup>
+        {pairing.endpoints.map((ip, i) => (
+          <ListRow key={ip} icone={ip === pairing.activeIp ? 'check-circle' : 'circle'} area={ip === pairing.activeIp ? 'musica' : undefined} titulo={ip}
+            valor={ip === IP_DA_PONTE ? 'ponte' : /^100\./.test(ip) ? 'túnel' : ip === pairing.activeIp ? `ativo · ${pairing.port}` : undefined} divisor={i > 0} />
         ))}
-      </View>
-      <Button title={pcs.length > 1 ? 'Esquecer este PC' : 'Desparear'} variant="destructive" onPress={onUnpair} />
+      </ListGroup>
+      <Text variant="micro">O app tenta todos e fica no que responde. O do túnel vale fora de casa.</Text>
+    </View>
+  );
+}
+
+/** A Ely do celular sem o PC: modo e chaves (esquecer as chaves mora na Zona de perigo). */
+function ElySemOPc({ pairing }: { pairing: Pairing }) {
+  const { tokens } = useTheme();
+  const modo = useModoEly();
+  const [comChaves, setComChaves] = useState<boolean | null>(null);
+  const [buscando, setBuscando] = useState(false);
+  useEffect(() => { void temChaves().then(setComChaves); }, []);
+  const buscar = async () => {
+    setBuscando(true);
+    try {
+      const vieram = await buscarChavesDoPc(pairing);
+      setComChaves(vieram.length > 0);
+      Alert.alert(vieram.length ? 'Chaves recebidas' : 'Nenhuma chave', vieram.length ? `A Ely do celular já responde sem o PC (${vieram.join(', ')}).` : 'O PC não tem chave nenhuma salva.');
+    } catch (e) {
+      Alert.alert('Não recebi as chaves', erroDe('buscar as chaves', e instanceof Error ? e.message : null));
+    } finally { setBuscando(false); }
+  };
+  return (
+    <View style={{ gap: tokens.spacing.sm }}>
+      <SegmentedControl rotulo="Ely sem o PC" valor={modo} onChange={(m: ModoEly) => definirModoEly(m)}
+        opcoes={(['auto', 'celular', 'pc'] as ModoEly[]).map((m) => ({ id: m, rotulo: ROTULO_MODO[m] }))} />
+      <Text variant="micro">
+        {modo === 'auto' ? 'Usa o PC quando ele responde; sem ele, a Ely responde daqui.'
+          : modo === 'celular' ? 'Sempre daqui, mesmo com o PC ligado. Ações no PC ficam de fora.'
+          : 'Só pelo PC. Sem ele, o pedido espera para ir depois.'}
+      </Text>
+      {comChaves === false && (
+        <>
+          <Button title="Buscar chaves do PC" variant="secondary" icone="key" loading={buscando} onPress={() => void buscar()} />
+          <Text variant="micro">Antes, no PC: Ajustes → Gemini → "Mandar chaves ao celular" (vale 10 min).</Text>
+        </>
+      )}
+      {comChaves && <Text variant="micro">Chaves guardadas no cofre do Android.</Text>}
     </View>
   );
 }
@@ -527,167 +436,51 @@ function SecaoAparencia() {
   const economia = useEconomia();
   return (
     <View style={{ gap: tokens.spacing.lg }}>
-      <View style={{ gap: tokens.spacing.sm }}>
-        <Text variant="subheading">Estilo</Text>
-        <Text variant="caption" color={palette.textMuted}>
-          Básico, Soft Glass ou Stark.
-        </Text>
-        {FAMILIA_OPTIONS.map((opt) => {
-          const selected = opt.value === familia;
+      <SectionHeader titulo="Estilo" />
+      <ListGroup>
+        {FAMILIA_OPTIONS.map((opt, i) => (
+          <ListRow key={opt.value} icone={opt.icon} titulo={opt.label} detalhe={opt.nota} acessorio="check" ligado={opt.value === familia} divisor={i > 0} onPress={() => setFamilia(opt.value)} />
+        ))}
+      </ListGroup>
+      {familia === 'dark' && (
+        <View style={{ gap: 6 }}>
+          <SegmentedControl rotulo="Claro ou escuro" valor={aparencia} onChange={setAparencia}
+            opcoes={(['auto', 'claro', 'escuro'] as const).map((a) => ({ id: a, rotulo: ROTULO_APARENCIA[a] }))} />
+          {aparencia === 'auto' && <Text variant="micro">Agora {claro ? 'claro' : 'escuro'}, como o celular.</Text>}
+        </View>
+      )}
+      <SectionHeader titulo="Cor de destaque" />
+      <View style={styles.swatchRow}>
+        {(Object.keys(palettes) as ThemeName[]).map((key) => {
+          const p = getPalette(key, familiaResolvida, claro);
+          const selected = key === name;
           return (
-            <Pressable
-              key={opt.value}
-              onPress={() => setFamilia(opt.value)}
-              style={[
-                styles.familiaBtn,
-                {
-                  borderRadius: tokens.radii.md,
-                  backgroundColor: selected ? palette.primarySoft : 'transparent',
-                  borderColor: selected ? palette.primary : palette.border,
-                },
-              ]}
-            >
-              <Feather
-                name={opt.icon}
-                size={17}
-                color={selected ? palette.primary : palette.textMuted}
-              />
-              <View style={{ flex: 1 }}>
-                <Text variant="body" color={selected ? palette.primary : palette.text}>
-                  {opt.label}
-                </Text>
-                <Text variant="caption" color={palette.textMuted}>{opt.nota}</Text>
+            <Pressable key={key} onPress={() => setTheme(key)} accessibilityRole="radio" accessibilityState={{ selected }}
+              style={[styles.swatch, { borderRadius: 16, borderWidth: selected ? 2 : 1, borderColor: selected ? p.primary : palette.border, backgroundColor: palette.surface }]}>
+              <View style={styles.swatchDots}>
+                <View style={[styles.dot, { backgroundColor: p.primary }]} />
+                <View style={[styles.dot, { backgroundColor: p.accent }]} />
               </View>
-              {selected && <Feather name="check" size={16} color={palette.primary} />}
+              <Text variant="label">{p.rotulo.split(' — ').pop()}</Text>
             </Pressable>
           );
         })}
       </View>
-
-      {/* 13/12: o Básico tem claro, escuro e automático (segue o celular). */}
-      {familia === 'dark' && (
-        <View style={{ gap: tokens.spacing.sm }}>
-          <Text variant="subheading">Modo</Text>
-          <View style={[styles.segmento, { borderRadius: tokens.radii.full, backgroundColor: palette.surface3 }]}>
-            {(['auto', 'claro', 'escuro'] as const).map((a) => {
-              const sel = a === aparencia;
-              return (
-                <Pressable key={a} onPress={() => setAparencia(a)} accessibilityRole="button" accessibilityState={{ selected: sel }}
-                  style={[styles.segmentoOpcao, { borderRadius: tokens.radii.full, backgroundColor: sel ? palette.surface : 'transparent' }]}>
-                  <Feather name={a === 'auto' ? 'smartphone' : a === 'claro' ? 'sun' : 'moon'} size={14} color={sel ? palette.text : palette.textMuted} />
-                  <Text variant="label" color={sel ? palette.text : palette.textMuted}>{ROTULO_APARENCIA[a]}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {aparencia === 'auto' && (
-            <Text variant="caption" color={palette.textMuted}>Agora {claro ? 'claro' : 'escuro'}, como o celular.</Text>
-          )}
-        </View>
-      )}
-
-      <View style={{ gap: tokens.spacing.sm }}>
-        <Text variant="subheading">Cor</Text>
-        <Text variant="caption" color={palette.textMuted}>
-          Quatro cores dentro do estilo {ROTULO_FAMILIA[familiaResolvida]}.
-        </Text>
-        <View style={styles.swatchRow}>
-          {(Object.keys(palettes) as ThemeName[]).map((key) => {
-            // Do modo ATUAL, não das paletas claras: as duas caras de um tema são bem
-            // diferentes, e mostrar a clara no escuro faria a amostra mentir sobre o que
-            // vai acontecer ao tocar nela.
-            const p = getPalette(key, familiaResolvida, claro);
-            const selected = key === name;
-            return (
-              <Pressable
-                key={key}
-                onPress={() => setTheme(key)}
-                style={[
-                  styles.swatch,
-                  {
-                    borderRadius: tokens.radii.lg,
-                    borderWidth: selected ? 2 : StyleSheet.hairlineWidth,
-                    borderColor: selected ? p.primary : palette.border,
-                    backgroundColor: palette.surface,
-                  },
-                ]}
-              >
-                <View style={styles.swatchDots}>
-                  <View style={[styles.dot, { backgroundColor: p.primary }]} />
-                  <View style={[styles.dot, { backgroundColor: p.accent }]} />
-                </View>
-                {/* O nome do desktop, não o interno: na família Vidro, "Elísio" chama-se
-                    "Vidro — Âmbar", e mostrar o nome interno faria as duas telas do mesmo
-                    ecossistema divergirem no vocabulário. */}
-                <Text variant="label">{p.rotulo}</Text>
-                {selected && <Feather name="check" size={16} color={p.primary} />}
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
       <SecaoFundo />
-
-      {/* 09/11 (APK 2.10.0): só com o vidro nativo (Android 13+) e fora do Stark. */}
-      {VIDRO_NATIVO && familiaResolvida !== 'stark' && (
-        <View style={[styles.familiaBtn, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
-          <Feather name="sun" size={17} color={segue ? palette.primary : palette.textMuted} />
-          <View style={{ flex: 1 }}>
-            <Text variant="body">Brilho segue o celular</Text>
-            <Text variant="caption" color={palette.textMuted}>
-              O reflexo do vidro inclina quando você inclina o aparelho. Com “reduzir movimento” do Android ligado, fica parado.
-            </Text>
-          </View>
-          <VidroSwitch value={segue} onValueChange={ligarBrilhoSegueAparelho} accessibilityLabel="Brilho segue o celular" />
-        </View>
-      )}
-
-      {BARRA_VIDRO ? (
-        <View style={[styles.familiaBtn, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
-          <Feather name="droplet" size={17} color={barraDeVidro ? palette.primary : palette.textMuted} />
-          <View style={{ flex: 1 }}>
-            <Text variant="body">Barra com liquid glass</Text>
-            <Text variant="caption" color={palette.textMuted}>
-              Desligada, fica a barra com desfoque.
-            </Text>
-          </View>
-          <VidroSwitch value={barraDeVidro} onValueChange={ligarBarraVidro} accessibilityLabel="Barra com liquid glass" />
-        </View>
-      ) : null}
-
-      <View style={[styles.familiaBtn, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
-        <Feather name="battery" size={17} color={economia ? palette.primary : palette.textMuted} />
-        <View style={{ flex: 1 }}>
-          <Text variant="body">Economia de bateria</Text>
-          <Text variant="caption" color={palette.textMuted}>
-            Para o fundo e a esfera. Desligada, entra sozinha com 20% ou com a economia do Android.
-          </Text>
-        </View>
-        <VidroSwitch value={economia} onValueChange={ligarEconomia} accessibilityLabel="Economia de bateria" />
-      </View>
-
-      <View style={[styles.familiaBtn, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
-        <Feather name="circle" size={17} color={bolota.estado !== 'desligada' ? palette.primary : palette.textMuted} />
-        <View style={{ flex: 1 }}>
-          <Text variant="body">Bolota da Ely</Text>
-          <Text variant="caption" color={palette.textMuted}>
-            Arraste até o canto superior esquerdo para guardar; segure ali para soltar.
-          </Text>
-        </View>
-        <VidroSwitch value={bolota.estado !== 'desligada'} onValueChange={(v) => mudarBolota({ estado: v ? 'solta' : 'desligada' })} accessibilityLabel="Bolota da Ely" />
-      </View>
-
+      <SectionHeader titulo="Efeitos" />
+      <ListGroup>
+        <ListRow icone="battery" titulo="Economia de bateria" detalhe="Para o fundo e a esfera" acessorio="switch" ligado={economia} onToggle={ligarEconomia} />
+        <ListRow icone="circle" titulo="Bolota da Ely" acessorio="switch" ligado={bolota.estado !== 'desligada'} onToggle={(v) => mudarBolota({ estado: v ? 'solta' : 'desligada' })} divisor />
+        {BARRA_VIDRO ? <ListRow icone="droplet" titulo="Barra com liquid glass" acessorio="switch" ligado={barraDeVidro} onToggle={ligarBarraVidro} divisor /> : null}
+        {VIDRO_NATIVO && familiaResolvida !== 'stark' ? <ListRow icone="sun" titulo="Brilho segue o celular" detalhe="O reflexo do vidro inclina com o aparelho" acessorio="switch" ligado={segue} onToggle={ligarBrilhoSegueAparelho} divisor /> : null}
+      </ListGroup>
     </View>
   );
 }
 
-/**
- * 30/10: o fundo do app — o animado do tema, um papel de parede colorido (bom para o vidro da
- * Glass) ou uma imagem da galeria.
- */
+/** O fundo do app — o animado do tema, um papel de parede colorido ou uma imagem da galeria. */
 function SecaoFundo() {
-  const { palette, tokens, fundo, setFundo } = useTheme();
+  const { palette, fundo, setFundo } = useTheme();
   const opcoes: { chave: string; rotulo: string; amostra: readonly string[]; ativo: boolean; escolher: () => void }[] = [
     { chave: 'animado', rotulo: 'Animado do tema', amostra: palette.blobs, ativo: fundo.tipo === 'animado', escolher: () => setFundo({ tipo: 'animado' }) },
     ...(Object.keys(PAPEIS) as PapelId[]).map((id) => ({
@@ -696,76 +489,137 @@ function SecaoFundo() {
     })),
   ];
   async function daGaleria() {
-    try {
-      const novo = await escolherImagemDeFundo(fundo);
-      if (novo) setFundo(novo);
-    } catch (e) {
-      Alert.alert('Não consegui usar essa imagem', errMessage(e));
-    }
+    try { const novo = await escolherImagemDeFundo(fundo); if (novo) setFundo(novo); }
+    catch (e) { Alert.alert('Não usei essa imagem', errMessage(e)); }
   }
   return (
-    <View style={{ gap: tokens.spacing.sm }}>
-      <Text variant="subheading">Fundo</Text>
-      <Text variant="caption" color={palette.textMuted}>
-        Papéis coloridos deixam o vidro da Glass mais vivo. Ou use uma imagem sua.
-      </Text>
+    <>
+      <SectionHeader titulo="Fundo" />
       <View style={styles.swatchRow}>
         {opcoes.map((o) => (
-          <Pressable
-            key={o.chave}
-            onPress={o.escolher}
-            style={[styles.swatch, { borderRadius: tokens.radii.md, borderWidth: o.ativo ? 2 : StyleSheet.hairlineWidth, borderColor: o.ativo ? palette.primary : palette.border, backgroundColor: palette.surface }]}
-          >
-            <View style={styles.swatchDots}>
-              {o.amostra.map((c) => <View key={c} style={[styles.dot, { backgroundColor: c }]} />)}
-            </View>
+          <Pressable key={o.chave} onPress={o.escolher} accessibilityRole="radio" accessibilityState={{ selected: o.ativo }}
+            style={[styles.swatch, { borderRadius: 16, borderWidth: o.ativo ? 2 : 1, borderColor: o.ativo ? palette.primary : palette.border, backgroundColor: palette.surface }]}>
+            <View style={styles.swatchDots}>{o.amostra.map((c) => <View key={c} style={[styles.dot, { backgroundColor: c }]} />)}</View>
             <Text variant="label">{o.rotulo}</Text>
-            {o.ativo && <Feather name="check" size={16} color={palette.primary} />}
           </Pressable>
         ))}
-        <Pressable
-          onPress={() => { void daGaleria(); }}
-          style={[styles.swatch, { borderRadius: tokens.radii.md, borderWidth: fundo.tipo === 'imagem' ? 2 : StyleSheet.hairlineWidth, borderColor: fundo.tipo === 'imagem' ? palette.primary : palette.border, backgroundColor: palette.surface }]}
-        >
-          <Feather name="image" size={18} color={palette.primary} />
+        <Pressable onPress={() => { void daGaleria(); }} accessibilityRole="button"
+          style={[styles.swatch, { borderRadius: 16, borderWidth: fundo.tipo === 'imagem' ? 2 : 1, borderColor: fundo.tipo === 'imagem' ? palette.primary : palette.border, backgroundColor: palette.surface }]}>
+          <Feather name="image" size={18} color={palette.textMuted} />
           <Text variant="label">{fundo.tipo === 'imagem' ? 'Trocar imagem' : 'Da galeria'}</Text>
-          {fundo.tipo === 'imagem' && <Feather name="check" size={16} color={palette.primary} />}
         </Pressable>
       </View>
-    </View>
+    </>
   );
 }
 
-/** O interruptor que antes morava só na aba Rotinas: avisos locais neste aparelho. */
-function AvisosLocais() {
-  const { palette, tokens } = useTheme();
-  const [ligado, setLigado] = useState(false);
-  useEffect(() => { notificacoesAtivas().then(setLigado); }, []);
-  async function alternar(v: boolean) {
+/** Notificações: neste celular, as do PC (por canal), a Ely flutuante e a ilha. */
+function SecaoAvisos({ pairing }: { pairing: Pairing }) {
+  const { tokens } = useTheme();
+  const bolha = useBolha();
+  const [local, setLocal] = useState(false);
+  useEffect(() => { notificacoesAtivas().then(setLocal); }, []);
+  async function alternarLocal(v: boolean) {
     if (v && !(await pedirPermissao())) {
       Alert.alert('Permissão negada', 'Libere as notificações do ELYSIUM-M nas configurações do Android.');
       return;
     }
     await definirNotificacoesAtivas(v);
-    setLigado(v);
-    haptica.leve();
+    setLocal(v);
+    void haptica.leve();
   }
   return (
-    <View style={{ gap: tokens.spacing.xs }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
-        <Feather name="smartphone" size={18} color={palette.primary} />
-        <Text variant="body" style={{ flex: 1 }}>Avisar neste celular</Text>
-        <VidroSwitch value={ligado} onValueChange={alternar} accessibilityLabel="Avisar neste celular" />
-      </View>
-      <Text variant="caption" color={palette.textMuted}>
-        Rotinas e lembretes do PC viram notificação aqui — pela rede ou pelo túnel, sem nuvem.
-        Lembretes tocam mesmo sem rede (ficam agendados no aparelho).
-      </Text>
+    <View style={{ gap: tokens.spacing.lg }}>
+      <ListGroup>
+        <ListRow icone="smartphone" area="hoje" titulo="Avisar neste celular" detalhe="Lembretes tocam mesmo sem rede" acessorio="switch" ligado={local} onToggle={(v) => void alternarLocal(v)} />
+        {TEM_BOLHA ? (
+          <ListRow icone="circle" area="ely" titulo="Ely flutuante" detalhe={bolha.ligada && !bolha.permissao ? 'Falta permitir "exibir sobre outros apps"' : 'Por cima de qualquer app'}
+            acessorio="switch" ligado={bolha.ligada} onToggle={(v) => { ligarBolha(v); }} divisor />
+        ) : null}
+      </ListGroup>
+      <SectionHeader titulo="Avisos do PC" />
+      <PushSection pairing={pairing} />
+      <SectionHeader titulo="Ilha e leitura" />
+      <CartaoIlha pairing={pairing} />
+      <SecaoNotificacoes pairing={pairing} />
     </View>
   );
 }
 
-/** "Procurar atualização" do app (OTA): diz o que achou em vez de calar (07/10). */
+const CATEGORY_LABEL: Record<PushCategory, { rotulo: string; icone: keyof typeof Feather.glyphMap }> = {
+  reminder: { rotulo: 'Lembretes', icone: 'clock' },
+  anomaly: { rotulo: 'Saúde do PC', icone: 'activity' },
+  mailbox: { rotulo: 'Caixa de recados', icone: 'inbox' },
+  pc: { rotulo: 'PC desligou ou o ELYSIUM fechou', icone: 'power' },
+};
+
+function PushSection({ pairing }: { pairing: Pairing }) {
+  const { tokens } = useTheme();
+  const [prefs, setPrefs] = useState<PushPrefs | null>(null);
+  const [busy, setBusy] = useState(false);
+  const availability = pushAvailability();
+  const load = useCallback(async () => {
+    try { setPrefs(await callRpc(pairing, 'push.getPrefs')); } catch { setPrefs(null); }
+  }, [pairing]);
+  useEffect(() => { void load(); }, [load]);
+  async function enable() {
+    setBusy(true);
+    try {
+      const result = await registerForPush(pairing);
+      if (result.status === 'denied') Alert.alert('Permissão negada', 'Libere as notificações do ELYSIUM-M nas configurações do Android.');
+      else if (result.status === 'unsupported') Alert.alert('Não disponível', result.reason);
+      else await load();
+    } catch (err) { Alert.alert('Não registrei', erroDe('registrar este aparelho', errMessage(err))); }
+    finally { setBusy(false); }
+  }
+  async function alternar(category: PushCategory) {
+    if (!prefs) return;
+    const muted = prefs.muted.includes(category) ? prefs.muted.filter((c) => c !== category) : [...prefs.muted, category];
+    try { setPrefs(await callRpc(pairing, 'push.setPrefs', { muted })); } catch (err) { Alert.alert('Não salvei', erroDe('salvar', errMessage(err))); }
+  }
+  return (
+    <View style={{ gap: tokens.spacing.sm }}>
+      {prefs ? (
+        <ListGroup>
+          {(Object.keys(CATEGORY_LABEL) as PushCategory[]).map((c, i) => (
+            <ListRow key={c} icone={CATEGORY_LABEL[c].icone} titulo={CATEGORY_LABEL[c].rotulo} acessorio="switch" ligado={!prefs.muted.includes(c)} onToggle={() => void alternar(c)} divisor={i > 0} />
+          ))}
+        </ListGroup>
+      ) : <Text variant="caption">O PC não respondeu agora.</Text>}
+      {availability.available
+        ? <Button title={prefs?.deviceCount ? `Registrar de novo (${prefs.deviceCount} aparelho${prefs.deviceCount === 1 ? '' : 's'})` : 'Registrar este aparelho'} variant="secondary" size="p" onPress={() => void enable()} loading={busy} />
+        : <Text variant="micro">{availability.reason}</Text>}
+    </View>
+  );
+}
+
+/** Voz das respostas: só a neural do PC. "Ouvir Ely" e "Ler respostas" à vista; o resto em Avançado. */
+function VozSection() {
+  const { palette, tokens } = useTheme();
+  const [palavra, setPalavra] = useState(true);
+  const [ler, setLer] = useState(true);
+  const [antecipada, setAntecipada] = useState(true);
+  const estado = useEstadoPalavra();
+  useEffect(() => { palavraLigada().then(setPalavra); lerRespostasEscritas().then(setLer); falaAntecipadaLigada().then(setAntecipada); }, []);
+  return (
+    <View style={{ gap: tokens.spacing.xs }}>
+      <ListGroup>
+        <ListRow icone="mic" area="ely" titulo='Ouvir "Ely"' detalhe="Com a Início ou o Chat na tela" acessorio="switch" ligado={palavra} onToggle={(v) => { setPalavra(v); ligarPalavra(v); }} />
+        <ListRow icone="volume-2" area="ely" titulo="Ler respostas digitadas" acessorio="switch" ligado={ler} onToggle={(v) => { setLer(v); ligarLerRespostasEscritas(v); }} divisor />
+        <ListRow icone="fast-forward" titulo="Falar antes de terminar" detalhe="Se a fala picotar, desligue" acessorio="switch" ligado={antecipada} onToggle={(v) => { setAntecipada(v); ligarFalaAntecipada(v); }} divisor />
+      </ListGroup>
+      {palavra && (
+        <Text variant="micro" color={estado.fase === 'falhou' ? palette.error : palette.textMuted}>
+          {estado.fase === 'ouvindo' ? `Escutando ${estado.offline ? 'no próprio celular' : 'pelo Google'}.`
+            : estado.fase === 'falhou' ? `Não está escutando: ${estado.motivo}.`
+            : 'Pausado enquanto os Ajustes estão abertos.'}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** "Procurar atualização" do app (OTA): diz o que achou em vez de calar. */
 function BotaoProcurarOta() {
   const [estado, setEstado] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -776,317 +630,77 @@ function BotaoProcurarOta() {
     setOcupado(false);
     setEstado(r === 'baixada' ? 'Baixada. Toque em Reiniciar.' : r === 'nada' ? 'Este celular já está com a última.' : r === 'desligado' ? 'Atualização pelo ar desligada nesta versão.' : 'Não consegui procurar agora (sem internet?).');
   }
-  if (isUpdatePending) return <Button title="Reiniciar e atualizar" onPress={() => aplicarOta()} />;
+  if (isUpdatePending) return <Button title="Reiniciar e atualizar" icone="refresh-cw" largo onPress={() => aplicarOta()} />;
   return (
     <View style={{ gap: 6 }}>
-      <Button title={ocupado ? 'Procurando…' : 'Procurar atualização do app'} variant="secondary" onPress={procurar} disabled={ocupado} />
-      {estado ? <Text variant="caption">{estado}</Text> : null}
+      <Button title="Procurar atualização" variant="secondary" icone="download" largo loading={ocupado} onPress={() => void procurar()} />
+      {estado ? <Text variant="micro" style={{ textAlign: 'center' }}>{estado}</Text> : null}
     </View>
   );
 }
 
-/** Versão, atualização pelo ar e um diagnóstico que dá para colar numa conversa. */
-function SecaoSobre({ pairing }: { pairing: Pairing }) {
-  const { palette, tokens } = useTheme();
+/** Versão, atualização pelo ar e o diagnóstico que dá para colar numa conversa. */
+function SecaoSobre({ pairing, toast }: { pairing: Pairing; toast: EstadoDesfazer }) {
+  const { tokens } = useTheme();
   const [pc, setPc] = useState<string>('…');
   useEffect(() => {
     callRpc(pairing, 'pairing.endpoints', {}, { timeoutMs: 5000 })
-      .then(r => setPc(`${r.hostname ?? 'PC'} · ${r.endpoints.length} endereço(s)${r.hasTunnel ? ' · túnel' : ''}`))
+      .then((r) => setPc(`${r.hostname ?? 'PC'} · ${r.endpoints.length} endereço(s)${r.hasTunnel ? ' · túnel' : ''}`))
       .catch(() => setPc('fora de alcance'));
   }, [pairing]);
   const linhas: [string, string][] = [
-    // A versão NATIVA: um OTA traz o app.json novo por cima de um APK velho (bloco 95).
     ['Versão do app', `${versaoInstalada()} (${Application.nativeBuildVersion ?? '?'})`],
-    ['Runtime', String(Updates.runtimeVersion ?? '—').slice(0, 12)],
-    ['Canal', String(Updates.channel ?? '—')],
     ['Atualização', Updates.updateId ? `${Updates.updateId.slice(0, 8)} · ${Updates.createdAt ? Updates.createdAt.toLocaleDateString('pt-BR') : ''}` : 'a do APK'],
+    ['Runtime', String(Updates.runtimeVersion ?? '—').slice(0, 12)],
     ['PC', pc],
     ['Endereço ativo', `${pairing.activeIp}:${pairing.port}`],
   ];
   async function copiar() {
-    const doCelular = ['ELYSIUM-M — diagnóstico', ...linhas.map(([k, v]) => `${k}: ${v}`), `Em: ${new Date().toLocaleString('pt-BR')}`].join('\n');
-    // O do PC vem junto quando ele responde (bloco 97): versão, modelos, log — o que
-    // precisa para entender um problema que atravessa os dois lados.
+    const doCelular = ['ELYSIUM-M — diagnóstico', ...linhas.map(([k, v]) => `${k}: ${v}`), `Canal: ${String(Updates.channel ?? '—')}`, `Em: ${new Date().toLocaleString('pt-BR')}`].join('\n');
     let doPc = '';
     try { doPc = (await callRpc(pairing, 'system.diagnostico', {}, { timeoutMs: 15000 })).texto; } catch { doPc = '(PC fora de alcance — só o do celular)'; }
     await Clipboard.setStringAsync(`${doCelular}\n\n${doPc}`);
-    haptica.sucesso();
-    Alert.alert('Copiado', 'O diagnóstico do celular e o do PC estão na área de transferência.');
+    void haptica.sucesso();
+    toast.mostrar('Diagnóstico copiado');
   }
+  return (
+    <View style={{ gap: tokens.spacing.lg }}>
+      <AvisoAtualizacao pairing={pairing} modo="sobre" />
+      <ListGroup>
+        {linhas.map(([k, v], i) => <ListRow key={k} titulo={k} valor={v} divisor={i > 0} />)}
+      </ListGroup>
+      <BotaoProcurarOta />
+      <Button title="Copiar diagnóstico" variant="secondary" icone="clipboard" largo onPress={() => void copiar()} />
+    </View>
+  );
+}
+
+/** O que não volta: cada ação com a sua confirmação. */
+function SecaoPerigo({ onUnpair, toast }: { onUnpair: () => void; toast: EstadoDesfazer }) {
+  const { tokens } = useTheme();
+  const [pcs, setPcs] = useState(1);
+  const [comChaves, setComChaves] = useState(false);
+  const [confirma, setConfirma] = useState<'desparear' | 'chaves' | null>(null);
+  useEffect(() => { listarPcs().then((l) => setPcs(l.length)).catch(() => {}); void temChaves().then(setComChaves); }, []);
+  const desparear = pcs > 1 ? 'Esquecer este PC' : 'Desparear';
   return (
     <View style={{ gap: tokens.spacing.md }}>
-      <AvisoAtualizacao pairing={pairing} modo="sobre" />
-      <Card glass style={{ gap: tokens.spacing.sm }}>
-        {linhas.map(([k, v]) => (
-          <View key={k} style={styles.linhaEndereco}>
-            <Text variant="caption" color={palette.textMuted} style={{ width: 110 }}>{k}</Text>
-            <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>{v}</Text>
-          </View>
-        ))}
-      </Card>
-      <BotaoProcurarOta />
-      <Button title="Copiar diagnóstico" variant="secondary" onPress={copiar} />
-      <Text variant="caption" color={palette.textMuted}>
-        ELYSIUM-M é o companheiro do assistente ELYSIUM do PC. Conversa, voz, controle
-        remoto, rotinas e a caixa de recados falam com o servidor do PC na rede de casa, ou
-        pelo túnel fora dela.
-      </Text>
-    </View>
-  );
-}
-
-/** Voz das respostas: só a neural do PC (25/10 — a do Android saiu). */
-function VozSection() {
-  const { palette, tokens } = useTheme();
-  const [palavra, setPalavra] = useState(true);
-  const [ler, setLer] = useState(true);
-  const [antecipada, setAntecipada] = useState(true);
-  // Fase 22: só "Ouvir Ely" e "Ler respostas" à vista; o resto mora em Avançado.
-  const [avancado, setAvancado] = useState(false);
-  const estado = useEstadoPalavra();
-  useEffect(() => { palavraLigada().then(setPalavra); lerRespostasEscritas().then(setLer); falaAntecipadaLigada().then(setAntecipada); }, []);
-  return (
-    <View style={{ gap: tokens.spacing.sm }}>
-      {/* Bloco 129: a palavra de ativação do celular. Vale na hora (aoMudarPalavra). */}
-      <View style={[styles.familiaBtn, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
-        <Feather name="mic" size={17} color={palavra ? palette.primary : palette.textMuted} />
-        <View style={{ flex: 1 }}>
-          <Text variant="body">Ouvir “Ely”</Text>
-          <Text variant="caption" color={palette.textMuted}>
-            Com o app aberto na Início ou no Chat, diga “Ely” e o seu pedido (ou “Ely, pausa a música”). Ela responde uma vez; para outro pedido, diga “Ely” de novo. Só com o app na tela — nada escuta em segundo plano.
-          </Text>
-        </View>
-        <VidroSwitch value={palavra} onValueChange={(v) => { setPalavra(v); ligarPalavra(v); }} accessibilityLabel="Ouvir “Ely”" />
-      </View>
-      <View style={[styles.familiaBtn, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
-        <Feather name="volume-2" size={17} color={ler ? palette.primary : palette.textMuted} />
-        <View style={{ flex: 1 }}>
-          <Text variant="body">Ler respostas digitadas</Text>
-          <Text variant="caption" color={palette.textMuted}>
-            Quando você digita, ela também fala o começo da resposta. Pedidos por voz sempre respondem falando.
-          </Text>
-        </View>
-        <VidroSwitch value={ler} onValueChange={(v) => { setLer(v); ligarLerRespostasEscritas(v); }} accessibilityLabel="Ler respostas digitadas" />
-      </View>
-      <Pressable onPress={() => setAvancado(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: avancado }}
-        hitSlop={7} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, minHeight: 32 }}>
-        <Feather name={avancado ? 'chevron-down' : 'chevron-right'} size={16} color={palette.primary} />
-        <Text variant="label" color={palette.primary}>Avançado</Text>
-      </Pressable>
-      {avancado && (<>
-      <View style={[styles.familiaBtn, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
-        <Feather name="fast-forward" size={17} color={antecipada ? palette.primary : palette.textMuted} />
-        <View style={{ flex: 1 }}>
-          <Text variant="body">Começar a falar antes de terminar</Text>
-          <Text variant="caption" color={palette.textMuted}>
-            No pedido por voz, ela fala a primeira frase assim que fica pronta. Se a fala picotar, desligue.
-          </Text>
-        </View>
-        <VidroSwitch value={antecipada} onValueChange={(v) => { setAntecipada(v); ligarFalaAntecipada(v); }} accessibilityLabel="Começar a falar antes de terminar" />
-      </View>
-      {palavra && (
-        <Text variant="caption" color={estado.fase === 'falhou' ? palette.error : palette.textMuted}>
-          {estado.fase === 'ouvindo' ? `Agora: escutando ${estado.offline ? 'no próprio celular' : 'pelo Google (online)'}.`
-            : estado.fase === 'falhou' ? `Agora: não está escutando — ${estado.motivo}.`
-            : 'Agora: pausado (escuta só com a Início ou o Chat na tela, e para enquanto Ajustes está aberto).'}
-        </Text>
-      )}
-      </>)}
-    </View>
-  );
-}
-
-const CATEGORY_LABEL: Record<PushCategory, string> = {
-  reminder: 'Lembretes',
-  anomaly: 'Saúde do PC',
-  mailbox: 'Caixa de recados',
-  pc: 'ELYSIUM fechou ou PC desligou',
-};
-
-function PushSection({ pairing }: { pairing: Pairing }) {
-  const { palette, tokens } = useTheme();
-  const [prefs, setPrefs] = useState<PushPrefs | null>(null);
-  const [busy, setBusy] = useState(false);
-  const availability = pushAvailability();
-
-  const load = useCallback(async () => {
-    try {
-      setPrefs(await callRpc(pairing, 'push.getPrefs'));
-    } catch {
-      // PC fora do ar não deve impedir o resto dos Ajustes de aparecer.
-      setPrefs(null);
-    }
-  }, [pairing]);
-
-  useEffect(() => { load(); }, [load]);
-
-  async function enable() {
-    setBusy(true);
-    try {
-      const result = await registerForPush(pairing);
-      if (result.status === 'denied') {
-        Alert.alert(
-          'Permissão negada',
-          'Libere as notificações do ELYSIUM-M nas configurações do Android para receber lembretes.'
-        );
-      } else if (result.status === 'unsupported') {
-        Alert.alert('Não disponível', result.reason);
-      } else {
-        Alert.alert('Pronto', 'Este aparelho vai receber notificações do PC.');
-        await load();
-      }
-    } catch (err) {
-      Alert.alert('Falha ao registrar', errMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function toggleCategory(category: PushCategory) {
-    if (!prefs) return;
-    const muted = prefs.muted.includes(category)
-      ? prefs.muted.filter(c => c !== category)
-      : [...prefs.muted, category];
-    try {
-      setPrefs(await callRpc(pairing, 'push.setPrefs', { muted }));
-    } catch (err) {
-      Alert.alert('Falha ao salvar', errMessage(err));
-    }
-  }
-
-  return (
-    <View style={{ gap: tokens.spacing.sm }}>
-      <Text variant="caption" color={palette.textMuted}>
-        Avisos do PC (lembretes, alertas, recados) chegam pela nuvem da Expo — funcionam mesmo fora da sua rede.
-      </Text>
-
-      <View style={{ gap: tokens.spacing.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
-          <Feather name="bell" size={18} color={palette.primary} />
-          <Text variant="body" style={{ flex: 1 }}>
-            {prefs ? `${prefs.deviceCount} aparelho(s) registrado(s)` : 'PC indisponível'}
-          </Text>
-          {busy && <ActivityIndicator size="small" color={palette.primary} />}
-        </View>
-
-        {availability.available ? (
-          <Button title="Registrar este aparelho" variant="secondary" onPress={enable} loading={busy} />
-        ) : (
-          <View style={{ flexDirection: 'row', gap: tokens.spacing.sm, alignItems: 'flex-start' }}>
-            <Feather name="info" size={16} color={palette.textMuted} style={{ marginTop: 2 }} />
-            <Text variant="caption" color={palette.textMuted} style={{ flex: 1 }}>
-              {availability.reason}
-            </Text>
-          </View>
-        )}
-
-        {prefs && (Object.keys(CATEGORY_LABEL) as PushCategory[]).map(category => {
-          const on = !prefs.muted.includes(category);
-          return (
-            <Pressable
-              key={category}
-              onPress={() => toggleCategory(category)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}
-            >
-              <Feather
-                name={on ? 'check-square' : 'square'}
-                size={18}
-                color={on ? palette.primary : palette.textMuted}
-              />
-              <Text variant="body" color={on ? palette.text : palette.textMuted}>
-                {CATEGORY_LABEL[category]}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <ListGroup>
+        <ListRow icone="log-out" titulo={desparear} detalhe={pcs > 1 ? 'Volta para o outro PC pareado' : 'Precisa ler o QR do PC de novo'} perigo acessorio="seta" onPress={() => setConfirma('desparear')} />
+        {comChaves ? <ListRow icone="key" titulo="Esquecer as chaves deste celular" detalhe="A Ely sem o PC para de responder" perigo acessorio="seta" onPress={() => setConfirma('chaves')} divisor /> : null}
+      </ListGroup>
+      <ConfirmDialog visivel={confirma === 'desparear'} titulo={`${desparear}?`} texto={pcs > 1 ? 'As conversas deste PC somem deste celular.' : 'Este celular para de falar com o PC até parear de novo pelo QR.'}
+        confirmar={desparear} onConfirmar={onUnpair} onCancelar={() => setConfirma(null)} />
+      <ConfirmDialog visivel={confirma === 'chaves'} titulo="Esquecer as chaves?" texto="Para voltar, busque as chaves do PC de novo em Conexão e aparelhos." confirmar="Esquecer"
+        onConfirmar={() => { void esquecerChaves().then(() => { setComChaves(false); toast.mostrar('Chaves esquecidas'); }); }} onCancelar={() => setConfirma(null)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hub: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  celula: { width: '48%', flexGrow: 1 },
-  azulejo: { gap: 6, paddingVertical: 14, minHeight: 118 },
-  bolinhaAzulejo: { width: 10, height: 10, borderRadius: 5, borderWidth: StyleSheet.hairlineWidth },
-  iconeAzulejo: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
-  voltar: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
-  linhaEndereco: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  familiaBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 11,
-    paddingVertical: 11, paddingHorizontal: 13,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  schemeRow: { flexDirection: 'row', gap: 8 },
-  schemeBtn: {
-    flex: 1, alignItems: 'center', gap: 4, paddingVertical: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  pairedIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  segmento: { flexDirection: 'row', padding: 4, gap: 4 },
-  segmentoOpcao: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 9 },
-  swatchRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  swatch: {
-    width: '47%',
-    padding: 14,
-    gap: 8,
-    alignItems: 'flex-start',
-  },
-  swatchDots: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  dot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-  },
+  voltar: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 40 },
+  swatchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  swatch: { width: '47%', flexGrow: 1, padding: 14, gap: 8, alignItems: 'flex-start', minHeight: 72 },
+  swatchDots: { flexDirection: 'row', gap: 6 },
+  dot: { width: 16, height: 16, borderRadius: 8 },
 });
-
-/** 10/12: a Ely do celular sem o PC (lib/elySozinha.ts): modo e chaves. */
-function ElySemOPc({ pairing }: { pairing: Pairing }) {
-  const { palette, tokens } = useTheme();
-  const modo = useModoEly();
-  const [comChaves, setComChaves] = useState<boolean | null>(null);
-  const [buscando, setBuscando] = useState(false);
-  useEffect(() => { void temChaves().then(setComChaves); }, []);
-  const buscar = async () => {
-    setBuscando(true);
-    try {
-      const vieram = await buscarChavesDoPc(pairing);
-      setComChaves(vieram.length > 0);
-      Alert.alert('Pronto', vieram.length ? `A Ely do celular já responde sem o PC (${vieram.join(', ')}).` : 'O PC não tem chave nenhuma salva.');
-    } catch (e) {
-      Alert.alert('Não deu', e instanceof Error ? e.message : 'O PC não respondeu.');
-    } finally { setBuscando(false); }
-  };
-  return (
-    <View style={{ gap: tokens.spacing.xs }}>
-      <Text variant="subheading">Ely sem o PC</Text>
-      <View style={{ flexDirection: 'row', gap: tokens.spacing.xs }}>
-        {(['auto', 'celular', 'pc'] as ModoEly[]).map((m) => (
-          <View key={m} style={{ flex: 1 }}>
-            <Button title={ROTULO_MODO[m]} variant={m === modo ? 'primary' : 'secondary'} onPress={() => definirModoEly(m)} />
-          </View>
-        ))}
-      </View>
-      <Text variant="caption" color={palette.textMuted}>
-        {modo === 'auto' ? 'Usa o PC quando ele responde; com ele desligado ou fora de alcance, a Ely responde daqui (conversa, pesquisa e lembranças).'
-          : modo === 'celular' ? 'Sempre daqui, mesmo com o PC ligado. Ações no PC ficam de fora.'
-          : 'Só pelo PC. Com ele fora, o pedido fica guardado para mandar depois.'}
-      </Text>
-      {comChaves
-        ? <Button title="Esquecer as chaves deste celular" variant="secondary" onPress={() => { void esquecerChaves().then(() => setComChaves(false)); }} />
-        : <Button title="Buscar chaves do PC" variant="secondary" loading={buscando} onPress={buscar} />}
-      {!comChaves && (
-        <Text variant="caption" color={palette.textMuted}>
-          Antes, no PC: Ajustes → Gemini → “Mandar chaves ao celular” (vale 10 min). Elas ficam guardadas no cofre do Android.
-        </Text>
-      )}
-    </View>
-  );
-}
