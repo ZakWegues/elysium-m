@@ -52,7 +52,7 @@ const imagens = new Map<string, string | null>();
 function Figura({ g, tam, cor }: { g: GuiaExercicio; tam: number; cor: string }) {
   const img = imagens.get(g.id);
   return img
-    ? <Image source={{ uri: img }} style={{ width: tam, height: tam, borderRadius: 10, backgroundColor: '#fff' }} resizeMode="cover" accessibilityLabel={g.nome} />
+    ? <Image source={{ uri: img }} style={{ width: tam, height: tam, borderRadius: 10, backgroundColor: '#fff' }} resizeMode="contain" accessibilityLabel={g.nome} />
     : <SvgXml xml={g.mapa} width={tam} height={tam * 0.97} color={cor} />;
 }
 
@@ -61,8 +61,8 @@ function Guia({ g, cores }: { g: GuiaExercicio; cores: { texto: string; muted: s
   return (
     <View style={[styles.guia, { backgroundColor: cores.fundo }]}>
       <View style={[styles.linha, { justifyContent: 'center', gap: 12, flexWrap: 'wrap' }]}>
-        {imagens.get(g.id) ? <Figura g={g} tam={170} cor={cores.primaria} /> : null}
-        <SvgXml xml={g.mapa} width={160} height={155} color={cores.primaria} />
+        {imagens.get(g.id) ? <Image source={{ uri: imagens.get(g.id)! }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 10, backgroundColor: '#fff' }} resizeMode="contain" accessibilityLabel={g.nome} /> : null}
+        {imagens.get(g.id) ? null : <SvgXml xml={g.mapa} width={160} height={155} color={cores.primaria} />}
       </View>
       <Text variant="caption" color={cores.muted}>
         <Text variant="caption" color={cores.primaria}>{g.primarios.join(', ')}</Text>{g.secundarios.length ? ` · também ${g.secundarios.join(', ')}` : ''}
