@@ -104,6 +104,14 @@ export type RpcMethod =
   | 'academia.apagar'
   | 'academia.ficha'
   | 'academia.salvarFicha'
+  | 'academia.iniciar'
+  | 'academia.terminar'
+  | 'academia.cancelar'
+  | 'academia.descanso'
+  | 'academia.serie'
+  | 'academia.editar'
+  | 'academia.voltarFicha'
+  | 'academia.importar'
   | 'estudo.redacao'
   | 'estudo.leituras'
   | 'estudo.marcarLeitura'
@@ -614,7 +622,7 @@ export type PainelHoje = {
   /** Fase 23 (lido no celular desde 20/10): novidades do dia (IA, cinema, em alta). `null` = buscando/sem rede. */
   novidades?: { tema: string; topicos: string[] }[] | null;
   /** 20/12 (PC 2.87+): o plano ETEC (os prazos saem da cópia dos planos) e os blocos do estudo do dia. */
-  paraHoje?: { etec: { plano: string } | null; estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[]; /** 20/12 (PC 2.88+): o treino da vez. */ treino?: { id: string; nome: string; exercicios: number; feito: boolean } | null };
+  paraHoje?: { etec: { plano: string } | null; estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[]; /** 20/12 (PC 2.88+): o treino da vez. */ treino?: { id: string; nome: string; exercicios: number; feito: boolean; sessao?: { inicio: number; descansoAte?: number; descansoDe?: string } | null } | null };
 };
 
 export type Revisao = {
@@ -625,17 +633,26 @@ export type Revisao = {
 };
 
 /** Treino, nutrição e corrida (fase 18). Dados pessoais: moram no PC. */
-export type Exercicio = { nome: string; tipo: 'composto' | 'isolador'; aquecimento: number; series: number; reps: string; carga?: string; obs?: string };
+export type Exercicio = { nome: string; tipo: 'composto' | 'isolador'; aquecimento: number; series: number; reps: string; carga?: string; obs?: string; descanso?: number };
 export type Treino = { id: string; nome: string; exercicios: Exercicio[]; ordem: number };
 /** 20/12 (Fase 4): uma linha da academia ("supino 4×10 com 40"). */
 export type RegistroAcademia = { id: string; data: string; treinoId?: string; exercicio: string; series: number; reps: number; kg?: number; em: number };
 export type EstadoAcademia = {
   vez: { treino: Treino; feitoHoje: boolean; proximo: string | null } | null;
-  exercicios: (Exercicio & { ultimo: RegistroAcademia | null; recorde: number | null; hoje: RegistroAcademia[] })[];
+  exercicios: (Exercicio & {
+    ultimo: RegistroAcademia | null; recorde: number | null; hoje: RegistroAcademia[];
+    /** 20/12 (PC 2.89+): descanso (s), carga sugerida e a carga de cada dia (gráfico). */
+    descansoS?: number; sugestao?: number | null; historico?: { data: string; kg: number; reps: number }[];
+  })[];
   hoje: RegistroAcademia[];
   treinos: { id: string; nome: string; exercicios: number }[];
   treinosNoMes: number;
+  /** 20/12 (PC 2.89+): o treino em andamento. */
+  sessao?: SessaoAcademia | null;
+  temFichaAnterior?: boolean;
 };
+export type SessaoAcademia = { treinoId: string; nome: string; inicio: number; descansoAte?: number; descansoDe?: string };
+export type ResumoDoTreino = { treino: string; minutos: number; series: number; volume: number; exercicios: number; recordes: { exercicio: string; kg: number }[]; volumeAntes: number | null };
 export type PerfilCorpo = {
   sexo?: 'masculino' | 'feminino'; idade?: number; alturaCm?: number; pesoKg?: number;
   atividade: 'sedentario' | 'leve' | 'moderado' | 'ativo' | 'muito';
@@ -767,6 +784,14 @@ export type RpcResults = {
   'academia.apagar': EstadoAcademia;
   'academia.ficha': { treinos: { nome: string; exercicios: Exercicio[] }[] };
   'academia.salvarFicha': EstadoAcademia;
+  'academia.iniciar': EstadoAcademia;
+  'academia.terminar': { resumo: ResumoDoTreino | null; frase: string | null; estado: EstadoAcademia };
+  'academia.cancelar': EstadoAcademia;
+  'academia.descanso': EstadoAcademia;
+  'academia.serie': { registros: RegistroAcademia[]; recordes: { exercicio: string; kg: number; antes: number }[]; frase: string; estado: EstadoAcademia };
+  'academia.editar': { frase: string; estado: EstadoAcademia };
+  'academia.voltarFicha': EstadoAcademia;
+  'academia.importar': { registros: number; treinos: number; estado: EstadoAcademia };
   'corrida.marcar': { corrida: Corrida; painel: PainelCorpo };
   'corrida.delete': { ok: boolean; painel: PainelCorpo };
   'memory.sugestoes': { sugestoes: { id: string; text: string; createdAt: number }[] };

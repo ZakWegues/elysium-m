@@ -5,6 +5,18 @@
       "destructive": false
     },
     {
+      "method": "academia.cancelar",
+      "destructive": false
+    },
+    {
+      "method": "academia.descanso",
+      "destructive": false
+    },
+    {
+      "method": "academia.editar",
+      "destructive": false
+    },
+    {
       "method": "academia.estado",
       "destructive": false
     },
@@ -13,11 +25,31 @@
       "destructive": false
     },
     {
+      "method": "academia.importar",
+      "destructive": false
+    },
+    {
+      "method": "academia.iniciar",
+      "destructive": false
+    },
+    {
       "method": "academia.registrar",
       "destructive": false
     },
     {
       "method": "academia.salvarFicha",
+      "destructive": false
+    },
+    {
+      "method": "academia.serie",
+      "destructive": false
+    },
+    {
+      "method": "academia.terminar",
+      "destructive": false
+    },
+    {
+      "method": "academia.voltarFicha",
       "destructive": false
     },
     {
