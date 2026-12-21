@@ -5,7 +5,15 @@
       "destructive": false
     },
     {
+      "method": "academia.apagarTreino",
+      "destructive": true
+    },
+    {
       "method": "academia.cancelar",
+      "destructive": false
+    },
+    {
+      "method": "academia.copia",
       "destructive": false
     },
     {
@@ -46,6 +54,10 @@
     },
     {
       "method": "academia.salvarFicha",
+      "destructive": false
+    },
+    {
+      "method": "academia.salvarTreino",
       "destructive": false
     },
     {
@@ -637,7 +649,15 @@
       "destructive": false
     },
     {
+      "method": "musica.playlists",
+      "destructive": false
+    },
+    {
       "method": "musica.tocar",
+      "destructive": false
+    },
+    {
+      "method": "musica.tocarPlaylist",
       "destructive": false
     },
     {

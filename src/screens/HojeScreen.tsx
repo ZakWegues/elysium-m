@@ -8,7 +8,7 @@ import { Pairing } from '../lib/pairing';
 import { callRpc, Clima, Habito, Notado, PainelHoje, Plano, Revisao, Tarefa } from '../lib/rpc';
 import { CartaoClima, MiniPlayer, type MusicaAgora } from '../components/hoje/CartoesAgora';
 import { CartaoEscola } from '../components/hoje/CartaoEscola';
-import { Academia } from '../components/hoje/Academia';
+import { TreinoRodando } from '../components/hoje/TreinoRodando';
 import { useMidiaDoCelular } from '../lib/midiaCelular';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
@@ -41,12 +41,14 @@ import { ehHoje, iconeDoNotado, prazosDoDia, TIPOS_DE_PLANO } from '../lib/hojeN
  * Atualizar = puxar a tela para baixo. Os avisos técnicos do PC moram nos Ajustes.
  */
 
-export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, onResponder, onAbrirRotinas, onPedir, onAbrirPlayer, onAbrirClima, onAbrirEstudo }: {
+export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, onResponder, onAbrirRotinas, onPedir, onAbrirPlayer, onAbrirClima, onAbrirEstudo, onAbrirAcademia }: {
   pairing: Pairing; pedidoTarefas?: number; pedidoPlano?: { id: string; n: number } | null; onResponder?: (pergunta: string) => void; onAbrirRotinas?: () => void; onPedir?: (texto: string) => void;
   /** 02/12: a linha do topo abre o player de música e a página de clima. */
   onAbrirPlayer?: () => void; onAbrirClima?: () => void;
   /** 20/12: tocar num bloco do estudo do dia leva à aba Estudo. */
   onAbrirEstudo?: () => void;
+  /** 21/12: a Academia em tela cheia (App.tsx). */
+  onAbrirAcademia?: () => void;
 }) {
   const { palette, tokens } = useTheme();
   const folgaDaBarra = useFolgaDaBarra();
@@ -67,7 +69,6 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
   const [planoAberto, setPlanoAberto] = useState<Plano | null>(null);
   const [criando, setCriando] = useState(false);
   const [revisao, setRevisao] = useState<Revisao | null>(null);
-  const [academiaAberta, setAcademiaAberta] = useState(false);
   // 02/12 (o dono: "volta àquela simplicidade, com o mini player à esquerda e o clima à direita").
   const [clima, setClima] = useState<Clima | null>(null);
   const [musicaPc, setMusicaPc] = useState<MusicaAgora | null>(null);
@@ -202,6 +203,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         contentContainerStyle={{ padding: tokens.spacing.lg, paddingTop: folgaTopo, gap: tokens.spacing.lg, paddingBottom: Math.max(120, tokens.spacing.lg + folgaDaBarra) }}
         refreshControl={<RefreshControl refreshing={atualizando} onRefresh={puxar} tintColor={palette.primary} colors={[palette.primary]} />}
       >
+        <TreinoRodando onAbrir={() => onAbrirAcademia?.()} />
         {!painel && !erro && <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />}
         {/* 13/12: PC fora não é erro vermelho — o Hoje mora no PC e volta com ele. */}
         {erro && !painel && !listaPlanos?.length && (
@@ -317,9 +319,9 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                   style={[styles.check, { borderColor: treinoDia.feito ? palette.primary : palette.textMuted, backgroundColor: treinoDia.feito ? palette.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }]}>
                   {treinoDia.feito && <Feather name="check" size={14} color={palette.onPrimary} />}
                 </Pressable>
-                <Pressable onPress={() => setAcademiaAberta(true)} style={{ flex: 1 }} accessibilityRole="button" accessibilityHint="Abre a Academia">
+                <Pressable onPress={() => onAbrirAcademia?.()} style={{ flex: 1 }} accessibilityRole="button" accessibilityHint="Abre a Academia">
                   <Text variant="body" color={treinoDia.feito ? palette.textMuted : palette.text} style={treinoDia.feito ? { textDecorationLine: 'line-through' } : undefined}>{treinoDia.nome}</Text>
-                  <Text variant="caption" color={palette.textMuted}>{treinoDia.exercicios} exercício{treinoDia.exercicios === 1 ? '' : 's'} · anotar e ver a última vez</Text>
+                  <Text variant="caption" color={palette.textMuted}>{treinoDia.exercicios} exercício{treinoDia.exercicios === 1 ? '' : 's'} · tocar para treinar</Text>
                 </Pressable>
               </Animated.View>
             )}
@@ -384,7 +386,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
           <View style={[styles.linha, { flexWrap: 'wrap', gap: 10, justifyContent: 'center', paddingTop: 4 }]}>
             <Rodape icone="check-square" rotulo={`Todas as tarefas${semPrazo ? ` (${semPrazo} sem data)` : ''}`} onPress={() => setTarefasAbertas(true)} />
             {onAbrirRotinas && <Rodape icone="repeat" rotulo="Automações" onPress={onAbrirRotinas} />}
-            {!treinoDia && <Rodape icone="activity" rotulo="Academia" onPress={() => setAcademiaAberta(true)} />}
+            {!treinoDia && <Rodape icone="activity" rotulo="Academia" onPress={() => onAbrirAcademia?.()} />}
             {fimDeSemana && <Rodape icone="calendar" rotulo="Sua semana" onPress={() => { void callRpc(pairing, 'hoje.revisao').then(setRevisao).catch((e) => Alert.alert('Não consegui', errMessage(e))); }} />}
           </View>
         )}
@@ -392,9 +394,6 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
 
       <GlassModal title="Novo plano" visible={criando} onClose={() => setCriando(false)}>
         {criando && <NovoPlano pairing={pairing} aoCriarLocal={(p) => { setCriando(false); setPlanoAberto(p); }} aoCriar={(ps, msg) => { setCriando(false); void sincronizarHoje(pairing); const novo = ps[0]; if (novo) setPlanoAberto(novo); if (msg) Alert.alert('Pronto', msg); }} />}
-      </GlassModal>
-      <GlassModal title="Academia" visible={academiaAberta} onClose={() => { setAcademiaAberta(false); void sincronizarHoje(pairing); }}>
-        {academiaAberta && <Academia pairing={pairing} />}
       </GlassModal>
       <GlassModal title="Sua semana" visible={revisao !== null} onClose={() => setRevisao(null)}>
         {revisao && <Text variant="body" style={{ lineHeight: 22 }}>{revisao.texto}</Text>}

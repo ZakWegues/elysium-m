@@ -55,15 +55,15 @@ export function ActionSheet({ visivel, onFechar, titulo, opcoes }: { visivel: bo
  * Confirmar algo que não volta (descartar treino, desparear). Uma confirmação só por fluxo; o
  * botão vermelho é só para destruir.
  */
-export function ConfirmDialog({ visivel, titulo, texto, confirmar, onConfirmar, onCancelar, cancelar = 'Cancelar' }: {
-  visivel: boolean; titulo: string; texto?: string; confirmar: string; onConfirmar: () => void; onCancelar: () => void; cancelar?: string;
+export function ConfirmDialog({ visivel, titulo, texto, confirmar, onConfirmar, onCancelar, cancelar = 'Cancelar', perigo = true }: {
+  visivel: boolean; titulo: string; texto?: string; confirmar: string; onConfirmar: () => void; onCancelar: () => void; cancelar?: string; perigo?: boolean;
 }) {
   const { palette } = useTheme();
   return (
     <Sheet visivel={visivel} onFechar={onCancelar} titulo={titulo}>
       {texto ? <Text variant="body" color={palette.textMuted} style={{ paddingHorizontal: 4, marginBottom: 16 }}>{texto}</Text> : null}
       <View style={{ gap: 8 }}>
-        <Button title={confirmar} variant="perigo" size="g" largo onPress={() => { onCancelar(); onConfirmar(); }} />
+        <Button title={confirmar} variant={perigo ? 'perigo' : 'primary'} size="g" largo onPress={() => { onCancelar(); onConfirmar(); }} />
         <Button title={cancelar} variant="secondary" size="g" largo onPress={onCancelar} />
       </View>
     </Sheet>

@@ -114,6 +114,9 @@ export type RpcMethod =
   | 'academia.importar'
   | 'academia.imagem'
   | 'academia.guardarImagem'
+  | 'academia.copia'
+  | 'academia.salvarTreino'
+  | 'academia.apagarTreino'
   | 'estudo.redacao'
   | 'estudo.leituras'
   | 'estudo.marcarLeitura'
@@ -214,6 +217,8 @@ export type RpcMethod =
   | 'musica.passar'
   | 'musica.fila'
   | 'musica.playlist'
+  | 'musica.playlists'
+  | 'musica.tocarPlaylist'
   | 'chat.list'
   | 'chat.get'
   | 'chat.save'
@@ -657,6 +662,22 @@ export type EstadoAcademia = {
 };
 export type GuiaExercicio = { id: string; nome: string; passos: string[]; primarios: string[]; secundarios: string[]; mapa: string };
 export type SessaoAcademia = { treinoId: string; nome: string; inicio: number; descansoAte?: number; descansoDe?: string };
+/** 21/12: a série do treino do celular (aquecimento fica fora de recorde e volume). */
+export type TipoSerie = 'aquecimento' | 'normal' | 'falha' | 'drop';
+export type SerieFeita = { tipo?: TipoSerie; kg?: number; reps: number };
+/** 21/12: o treino feito no celular (e o do histórico, que dá para editar e apagar). */
+export type TreinoFeito = { id: string; treinoId?: string; nome: string; inicio: number; fim: number; exercicios: { nome: string; nota?: string; series: SerieFeita[] }[] };
+export type TreinoDoHistorico = TreinoFeito & { series: number; volume: number };
+/** 21/12: tudo que a Academia do celular precisa sem o PC. */
+export type CopiaAcademia = {
+  treinos: Treino[];
+  vez: string | null;
+  treinosNoMes: number;
+  temFichaAnterior: boolean;
+  exercicios: Record<string, { anterior: SerieFeita[]; recorde: number | null; sugestao: number | null; descansoS: number; guia: GuiaExercicio | null }>;
+  historico: TreinoDoHistorico[];
+  em: number;
+};
 export type ResumoDoTreino = { treino: string; minutos: number; series: number; volume: number; exercicios: number; recordes: { exercicio: string; kg: number }[]; volumeAntes: number | null };
 export type PerfilCorpo = {
   sexo?: 'masculino' | 'feminino'; idade?: number; alturaCm?: number; pesoKg?: number;
@@ -799,6 +820,9 @@ export type RpcResults = {
   'academia.importar': { registros: number; treinos: number; estado: EstadoAcademia };
   'academia.imagem': { mime: string; base64: string } | null;
   'academia.guardarImagem': { ok: true };
+  'academia.copia': CopiaAcademia;
+  'academia.salvarTreino': { resumo: ResumoDoTreino; frase: string; copia: CopiaAcademia };
+  'academia.apagarTreino': { ok: boolean; copia: CopiaAcademia };
   'corrida.marcar': { corrida: Corrida; painel: PainelCorpo };
   'corrida.delete': { ok: boolean; painel: PainelCorpo };
   'memory.sugestoes': { sugestoes: { id: string; text: string; createdAt: number }[] };
@@ -899,6 +923,8 @@ export type RpcResults = {
   'musica.passar': { fala: string; abrir: unknown };
   'musica.fila': { total: number };
   'musica.playlist': { nome: string; total: number };
+  'musica.playlists': { conectado: boolean; playlists: { nome: string; uri: string; total: number; capa: string | null }[] };
+  'musica.tocarPlaylist': { ok: boolean };
   /** `deleted`: ids apagados NO PC que este aparelho ainda precisa aplicar. */
   'chat.list': { sessions: SyncedChatSession[]; deleted?: string[] };
   'chat.get': { session: SyncedChatSession | null };

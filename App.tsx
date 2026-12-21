@@ -14,6 +14,7 @@ import EstudoScreen from './src/screens/EstudoScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import SpotifyPlayer from './src/screens/SpotifyPlayer';
 import ClimaScreen from './src/screens/ClimaScreen';
+import AcademiaScreen from './src/screens/AcademiaScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import ConversationsScreen from './src/screens/ConversationsScreen';
 import OnboardingScreen, { CHAVE_ONBOARDING } from './src/screens/OnboardingScreen';
@@ -226,6 +227,7 @@ function AppInner() {
   const [playerOpen, setPlayerOpen] = useState(false);
   // 02/12: a página de clima (Hoje e o widget de clima abrem).
   const [climaAberto, setClimaAberto] = useState(false);
+  const [academiaAberta, setAcademiaAberta] = useState(false);
   /** 12/11: a tela que o PC mandou, aberta por cima de qualquer aba. */
   const [telaMandada, setTelaMandada] = useState<string | null>(null);
   useEffect(() => aoAbrirTelaMandada(setTelaMandada), []);
@@ -406,6 +408,8 @@ function AppInner() {
     void import('./src/lib/planoLocal').then((m) => m.subirPlanosLocais(pairing)).catch(() => {});
     // 16/12: o que mudou no Hoje sem internet (marcar, tirar, pôr, concluir…) sobe e a cópia se atualiza.
     void import('./src/lib/hojeOffline').then((m) => m.sincronizarHoje(pairing)).catch(() => {});
+    // 21/12: treino feito na academia sem o PC sobe sozinho, sem precisar abrir a tela.
+    void import('./src/lib/academiaLocal').then((m) => m.sincronizarAcademia(pairing)).catch(() => {});
     (async () => {
       const pending = await listQueue();
       if (cancelled || pending.length === 0) return;
@@ -635,6 +639,7 @@ function AppInner() {
     else if (base === 'inicio') setScreen('home');
     else if (base === 'conversas') setScreen('conversations');
     else if (base === 'clima') setClimaAberto(true);
+    else if (base === 'academia') { setScreen('hoje'); setAcademiaAberta(true); }
     else if (base === 'musica') setPlayerOpen(true);
   }), []);
 
@@ -746,7 +751,7 @@ function AppInner() {
           </AbaViva>
         )}
         {montadas.has('control') && <AbaViva ativa={screen === 'control'}><ControlScreen pairing={pairing} onUnpair={handleUnpair} pedidoTrackpad={pedidoTrackpad} pedidoPainel={pedidoPainel} /></AbaViva>}
-        {montadas.has('hoje') && <AbaViva ativa={screen === 'hoje'}><HojeScreen pairing={pairing} pedidoTarefas={pedidoTarefas} pedidoPlano={pedidoPlano} onAbrirRotinas={() => setRotinasAbertas(true)} onResponder={(pergunta) => { setFalaDaEly(pergunta); setModoChat('ia'); setScreen('chat'); }} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} onAbrirPlayer={() => setPlayerOpen(true)} onAbrirClima={() => setClimaAberto(true)} onAbrirEstudo={() => setScreen('estudo')} /></AbaViva>}
+        {montadas.has('hoje') && <AbaViva ativa={screen === 'hoje'}><HojeScreen pairing={pairing} pedidoTarefas={pedidoTarefas} pedidoPlano={pedidoPlano} onAbrirRotinas={() => setRotinasAbertas(true)} onResponder={(pergunta) => { setFalaDaEly(pergunta); setModoChat('ia'); setScreen('chat'); }} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} onAbrirPlayer={() => setPlayerOpen(true)} onAbrirClima={() => setClimaAberto(true)} onAbrirEstudo={() => setScreen('estudo')} onAbrirAcademia={() => setAcademiaAberta(true)} /></AbaViva>}
         {screen === 'conversations' && (
           <AbaViva ativa>
             <ConversationsScreen
@@ -836,6 +841,7 @@ function AppInner() {
 
       <SpotifyPlayer pairing={pairing} visible={playerOpen} onClose={() => setPlayerOpen(false)} />
       <ClimaScreen pairing={pairing} visible={climaAberto} onClose={() => setClimaAberto(false)} />
+      <AcademiaScreen pairing={pairing} visible={academiaAberta} onClose={() => { setAcademiaAberta(false); void import('./src/lib/hojeOffline').then((m) => m.sincronizarHoje(pairing)).catch(() => {}); }} />
       {telaMandada && pairing ? <TelaMandada pairing={pairing} id={telaMandada} onFechar={() => setTelaMandada(null)} /> : null}
 
       {/* Boas-vindas, uma vez, depois do primeiro pareamento. Por cima de tudo. */}

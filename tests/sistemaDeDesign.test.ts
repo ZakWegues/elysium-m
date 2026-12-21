@@ -61,7 +61,7 @@ describe('20/12: campo de número', () => {
  * ainda têm a sua cópia e saem da lista conforme as etapas 2–5 os refazem — a lista só encolhe.
  */
 const AINDA_COM_COPIA = new Set([
-  'components/ComandosIa.tsx', 'components/FolhaCompartilhar.tsx', 'components/hoje/Academia.tsx', 'components/mesa/TocandoAgora.tsx',
+  'components/ComandosIa.tsx', 'components/FolhaCompartilhar.tsx', 'components/mesa/TocandoAgora.tsx',
   'components/musica/Sugestoes.tsx', 'components/pc/PreviaTelaCheia.tsx', 'screens/EstudoScreen.tsx', 'screens/TarefasScreen.tsx',
 ]);
 
