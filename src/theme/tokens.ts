@@ -53,3 +53,24 @@ export const shadow = {
     elevation: 4,
   },
 } as const;
+
+/**
+ * 20/12 (sistema de design): as medidas de uso. Toque nunca abaixo de 44 (48 é o alvo); linha de
+ * lista 56; campo 48; botão em três tamanhos.
+ */
+export const altura = {
+  toque: 48,
+  toqueMin: 44,
+  linha: 56,
+  campo: 48,
+  botao: { g: 52, m: 44, p: 36 },
+} as const;
+
+/** O raio de cada coisa (um nome por papel, para não sair um raio diferente em cada tela). */
+export const raioDe = {
+  campo: 12,
+  botao: 12,
+  cartao: 16,
+  folha: 28,
+  pilula: 999,
+} as const;

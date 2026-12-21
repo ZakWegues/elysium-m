@@ -19,8 +19,8 @@ export type EstadoDesfazer = ReturnType<typeof useDesfazer>;
 const DURACAO_MS = 5000;
 
 export function useDesfazer() {
-  const [aviso, setAviso] = useState<{ id: number; texto: string } | null>(null);
-  const pendente = useRef<{ id: number; voltar: () => void; efetivar?: () => void } | null>(null);
+  const [aviso, setAviso] = useState<{ id: number; texto: string; comDesfazer: boolean } | null>(null);
+  const pendente = useRef<{ id: number; voltar?: () => void; efetivar?: () => void } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fechar = useCallback((efetivar: boolean) => {
@@ -32,19 +32,20 @@ export function useDesfazer() {
     if (p && efetivar) p.efetivar?.();
   }, []);
 
-  const mostrar = useCallback((texto: string, voltar: () => void, efetivar?: () => void) => {
+  /** 20/12: sem `voltar` é só a confirmação ("Salvo"), sem o botão Desfazer. */
+  const mostrar = useCallback((texto: string, voltar?: () => void, efetivar?: () => void) => {
     // Um aviso novo efetiva o anterior: dois "desfazer" ao mesmo tempo confundiriam.
     if (pendente.current) fechar(true);
     const id = Date.now();
     pendente.current = { id, voltar, efetivar };
-    setAviso({ id, texto });
-    timer.current = setTimeout(() => fechar(true), DURACAO_MS);
+    setAviso({ id, texto, comDesfazer: !!voltar });
+    timer.current = setTimeout(() => fechar(true), voltar ? DURACAO_MS : 2500);
   }, [fechar]);
 
   const desfazer = useCallback(() => {
     const p = pendente.current;
     fechar(false);
-    p?.voltar();
+    p?.voltar?.();
   }, [fechar]);
 
   // Saiu da tela com um apagar pendente: efetiva (não deixa o apagar perdido no ar).
@@ -67,9 +68,11 @@ export function Snackbar({ estado }: { estado: EstadoDesfazer }) {
         style={[styles.barra, { backgroundColor: palette.surface, borderColor: palette.border, borderRadius: tokens.radii.md }]}
       >
         <Text variant="body" style={{ flex: 1 }} numberOfLines={2}>{estado.aviso.texto}</Text>
-        <Pressable onPress={estado.desfazer} hitSlop={10} accessibilityRole="button" accessibilityLabel="Desfazer" style={styles.botao}>
-          <Text variant="label" color={palette.primary}>DESFAZER</Text>
-        </Pressable>
+        {estado.aviso.comDesfazer ? (
+          <Pressable onPress={estado.desfazer} hitSlop={10} accessibilityRole="button" accessibilityLabel="Desfazer" style={styles.botao}>
+            <Text variant="label" color={palette.primary}>Desfazer</Text>
+          </Pressable>
+        ) : <View style={{ width: 10 }} />}
       </Animated.View>
     </View>
   );

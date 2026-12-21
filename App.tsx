@@ -1,6 +1,6 @@
 import { Abertura } from './src/components/abertura/Abertura';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, BackHandler, InteractionManager, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, InteractionManager, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
@@ -73,6 +73,7 @@ import { AvisoOta } from './src/components/AvisoOta';
 import { useAtualizacaoOta } from './src/lib/atualizacaoOta';
 import { atualizarWidgetEstado, atualizarWidgetsEstaticos } from './src/widgets/handler';
 import { aoIrPara, irPara, telaDoRef } from './src/lib/irPara';
+import Galeria from './src/screens/dev/Galeria';
 
 const MAILBOX_BADGE_POLL_MS = 45000;
 
@@ -106,6 +107,9 @@ async function acordarComIlha(p: Pairing): Promise<ResultadoAcordar> {
   return r;
 }
 
+/** 20/12: a galeria do sistema de design, só na prévia web (`?galeria`). */
+const GALERIA = Platform.OS === 'web' && typeof location !== 'undefined' && /[?&]galeria\b/.test(location.search);
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -119,7 +123,7 @@ export default function App() {
         <View style={{ flex: 1 }} onStartShouldSetResponderCapture={avisarToque} onMoveShouldSetResponderCapture={avisarToque}>
           <SafeAreaProvider>
             <ThemeProvider>
-              <AppInner />
+              {GALERIA ? <Galeria /> : <AppInner />}
             </ThemeProvider>
           </SafeAreaProvider>
         </View>

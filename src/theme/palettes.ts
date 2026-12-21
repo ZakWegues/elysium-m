@@ -77,6 +77,20 @@ export type Palette = {
   error: string;
   errorSoft: string;
   success: string;
+  /**
+   * 20/12 (sistema de design): cores com significado. O dourado (`primary`) fica só para a ação
+   * principal e o destaque; estado e seleção têm cor própria.
+   */
+  successSoft: string;
+  warning: string;
+  warningSoft: string;
+  info: string;
+  infoSoft: string;
+  /** Seleção neutra (chip de filtro ligado, segmento escolhido): não é dourado. */
+  selecao: string;
+  selecaoBorda: string;
+  /** Linha fina entre itens de lista. */
+  divisor: string;
   /** 29/10: as bolhas do chat de cada lado. */
   bolhaMinha: string;
   bolhaMinhaBorda: string;
@@ -231,6 +245,14 @@ export function comAlfa(hex: string, alfa: number): string {
   return `rgba(${r},${g},${b},${alfa})`;
 }
 
+/** As cores de estado no escuro (as mesmas em todas as famílias escuras). */
+const SEMANTICAS_ESCURO = {
+  successSoft: 'rgba(74,222,128,0.14)',
+  warning: '#F5B942', warningSoft: 'rgba(245,185,66,0.15)',
+  info: '#6CB6FF', infoSoft: 'rgba(108,182,255,0.15)',
+  divisor: 'rgba(255,255,255,0.07)',
+} as const;
+
 function build(name: ThemeName, familia: Familia): Palette {
   const { label, rotulo, face } = CORES[familia][name];
   const vidro = familia === 'glass';
@@ -248,6 +270,7 @@ function build(name: ThemeName, familia: Familia): Palette {
     // 09/11: branco sobre as primárias claras do Stark dava 2:1; o escuro passa de 6:1 nas três.
     onPrimary: '#0b0d14',
     error: '#FF6B6B', errorSoft: 'rgba(255,107,107,0.16)', success: '#4ADE80',
+    ...SEMANTICAS_ESCURO, selecao: 'rgba(255,255,255,0.10)', selecaoBorda: 'rgba(255,255,255,0.28)',
     bolhaMinha: comAlfa(face.primary, vidro ? 0.24 : 0.18), bolhaMinhaBorda: comAlfa(face.primary, 0.35),
     bolhaEla: vidro ? comAlfa(base, 0.44) : 'rgba(255,255,255,0.05)',
     bolhaElaBorda: stark ? comAlfa(face.primary, 0.18) : 'rgba(255,255,255,0.10)',
@@ -271,7 +294,7 @@ const names: ThemeName[] = ['elisio', 'crepusculo', 'mare', 'neon'];
  * vidro. A cor escolhida vira só o acento; o padrão é o dourado do planeta.
  */
 const ACENTO_BASICO: Record<ThemeName, { escuro: string; claro: string }> = {
-  elisio: { escuro: '#c9a25b', claro: '#9a7426' },
+  elisio: { escuro: '#c9a25b', claro: '#8a671d' },
   mare: { escuro: '#7fb0d8', claro: '#2f6f9f' },
   crepusculo: { escuro: '#e0a060', claro: '#b0601c' },
   neon: { escuro: '#ff6fb5', claro: '#c2307a' },
@@ -290,6 +313,8 @@ function basico(name: ThemeName, claro: boolean): Palette {
       text: '#1f1e1d', textMuted: '#6b6a66', textFaint: '#9a9893',
       onPrimary: '#ffffff', botaoForte: '#1f1e1d', onBotaoForte: '#ffffff',
       error: '#c93c3c', errorSoft: 'rgba(201,60,60,0.10)', success: '#2f8f50',
+      successSoft: 'rgba(47,143,80,0.12)', warning: '#a86500', warningSoft: 'rgba(168,101,0,0.12)', info: '#2f6f9f', infoSoft: 'rgba(47,111,159,0.12)',
+      selecao: 'rgba(0,0,0,0.06)', selecaoBorda: 'rgba(0,0,0,0.30)', divisor: 'rgba(0,0,0,0.07)',
       bolhaMinha: '#efede8', bolhaMinhaBorda: 'rgba(0,0,0,0)',
       bolhaEla: 'rgba(0,0,0,0)', bolhaElaBorda: 'rgba(0,0,0,0)',
       glassSurface: '#ffffff', glassSurfaceStrong: '#ffffff', glassBorder: 'rgba(0,0,0,0.08)',
@@ -307,6 +332,7 @@ function basico(name: ThemeName, claro: boolean): Palette {
     text: '#ececec', textMuted: '#a3a3a3', textFaint: '#737373',
     onPrimary: '#141414', botaoForte: '#f2f2f2', onBotaoForte: '#141414',
     error: '#ff6b6b', errorSoft: 'rgba(255,107,107,0.14)', success: '#4ade80',
+    ...SEMANTICAS_ESCURO, selecao: 'rgba(255,255,255,0.09)', selecaoBorda: 'rgba(255,255,255,0.30)',
     bolhaMinha: '#2f2f2f', bolhaMinhaBorda: 'rgba(0,0,0,0)',
     bolhaEla: 'rgba(0,0,0,0)', bolhaElaBorda: 'rgba(0,0,0,0)',
     glassSurface: '#212121', glassSurfaceStrong: '#262626', glassBorder: 'rgba(255,255,255,0.08)',
