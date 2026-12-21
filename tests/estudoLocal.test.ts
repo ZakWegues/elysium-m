@@ -8,7 +8,7 @@ const { RpcHttpError, callRpc } = vi.hoisted(() => ({
 vi.mock('../src/lib/rpc', () => ({ callRpc: (...a: unknown[]) => callRpc(...a), RpcHttpError }));
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { _zerarEstudo, carregarEstudo, definirSessao, escolherProva, estudoAgora, guardarRascunho, marcarLeitura, registrarSessao, responderCartao, sincronizarEstudo, type SessaoAtiva } from '../src/lib/estudoLocal';
+import { _zerarEstudo, carregarEstudo, definirSessao, escolherProva, estudoAgora, guardarOutraExplicacao, guardarRascunho, marcarLeitura, registrarSessao, responderCartao, sincronizarEstudo, type SessaoAtiva } from '../src/lib/estudoLocal';
 import {
   cartoesDeHoje, COPIA_VAZIA, copiaComCartao, copiaComSessao, corrigir, diaDe, distribuicao, fasesDe, MATERIAS, montar, PACOTE,
   porMateria, proximaFase, semana, temaDe, temaDoDia, temasFracos, TEMAS_ESTUDO, type SessaoFeita,
@@ -145,6 +145,13 @@ describe('guardar e subir', () => {
     callRpc.mockImplementation(async (_p: unknown, m: string) => { if (m === 'estudo.copia') return copia(); throw new RpcHttpError(m === 'estudo.registrar' ? 400 : 404, 'não'); });
     await responderCartao(pc, 'sumiu', true);
     expect(await fila()).toEqual([]);
+  });
+
+  it('a outra explicação guardada aqui não some quando a cópia do PC chega', async () => {
+    guardarOutraExplicacao('hist-idade-media', 'De outro jeito');
+    callRpc.mockResolvedValue(copia({ outras: { 'hist-brasil-colonia': 'Do PC' } }));
+    await sincronizarEstudo(pc);
+    expect(estudoAgora().copia.outras).toEqual({ 'hist-idade-media': 'De outro jeito', 'hist-brasil-colonia': 'Do PC' });
   });
 
   it('sessão pela metade, prova escolhida e rascunho sobrevivem a fechar o app', async () => {
