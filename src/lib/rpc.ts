@@ -92,6 +92,9 @@ export type RpcMethod =
   | 'escola.entrarNsa'
   | 'escola.sairNsa'
   | 'escola.enderecoNsa'
+  | 'estudo.copia'
+  | 'estudo.registrar'
+  | 'estudo.outraExplicacao'
   | 'estudo.status'
   | 'estudo.edital'
   | 'estudo.questoes'
@@ -786,6 +789,9 @@ export type RpcResults = {
   'escola.sairNsa': { ok: boolean };
   'escola.enderecoNsa': { endereco: string };
   'estudo.status': EstudoStatus;
+  'estudo.copia': CopiaEstudo;
+  'estudo.registrar': { ok: number; n: number; repetida: boolean };
+  'estudo.outraExplicacao': { texto: string };
   'estudo.edital': { materias: EstudoMateria[] };
   'estudo.questoes': { sessao: string; tipo: TipoSessaoEstudo; prova: ProvaEstudo; questoes: QuestaoEstudo[] };
   'estudo.responder': { ok: number; n: number; porMateria: { materia: string; ok: number; n: number }[]; errados: string[] };
@@ -1108,13 +1114,13 @@ export interface EscolaStatus {
 
 /** 20/12: aba Estudo (Fuvest, Enem, Provão Paulista). Mora no PC. */
 export type ProvaEstudo = 'fuvest' | 'enem' | 'provao';
-export type TipoSessaoEstudo = 'tema' | 'materia' | 'mini' | 'simulado' | 'erros';
+export type TipoSessaoEstudo = 'tema' | 'materia' | 'mini' | 'simulado' | 'erros' | 'matematica' | 'leitura';
 export interface BlocoEstudo { id: string; tipo: 'revisao' | 'fraco' | 'novo' | 'simulado' | 'erros' | 'redacao' | 'leitura'; titulo: string; detalhe: string; tema?: string; essencial: boolean; feito: boolean }
 export interface QuestaoEstudo { id: string; tema: string; materia: string; prova: ProvaEstudo; enunciado: string; alternativas: string[]; certa: number; explicacao: string }
 export interface EstudoMateria { id: string; nome: string; temas: { id: string; nome: string; ok: number; n: number; apostila: boolean }[] }
 export interface EstudoStatus {
   plano: BlocoEstudo[];
-  proxima: { dias: number; prova: string; fase: string } | null;
+  proxima: { dias: number; prova: string; fase: string; previsao?: boolean } | null;
   datas: { lista: { prova: string; fase: string; data: string }[]; fontes: string[]; em: number } | null;
   materias: { id: string; nome: string; ok: number; n: number }[];
   fracos: { tema: string; acc: number; n: number; nome: string; materia: string }[];
@@ -1124,6 +1130,20 @@ export interface EstudoStatus {
   redacoes: { em: number; prova: ProvaEstudo; nota: number; max: number; resumo: string }[];
   leituras: { ano: string; fontes: string[]; lista: { id: string; titulo: string; autor: string; lida: boolean }[] } | null;
   cartoesVencidos: number;
+}
+/** 21/12: o que o celular guarda para estudar sem o PC (o conteúdo vai dentro do app). */
+export interface CopiaEstudo {
+  dia: string;
+  plano: BlocoEstudo[];
+  temas: Record<string, { ok: number; n: number; em: number }>;
+  vistas: Record<string, number>;
+  erros: { id: string; tema: string; e: string; a: string[]; c: number; x: string }[];
+  cartoes: { id: string; frente: string; verso: string; caixa: number; proxima: string }[];
+  historico: EstudoStatus['historico'];
+  redacoes: EstudoStatus['redacoes'];
+  lidas: string[];
+  datas: { prova: string; fase: string; data: string; previsao?: boolean }[];
+  outras: Record<string, string>;
 }
 export interface CorrecaoRedacao { nota: number; max: number; criterios: { nome: string; nota: number; max: number; comentario: string }[]; melhorar: string[]; resumo: string }
 

@@ -67,7 +67,7 @@ export function Snackbar({ estado }: { estado: EstadoDesfazer }) {
         accessibilityLiveRegion="polite"
         style={[styles.barra, { backgroundColor: palette.surface, borderColor: palette.border, borderRadius: tokens.radii.md }]}
       >
-        <Text variant="body" style={{ flex: 1 }} numberOfLines={2}>{estado.aviso.texto}</Text>
+        <Text variant="body" style={{ flex: 1, paddingVertical: 8 }} numberOfLines={3}>{estado.aviso.texto}</Text>
         {estado.aviso.comDesfazer ? (
           <Pressable onPress={estado.desfazer} hitSlop={10} accessibilityRole="button" accessibilityLabel="Desfazer" style={styles.botao}>
             <Text variant="label" color={palette.primary}>Desfazer</Text>

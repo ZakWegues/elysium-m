@@ -281,6 +281,10 @@
       "destructive": false
     },
     {
+      "method": "estudo.copia",
+      "destructive": false
+    },
+    {
       "method": "estudo.datas",
       "destructive": false
     },
@@ -301,6 +305,10 @@
       "destructive": false
     },
     {
+      "method": "estudo.outraExplicacao",
+      "destructive": false
+    },
+    {
       "method": "estudo.planejar",
       "destructive": false
     },
@@ -310,6 +318,10 @@
     },
     {
       "method": "estudo.redacao",
+      "destructive": false
+    },
+    {
+      "method": "estudo.registrar",
       "destructive": false
     },
     {

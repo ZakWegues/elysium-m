@@ -410,6 +410,8 @@ function AppInner() {
     void import('./src/lib/hojeOffline').then((m) => m.sincronizarHoje(pairing)).catch(() => {});
     // 21/12: treino feito na academia sem o PC sobe sozinho, sem precisar abrir a tela.
     void import('./src/lib/academiaLocal').then((m) => m.sincronizarAcademia(pairing)).catch(() => {});
+    // 21/12: o mesmo para as questões e os cartões do Estudo.
+    void import('./src/lib/estudoLocal').then((m) => m.sincronizarEstudo(pairing)).catch(() => {});
     (async () => {
       const pending = await listQueue();
       if (cancelled || pending.length === 0) return;

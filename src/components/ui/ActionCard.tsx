@@ -35,7 +35,7 @@ export function ActionCard({ area, icone, titulo, detalhe, onPress, destaque, se
       )}
       <View style={{ flex: compacto ? undefined : 1, gap: 2, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{titulo}</Text>
+          <Text variant="bodyStrong" numberOfLines={2} style={{ flexShrink: 1 }}>{titulo}</Text>
           {selo ? <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: palette.primarySoft }}><Text variant="micro" color={palette.primary} style={{ fontWeight: '700' }}>{selo}</Text></View> : null}
         </View>
         {detalhe ? <Text variant="caption" numberOfLines={2}>{detalhe}</Text> : null}

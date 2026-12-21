@@ -11,7 +11,7 @@ import { Toque } from './Toque';
  * título, detalhe embaixo, valor à direita e o acessório (seta, switch, check ou nada).
  * `perigo` pinta de vermelho (zona de perigo). `divisor` põe a linha fina em cima.
  */
-export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenhum', ligado, onPress, onToggle, perigo, divisor, esquerda, direita }: {
+export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenhum', ligado, onPress, onToggle, perigo, divisor, esquerda, direita, linhas = 1 }: {
   icone?: keyof typeof Feather.glyphMap;
   area?: Area;
   titulo: string;
@@ -25,6 +25,8 @@ export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenh
   divisor?: boolean;
   esquerda?: ReactNode;
   direita?: ReactNode;
+  /** Quantas linhas o título pode ter (2 para título de vídeo ou de obra). */
+  linhas?: number;
 }) {
   const { palette } = useTheme();
   const a = area ? corDaArea(area, palette) : null;
@@ -38,7 +40,7 @@ export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenh
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <Text variant="body" color={perigo ? palette.error : palette.text} numberOfLines={1}>{titulo}</Text>
+        <Text variant="body" color={perigo ? palette.error : palette.text} numberOfLines={linhas}>{titulo}</Text>
         {detalhe ? <Text variant="caption" numberOfLines={2}>{detalhe}</Text> : null}
       </View>
       {valor ? <Text variant="caption" numberOfLines={1} style={{ maxWidth: '45%', textAlign: 'right' }}>{valor}</Text> : null}

@@ -62,7 +62,7 @@ describe('20/12: campo de número', () => {
  */
 const AINDA_COM_COPIA = new Set([
   'components/ComandosIa.tsx', 'components/FolhaCompartilhar.tsx', 'components/mesa/TocandoAgora.tsx',
-  'components/musica/Sugestoes.tsx', 'components/pc/PreviaTelaCheia.tsx', 'screens/EstudoScreen.tsx', 'screens/TarefasScreen.tsx',
+  'components/musica/Sugestoes.tsx', 'components/pc/PreviaTelaCheia.tsx', 'screens/TarefasScreen.tsx',
 ]);
 
 describe('20/12: sem componente local que imita os de ui/', () => {
