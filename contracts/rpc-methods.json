@@ -25,6 +25,14 @@
       "destructive": false
     },
     {
+      "method": "academia.guardarImagem",
+      "destructive": false
+    },
+    {
+      "method": "academia.imagem",
+      "destructive": false
+    },
+    {
       "method": "academia.importar",
       "destructive": false
     },

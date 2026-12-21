@@ -112,6 +112,8 @@ export type RpcMethod =
   | 'academia.editar'
   | 'academia.voltarFicha'
   | 'academia.importar'
+  | 'academia.imagem'
+  | 'academia.guardarImagem'
   | 'estudo.redacao'
   | 'estudo.leituras'
   | 'estudo.marcarLeitura'
@@ -643,6 +645,8 @@ export type EstadoAcademia = {
     ultimo: RegistroAcademia | null; recorde: number | null; hoje: RegistroAcademia[];
     /** 20/12 (PC 2.89+): descanso (s), carga sugerida e a carga de cada dia (gráfico). */
     descansoS?: number; sugestao?: number | null; historico?: { data: string; kg: number; reps: number }[];
+    /** 20/12 (PC 2.90+): como fazer — passos, músculos e o mapa do corpo (SVG); a imagem vem por `academia.imagem`. */
+    guia?: GuiaExercicio | null;
   })[];
   hoje: RegistroAcademia[];
   treinos: { id: string; nome: string; exercicios: number }[];
@@ -651,6 +655,7 @@ export type EstadoAcademia = {
   sessao?: SessaoAcademia | null;
   temFichaAnterior?: boolean;
 };
+export type GuiaExercicio = { id: string; nome: string; passos: string[]; primarios: string[]; secundarios: string[]; mapa: string };
 export type SessaoAcademia = { treinoId: string; nome: string; inicio: number; descansoAte?: number; descansoDe?: string };
 export type ResumoDoTreino = { treino: string; minutos: number; series: number; volume: number; exercicios: number; recordes: { exercicio: string; kg: number }[]; volumeAntes: number | null };
 export type PerfilCorpo = {
@@ -792,6 +797,8 @@ export type RpcResults = {
   'academia.editar': { frase: string; estado: EstadoAcademia };
   'academia.voltarFicha': EstadoAcademia;
   'academia.importar': { registros: number; treinos: number; estado: EstadoAcademia };
+  'academia.imagem': { mime: string; base64: string } | null;
+  'academia.guardarImagem': { ok: true };
   'corrida.marcar': { corrida: Corrida; painel: PainelCorpo };
   'corrida.delete': { ok: boolean; painel: PainelCorpo };
   'memory.sugestoes': { sugestoes: { id: string; text: string; createdAt: number }[] };

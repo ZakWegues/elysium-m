@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import Svg, { Polyline } from 'react-native-svg';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import Svg, { Polyline, SvgXml } from 'react-native-svg';
+import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import type { Pairing } from '../../lib/pairing';
-import { callRpc, type EstadoAcademia, type Exercicio, type RegistroAcademia } from '../../lib/rpc';
+import { callRpc, type EstadoAcademia, type Exercicio, type GuiaExercicio, type RegistroAcademia } from '../../lib/rpc';
 import { ilhasDosTimers } from '../../lib/ilha';
 import { errMessage } from '../../lib/errors';
 import { haptica } from '../../lib/haptica';
@@ -42,6 +42,33 @@ function Grafico({ h, cor }: { h?: { kg: number }[]; cor: string }) {
     <Svg width={larg + 4} height={alt + 4} viewBox={`-2 -2 ${larg + 4} ${alt + 4}`} accessibilityLabel={`Carga de ${kg(kgs[0])} a ${kg(kgs[kgs.length - 1])} kg`}>
       <Polyline points={pts} fill="none" stroke={cor} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />
     </Svg>
+  );
+}
+
+/** As imagens dos exercícios já buscadas no PC (id → data URI; null = não tem). Vive enquanto o app vive. */
+const imagens = new Map<string, string | null>();
+
+/** A imagem do exercício, se o PC tiver; senão o mapa dos músculos. */
+function Figura({ g, tam, cor }: { g: GuiaExercicio; tam: number; cor: string }) {
+  const img = imagens.get(g.id);
+  return img
+    ? <Image source={{ uri: img }} style={{ width: tam, height: tam, borderRadius: 10, backgroundColor: '#fff' }} resizeMode="cover" accessibilityLabel={g.nome} />
+    : <SvgXml xml={g.mapa} width={tam} height={tam * 0.97} color={cor} />;
+}
+
+/** Como fazer: a imagem (se houver), o mapa, os músculos e o passo a passo. */
+function Guia({ g, cores }: { g: GuiaExercicio; cores: { texto: string; muted: string; primaria: string; fundo: string } }) {
+  return (
+    <View style={[styles.guia, { backgroundColor: cores.fundo }]}>
+      <View style={[styles.linha, { justifyContent: 'center', gap: 12, flexWrap: 'wrap' }]}>
+        {imagens.get(g.id) ? <Figura g={g} tam={170} cor={cores.primaria} /> : null}
+        <SvgXml xml={g.mapa} width={160} height={155} color={cores.primaria} />
+      </View>
+      <Text variant="caption" color={cores.muted}>
+        <Text variant="caption" color={cores.primaria}>{g.primarios.join(', ')}</Text>{g.secundarios.length ? ` · também ${g.secundarios.join(', ')}` : ''}
+      </Text>
+      {g.passos.map((p, i) => <Text key={i} variant="body" color={cores.texto}>{i + 1}. {p}</Text>)}
+    </View>
   );
 }
 
@@ -85,12 +112,31 @@ export function Academia({ pairing }: { pairing: Pairing }) {
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [resumo, setResumo] = useState<string | null>(null);
   const [agora, setAgora] = useState(Date.now());
+  const [guiaAberto, setGuiaAberto] = useState<string | null>(null);
+  const [, setImagensVersao] = useState(0);
   /** Diferença do relógio do PC (o descanso e o cronômetro vêm de lá). */
   const dif = useRef(0);
 
   useEffect(() => {
     callRpc(pairing, 'academia.estado', {}, { timeoutMs: 15000 }).then(setEstado).catch((e) => setErro(errMessage(e)));
   }, [pairing]);
+
+  // As imagens que ainda não vieram (sem imagem no PC fica o mapa).
+  useEffect(() => {
+    const ids = [...new Set((estado?.exercicios ?? []).map((x) => x.guia?.id).filter((id): id is string => !!id && !imagens.has(id)))];
+    if (!ids.length) return;
+    let vivo = true;
+    (async () => {
+      for (const id of ids) {
+        imagens.set(id, null);
+        try {
+          const r = await callRpc(pairing, 'academia.imagem', { id }, { timeoutMs: 20000 });
+          if (r) { imagens.set(id, `data:${r.mime};base64,${r.base64}`); if (vivo) setImagensVersao((v) => v + 1); }
+        } catch { imagens.delete(id); }
+      }
+    })();
+    return () => { vivo = false; };
+  }, [estado, pairing]);
 
   const sessao = estado?.sessao ?? null;
   useEffect(() => {
@@ -313,7 +359,13 @@ export function Academia({ pairing }: { pairing: Pairing }) {
       </View>
       {estado.exercicios.map((x, k) => (
         <View key={`${x.nome}${k}`} style={[styles.ex, { borderTopColor: palette.border, borderTopWidth: k ? StyleSheet.hairlineWidth : 0 }]}>
-          <View style={[styles.linha, { justifyContent: 'space-between', alignItems: 'baseline' }]}>
+          <View style={[styles.linha, { justifyContent: 'space-between', alignItems: 'center' }]}>
+            {x.guia ? (
+              <Pressable onPress={() => setGuiaAberto(guiaAberto === x.guia!.id ? null : x.guia!.id)} accessibilityRole="button" accessibilityLabel={`Como fazer ${x.nome}`} accessibilityState={{ expanded: guiaAberto === x.guia.id }} hitSlop={4}
+                style={[styles.thumb, { backgroundColor: palette.primarySoft, borderColor: guiaAberto === x.guia.id ? palette.primary : 'transparent' }]}>
+                <Figura g={x.guia} tam={46} cor={palette.primary} />
+              </Pressable>
+            ) : null}
             <Text variant="body" style={{ flex: 1 }}>{x.nome}</Text>
             <Text variant="caption" color={palette.textMuted}>{x.aquecimento ? `${x.aquecimento} aquec. + ` : ''}{x.series}×{x.reps}{x.carga ? ` · ${x.carga}` : ''}</Text>
           </View>
@@ -322,6 +374,7 @@ export function Academia({ pairing }: { pairing: Pairing }) {
             {x.sugestao ? <Text variant="caption" color={palette.primary}>{` · tenta ${kg(x.sugestao)} kg`}</Text> : null}
           </Text>
           <Grafico h={x.historico} cor={palette.primary} />
+          {x.guia && guiaAberto === x.guia.id && <Guia g={x.guia} cores={{ texto: palette.text, muted: palette.textMuted, primaria: palette.primary, fundo: palette.primarySoft }} />}
           {sessao && <MarcarSerie key={`${x.nome}${x.hoje.length}`} x={x} cores={cores} aoMarcar={(n, k) => marcarSerie(x.nome, n, k)} />}
           {x.hoje.length > 0 && <View style={[styles.linha, { flexWrap: 'wrap', gap: 6 }]}>{x.hoje.map((r) => chip(r))}</View>}
         </View>
@@ -348,6 +401,8 @@ const styles = StyleSheet.create({
   campo: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
   enviar: { width: 46, alignItems: 'center', justifyContent: 'center' },
   ex: { gap: 3, paddingTop: 8 },
+  thumb: { width: 52, height: 52, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  guia: { gap: 8, padding: 12, borderRadius: 12, marginTop: 6 },
   sessao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 12, flexWrap: 'wrap' },
   resumo: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12 },
   serieCampo: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, minWidth: 52, fontSize: 14, textAlign: 'center' },
