@@ -22,7 +22,7 @@ import { comModelo, precoDe } from './planos';
 export type MetodoFila =
   | 'planos.marcar' | 'planos.removerItem' | 'planos.editarItem' | 'planos.editar' | 'planos.apagar' | 'planos.adicionarItem'
   | 'tarefas.concluir' | 'tarefas.reabrir' | 'tarefas.adiar' | 'tarefas.criar'
-  | 'habitos.marcar' | 'estudo.marcar'
+  | 'habitos.marcar' | 'estudo.marcar' | 'treinos.marcar'
   | 'listas.add' | 'listas.toggle' | 'listas.remove';
 export type Operacao = { id: string; metodo: MetodoFila; params: Record<string, unknown>; em: number };
 export type CopiaHoje = { painel: PainelHoje | null; planos: Plano[] | null; tarefas: Tarefa[] | null; listas: Lista[] | null; em: number };
@@ -99,6 +99,11 @@ export function aplicar(c: CopiaHoje, op: Operacao): CopiaHoje {
       const ph = c.painel?.paraHoje;
       if (!ph || a.dia !== diaDe(Date.now())) return c;
       return { ...c, painel: { ...c.painel!, paraHoje: { ...ph, estudo: ph.estudo.map((b) => (b.id === a.bloco ? { ...b, feito: a.feito !== false } : b)) } } };
+    }
+    case 'treinos.marcar': {
+      const t = c.painel?.paraHoje?.treino;
+      if (!t || t.id !== a.id || a.dia !== diaDe(Date.now())) return c;
+      return { ...c, painel: { ...c.painel!, paraHoje: { ...c.painel!.paraHoje!, treino: { ...t, feito: a.feito !== false } } } };
     }
     case 'listas.add': {
       const textos = String(a.texto).split(/\s*,\s*|\s+e\s+/).map((x) => x.trim()).filter(Boolean);
@@ -260,7 +265,7 @@ export async function mudarHoje(pairing: Pairing, metodo: MetodoFila, params: Re
   const em = Date.now();
   const extra: Record<string, unknown> = {};
   if (metodo === 'planos.adicionarItem' || metodo === 'tarefas.criar' || metodo === 'listas.add') extra.tempId = novoTmp();
-  if (metodo === 'habitos.marcar' || metodo === 'estudo.marcar') extra.dia = diaDe(em);
+  if (metodo === 'habitos.marcar' || metodo === 'estudo.marcar' || metodo === 'treinos.marcar') extra.dia = diaDe(em);
   if (metodo === 'planos.adicionarItem' && params.preco !== undefined && typeof params.preco !== 'number') { const n = precoDe(String(params.preco)); if (n !== null) extra.preco = n; }
   const op: Operacao = { id: novoTmp(), metodo, params: { ...params, ...extra }, em };
   fila = [...fila, op];

@@ -40,3 +40,13 @@ describe('Para hoje (Fase 3)', () => {
     expect(outro.painel!.paraHoje!.estudo[0].feito).toBe(false);
   });
 });
+
+describe('Academia no Para hoje (Fase 4)', () => {
+  it('treino marcado na fila; outro dia ou outro treino não muda', () => {
+    const c: CopiaHoje = { painel: { paraHoje: { etec: null, estudo: [], treino: { id: 'a', nome: 'Treino A', exercicios: 8, feito: false } } } as unknown as PainelHoje, planos: null, tarefas: null, listas: null, em: 1 };
+    const dia = diaDe(Date.now());
+    expect(aplicar(c, { id: 'o', metodo: 'treinos.marcar', params: { id: 'a', feito: true, dia }, em: Date.now() }).painel!.paraHoje!.treino!.feito).toBe(true);
+    expect(aplicar(c, { id: 'o', metodo: 'treinos.marcar', params: { id: 'b', feito: true, dia }, em: Date.now() }).painel!.paraHoje!.treino!.feito).toBe(false);
+    expect(aplicar(c, { id: 'o', metodo: 'treinos.marcar', params: { id: 'a', feito: true, dia: '2020-01-01' }, em: 0 }).painel!.paraHoje!.treino!.feito).toBe(false);
+  });
+});

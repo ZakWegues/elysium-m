@@ -99,6 +99,11 @@ export type RpcMethod =
   | 'estudo.apostila'
   | 'estudo.videos'
   | 'estudo.marcar'
+  | 'academia.estado'
+  | 'academia.registrar'
+  | 'academia.apagar'
+  | 'academia.ficha'
+  | 'academia.salvarFicha'
   | 'estudo.redacao'
   | 'estudo.leituras'
   | 'estudo.marcarLeitura'
@@ -609,7 +614,7 @@ export type PainelHoje = {
   /** Fase 23 (lido no celular desde 20/10): novidades do dia (IA, cinema, em alta). `null` = buscando/sem rede. */
   novidades?: { tema: string; topicos: string[] }[] | null;
   /** 20/12 (PC 2.87+): o plano ETEC (os prazos saem da cópia dos planos) e os blocos do estudo do dia. */
-  paraHoje?: { etec: { plano: string } | null; estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[] };
+  paraHoje?: { etec: { plano: string } | null; estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[]; /** 20/12 (PC 2.88+): o treino da vez. */ treino?: { id: string; nome: string; exercicios: number; feito: boolean } | null };
 };
 
 export type Revisao = {
@@ -622,6 +627,15 @@ export type Revisao = {
 /** Treino, nutrição e corrida (fase 18). Dados pessoais: moram no PC. */
 export type Exercicio = { nome: string; tipo: 'composto' | 'isolador'; aquecimento: number; series: number; reps: string; carga?: string; obs?: string };
 export type Treino = { id: string; nome: string; exercicios: Exercicio[]; ordem: number };
+/** 20/12 (Fase 4): uma linha da academia ("supino 4×10 com 40"). */
+export type RegistroAcademia = { id: string; data: string; treinoId?: string; exercicio: string; series: number; reps: number; kg?: number; em: number };
+export type EstadoAcademia = {
+  vez: { treino: Treino; feitoHoje: boolean; proximo: string | null } | null;
+  exercicios: (Exercicio & { ultimo: RegistroAcademia | null; recorde: number | null; hoje: RegistroAcademia[] })[];
+  hoje: RegistroAcademia[];
+  treinos: { id: string; nome: string; exercicios: number }[];
+  treinosNoMes: number;
+};
 export type PerfilCorpo = {
   sexo?: 'masculino' | 'feminino'; idade?: number; alturaCm?: number; pesoKg?: number;
   atividade: 'sedentario' | 'leve' | 'moderado' | 'ativo' | 'muito';
@@ -747,7 +761,12 @@ export type RpcResults = {
   'treinos.save': { treino: Treino };
   'treinos.importar': { treinos: Treino[] };
   'treinos.delete': { ok: boolean };
-  'treinos.marcar': { treino: Treino; painel: PainelCorpo };
+  'treinos.marcar': { treino: Treino | null; painel: PainelCorpo; ignorado?: boolean };
+  'academia.estado': EstadoAcademia;
+  'academia.registrar': { registros: RegistroAcademia[]; recordes: { exercicio: string; kg: number; antes: number }[]; marcou?: string; frase: string; estado: EstadoAcademia };
+  'academia.apagar': EstadoAcademia;
+  'academia.ficha': { treinos: { nome: string; exercicios: Exercicio[] }[] };
+  'academia.salvarFicha': EstadoAcademia;
   'corrida.marcar': { corrida: Corrida; painel: PainelCorpo };
   'corrida.delete': { ok: boolean; painel: PainelCorpo };
   'memory.sugestoes': { sugestoes: { id: string; text: string; createdAt: number }[] };

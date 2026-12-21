@@ -8,6 +8,7 @@ import { Pairing } from '../lib/pairing';
 import { callRpc, Clima, Habito, Notado, PainelHoje, Plano, Revisao, Tarefa } from '../lib/rpc';
 import { CartaoClima, MiniPlayer, type MusicaAgora } from '../components/hoje/CartoesAgora';
 import { CartaoEscola } from '../components/hoje/CartaoEscola';
+import { Academia } from '../components/hoje/Academia';
 import { useMidiaDoCelular } from '../lib/midiaCelular';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
@@ -66,6 +67,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
   const [planoAberto, setPlanoAberto] = useState<Plano | null>(null);
   const [criando, setCriando] = useState(false);
   const [revisao, setRevisao] = useState<Revisao | null>(null);
+  const [academiaAberta, setAcademiaAberta] = useState(false);
   // 02/12 (o dono: "volta àquela simplicidade, com o mini player à esquerda e o clima à direita").
   const [clima, setClima] = useState<Clima | null>(null);
   const [musicaPc, setMusicaPc] = useState<MusicaAgora | null>(null);
@@ -161,6 +163,12 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
     catch (e) { Alert.alert('Não deu para marcar', errMessage(e)); }
   }
 
+  async function marcarTreino(id: string, feito: boolean) {
+    if (feito) { void haptica.sucesso(); estourarNoToque(); } else void haptica.medio();
+    try { await mudarHoje(pairing, 'treinos.marcar', { id, feito }); }
+    catch (e) { Alert.alert('Não deu para marcar', errMessage(e)); }
+  }
+
   async function dispensar(n: Notado) {
     setNotados((ns) => ns.filter((x) => x.id !== n.id));
     try { await callRpc(pairing, 'presenca.dispensar', { id: n.id }); } catch { /* volta no próximo */ }
@@ -181,6 +189,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
   const planoEtec = painel?.paraHoje?.etec ? planos?.find((p) => p.id === painel.paraHoje!.etec!.plano) : undefined;
   const prazosEtec = planoEtec ? prazosDoDia(planoEtec.itens) : [];
   const blocosEstudo = painel?.paraHoje?.estudo ?? [];
+  const treinoDia = painel?.paraHoje?.treino ?? null;
   const fimDeSemana = [0, 6].includes(new Date().getDay());
 
   return (
@@ -254,7 +263,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         {painel && (
           <View style={{ gap: 8 }}>
             <Text variant="label" color={palette.textMuted}>Para hoje</Text>
-            {hoje.length === 0 && habitos.length === 0 && painel.timers.length === 0 && prazosEtec.length === 0 && blocosEstudo.length === 0 && (
+            {hoje.length === 0 && habitos.length === 0 && painel.timers.length === 0 && prazosEtec.length === 0 && blocosEstudo.length === 0 && !treinoDia && (
               <Text variant="body" color={palette.textMuted}>Nada marcado para hoje.</Text>
             )}
             {painel.timers.map((t) => (
@@ -301,6 +310,19 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                 </Pressable>
               </Animated.View>
             ))}
+            {treinoDia && <Text variant="caption" color={palette.textMuted} style={styles.sub}>Academia</Text>}
+            {treinoDia && (
+              <Animated.View layout={LinearTransition} style={styles.tarefa}>
+                <Pressable onPress={() => void marcarTreino(treinoDia.id, !treinoDia.feito)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: treinoDia.feito }} accessibilityLabel={treinoDia.nome}
+                  style={[styles.check, { borderColor: treinoDia.feito ? palette.primary : palette.textMuted, backgroundColor: treinoDia.feito ? palette.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }]}>
+                  {treinoDia.feito && <Feather name="check" size={14} color={palette.onPrimary} />}
+                </Pressable>
+                <Pressable onPress={() => setAcademiaAberta(true)} style={{ flex: 1 }} accessibilityRole="button" accessibilityHint="Abre a Academia">
+                  <Text variant="body" color={treinoDia.feito ? palette.textMuted : palette.text} style={treinoDia.feito ? { textDecorationLine: 'line-through' } : undefined}>{treinoDia.nome}</Text>
+                  <Text variant="caption" color={palette.textMuted}>{treinoDia.exercicios} exercício{treinoDia.exercicios === 1 ? '' : 's'} · anotar e ver a última vez</Text>
+                </Pressable>
+              </Animated.View>
+            )}
             {habitos.length > 0 && (
               <View style={[styles.linha, { flexWrap: 'wrap', gap: 8, paddingTop: 4 }]}>
                 {habitos.map((h) => (
@@ -362,6 +384,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
           <View style={[styles.linha, { flexWrap: 'wrap', gap: 10, justifyContent: 'center', paddingTop: 4 }]}>
             <Rodape icone="check-square" rotulo={`Todas as tarefas${semPrazo ? ` (${semPrazo} sem data)` : ''}`} onPress={() => setTarefasAbertas(true)} />
             {onAbrirRotinas && <Rodape icone="repeat" rotulo="Automações" onPress={onAbrirRotinas} />}
+            {!treinoDia && <Rodape icone="activity" rotulo="Academia" onPress={() => setAcademiaAberta(true)} />}
             {fimDeSemana && <Rodape icone="calendar" rotulo="Sua semana" onPress={() => { void callRpc(pairing, 'hoje.revisao').then(setRevisao).catch((e) => Alert.alert('Não consegui', errMessage(e))); }} />}
           </View>
         )}
@@ -369,6 +392,9 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
 
       <GlassModal title="Novo plano" visible={criando} onClose={() => setCriando(false)}>
         {criando && <NovoPlano pairing={pairing} aoCriarLocal={(p) => { setCriando(false); setPlanoAberto(p); }} aoCriar={(ps, msg) => { setCriando(false); void sincronizarHoje(pairing); const novo = ps[0]; if (novo) setPlanoAberto(novo); if (msg) Alert.alert('Pronto', msg); }} />}
+      </GlassModal>
+      <GlassModal title="Academia" visible={academiaAberta} onClose={() => { setAcademiaAberta(false); void sincronizarHoje(pairing); }}>
+        {academiaAberta && <Academia pairing={pairing} />}
       </GlassModal>
       <GlassModal title="Sua semana" visible={revisao !== null} onClose={() => setRevisao(null)}>
         {revisao && <Text variant="body" style={{ lineHeight: 22 }}>{revisao.texto}</Text>}

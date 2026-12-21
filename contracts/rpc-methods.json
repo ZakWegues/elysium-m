@@ -1,6 +1,26 @@
 {
   "metodos": [
     {
+      "method": "academia.apagar",
+      "destructive": false
+    },
+    {
+      "method": "academia.estado",
+      "destructive": false
+    },
+    {
+      "method": "academia.ficha",
+      "destructive": false
+    },
+    {
+      "method": "academia.registrar",
+      "destructive": false
+    },
+    {
+      "method": "academia.salvarFicha",
+      "destructive": false
+    },
+    {
       "method": "acompanhamento.abrir",
       "destructive": false
     },
