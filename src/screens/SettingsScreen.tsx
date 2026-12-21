@@ -898,7 +898,7 @@ function VozSection() {
 
 const CATEGORY_LABEL: Record<PushCategory, string> = {
   reminder: 'Lembretes',
-  anomaly: 'Alertas do PC',
+  anomaly: 'Saúde do PC',
   mailbox: 'Caixa de recados',
   pc: 'ELYSIUM fechou ou PC desligou',
 };

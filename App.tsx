@@ -72,7 +72,7 @@ import { Aba, abasMontadas, mesmasAbas } from './src/lib/abas';
 import { AvisoOta } from './src/components/AvisoOta';
 import { useAtualizacaoOta } from './src/lib/atualizacaoOta';
 import { atualizarWidgetEstado, atualizarWidgetsEstaticos } from './src/widgets/handler';
-import { aoIrPara } from './src/lib/irPara';
+import { aoIrPara, irPara, telaDoRef } from './src/lib/irPara';
 
 const MAILBOX_BADGE_POLL_MS = 45000;
 
@@ -182,6 +182,16 @@ function AppInner() {
       }
       // 23/11: "Abrir YouTube" — o toque abre o app ou a música.
       const refDeAbrir = (c.data as { ref?: unknown } | null)?.ref;
+      // 20/12: aviso do PC que leva a uma página ("ir:pc/armazenamento" no disco cheio).
+      const pagina = telaDoRef(refDeAbrir);
+      if (pagina) {
+        const chave = `${r.notification.request.identifier}:${r.notification.date}`;
+        if (respostaTratada.current === chave) return;
+        respostaTratada.current = chave;
+        N.clearLastNotificationResponseAsync().catch(() => {});
+        irPara(pagina);
+        return;
+      }
       const alvo = alvoDoRef(refDeAbrir);
       if (alvo) {
         const chave = `${r.notification.request.identifier}:${r.notification.date}`;

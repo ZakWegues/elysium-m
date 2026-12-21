@@ -77,6 +77,13 @@ async function modulo(): Promise<Notifications | null> {
           importance: N.AndroidImportance.HIGH,
           vibrationPattern: [0, 200, 120, 200],
         });
+        // 20/12: os avisos de saúde do PC (disco, memória, conexão) num canal só deles — dá para
+        // silenciar no Android sem calar os lembretes.
+        await N.setNotificationChannelAsync('saude-pc', {
+          name: 'Saúde do PC',
+          description: 'Pouco espaço no disco, memória cheia, PC fora do alcance.',
+          importance: N.AndroidImportance.DEFAULT,
+        });
       }
       // 31/10: "Responder" direto da notificação (padrão do WhatsApp). O texto abre o Chat e
       // vai para a Ely com a notificação como contexto (App.tsx). API em JS, sem APK novo.
