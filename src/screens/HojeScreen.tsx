@@ -24,7 +24,7 @@ import SincroniaDoHoje from '../components/SincroniaDoHoje';
 import { linhaDoTotal, MODELOS, ROTULO_MODELO } from '../lib/planos';
 import type { ModeloPlano } from '../lib/rpc';
 import { atrasada, quandoTarefa } from '../lib/tarefasUi';
-import { ehHoje, iconeDoNotado, TIPOS_DE_PLANO } from '../lib/hojeNova';
+import { ehHoje, iconeDoNotado, prazosDoDia, TIPOS_DE_PLANO } from '../lib/hojeNova';
 
 /**
  * Hoje (repaginada em 01/12). O dono: "tem coisa que não faz sentido — bolota no canto, textão,
@@ -40,10 +40,12 @@ import { ehHoje, iconeDoNotado, TIPOS_DE_PLANO } from '../lib/hojeNova';
  * Atualizar = puxar a tela para baixo. Os avisos técnicos do PC moram nos Ajustes.
  */
 
-export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, onResponder, onAbrirRotinas, onPedir, onAbrirPlayer, onAbrirClima }: {
+export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, onResponder, onAbrirRotinas, onPedir, onAbrirPlayer, onAbrirClima, onAbrirEstudo }: {
   pairing: Pairing; pedidoTarefas?: number; pedidoPlano?: { id: string; n: number } | null; onResponder?: (pergunta: string) => void; onAbrirRotinas?: () => void; onPedir?: (texto: string) => void;
   /** 02/12: a linha do topo abre o player de música e a página de clima. */
   onAbrirPlayer?: () => void; onAbrirClima?: () => void;
+  /** 20/12: tocar num bloco do estudo do dia leva à aba Estudo. */
+  onAbrirEstudo?: () => void;
 }) {
   const { palette, tokens } = useTheme();
   const folgaDaBarra = useFolgaDaBarra();
@@ -147,6 +149,18 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
     catch (e) { Alert.alert('Não deu para concluir', errMessage(e)); }
   }
 
+  // 20/12 (Fase 3): prazo da ETEC e bloco do estudo marcados aqui, com ou sem internet.
+  async function marcarEtec(plano: string, item: string, feito: boolean) {
+    if (feito) { void haptica.sucesso(); estourarNoToque(); } else void haptica.medio();
+    try { await mudarHoje(pairing, 'planos.marcar', { plano, item, feito }); }
+    catch (e) { Alert.alert('Não deu para marcar', errMessage(e)); }
+  }
+  async function marcarBloco(bloco: string, feito: boolean) {
+    if (feito) { void haptica.sucesso(); estourarNoToque(); } else void haptica.medio();
+    try { await mudarHoje(pairing, 'estudo.marcar', { bloco, feito }); }
+    catch (e) { Alert.alert('Não deu para marcar', errMessage(e)); }
+  }
+
   async function dispensar(n: Notado) {
     setNotados((ns) => ns.filter((x) => x.id !== n.id));
     try { await callRpc(pairing, 'presenca.dispensar', { id: n.id }); } catch { /* volta no próximo */ }
@@ -164,6 +178,9 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
   const hoje = (painel?.tarefas ?? []).filter((t) => !t.feita && t.prazo && (ehHoje(t.prazo) || atrasada(t)));
   const habitos = (painel?.habitos ?? []).filter((h) => h.valeHoje);
   const semPrazo = (painel?.tarefas ?? []).filter((t) => !t.feita && !t.prazo).length;
+  const planoEtec = painel?.paraHoje?.etec ? planos?.find((p) => p.id === painel.paraHoje!.etec!.plano) : undefined;
+  const prazosEtec = planoEtec ? prazosDoDia(planoEtec.itens) : [];
+  const blocosEstudo = painel?.paraHoje?.estudo ?? [];
   const fimDeSemana = [0, 6].includes(new Date().getDay());
 
   return (
@@ -237,7 +254,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         {painel && (
           <View style={{ gap: 8 }}>
             <Text variant="label" color={palette.textMuted}>Para hoje</Text>
-            {hoje.length === 0 && habitos.length === 0 && painel.timers.length === 0 && (
+            {hoje.length === 0 && habitos.length === 0 && painel.timers.length === 0 && prazosEtec.length === 0 && blocosEstudo.length === 0 && (
               <Text variant="body" color={palette.textMuted}>Nada marcado para hoje.</Text>
             )}
             {painel.timers.map((t) => (
@@ -254,6 +271,34 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                   <Text variant="body">{t.texto}</Text>
                   <Text variant="caption" color={atrasada(t) ? palette.error : palette.textMuted}>{quandoTarefa(t.prazo!, t.semHora)}</Text>
                 </View>
+              </Animated.View>
+            ))}
+            {prazosEtec.length > 0 && <Text variant="caption" color={palette.textMuted} style={styles.sub}>ETEC</Text>}
+            {planoEtec && prazosEtec.map((i) => {
+              const atras = !i.feito && i.prazo! < Date.now();
+              return (
+                <Animated.View key={i.id} layout={LinearTransition} style={styles.tarefa}>
+                  <Pressable onPress={() => void marcarEtec(planoEtec.id, i.id, !i.feito)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: i.feito }} accessibilityLabel={i.titulo}
+                    style={[styles.check, { borderColor: i.feito ? palette.primary : atras ? palette.error : palette.textMuted, backgroundColor: i.feito ? palette.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }]}>
+                    {i.feito && <Feather name="check" size={14} color={palette.onPrimary} />}
+                  </Pressable>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="body" color={i.feito ? palette.textMuted : palette.text} style={i.feito ? { textDecorationLine: 'line-through' } : undefined}>{i.titulo}</Text>
+                    <Text variant="caption" color={atras ? palette.error : palette.textMuted}>{i.secao ? `${i.secao} · ` : ''}{atras ? 'atrasada · ' : ''}{quandoTarefa(i.prazo!)}</Text>
+                  </View>
+                </Animated.View>
+              );
+            })}
+            {blocosEstudo.length > 0 && <Text variant="caption" color={palette.textMuted} style={styles.sub}>Estudo</Text>}
+            {blocosEstudo.map((b) => (
+              <Animated.View key={b.id} layout={LinearTransition} style={styles.tarefa}>
+                <Pressable onPress={() => void marcarBloco(b.id, !b.feito)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: b.feito }} accessibilityLabel={b.titulo}
+                  style={[styles.check, { borderColor: b.feito ? palette.primary : palette.textMuted, backgroundColor: b.feito ? palette.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }]}>
+                  {b.feito && <Feather name="check" size={14} color={palette.onPrimary} />}
+                </Pressable>
+                <Pressable onPress={() => onAbrirEstudo?.()} style={{ flex: 1 }} accessibilityRole="button" accessibilityHint="Abre a aba Estudo">
+                  <Text variant="body" color={b.feito ? palette.textMuted : palette.text} style={b.feito ? { textDecorationLine: 'line-through' } : undefined}>{b.titulo}</Text>
+                </Pressable>
               </Animated.View>
             ))}
             {habitos.length > 0 && (
@@ -431,6 +476,7 @@ const styles = StyleSheet.create({
   acao: { alignSelf: 'flex-start', paddingHorizontal: 14, minHeight: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   tarefa: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   check: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5 },
+  sub: { textTransform: 'uppercase', letterSpacing: 1, paddingTop: 4 },
   habito: { paddingHorizontal: 12, minHeight: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   plano: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: StyleSheet.hairlineWidth },
   trilho: { height: 4, borderRadius: 2, overflow: 'hidden' },

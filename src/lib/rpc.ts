@@ -608,6 +608,8 @@ export type PainelHoje = {
   ocultos?: string[];
   /** Fase 23 (lido no celular desde 20/10): novidades do dia (IA, cinema, em alta). `null` = buscando/sem rede. */
   novidades?: { tema: string; topicos: string[] }[] | null;
+  /** 20/12 (PC 2.87+): o plano ETEC (os prazos saem da cópia dos planos) e os blocos do estudo do dia. */
+  paraHoje?: { etec: { plano: string } | null; estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[] };
 };
 
 export type Revisao = {

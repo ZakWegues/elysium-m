@@ -1,5 +1,5 @@
 import type Feather from '@expo/vector-icons/Feather';
-import type { Notado, PainelHoje } from './rpc';
+import type { ItemPlano, Notado, PainelHoje } from './rpc';
 
 /** 01/12 — os pedaços puros da Hoje repaginada (testáveis). */
 
@@ -12,6 +12,21 @@ export function climaCurto(c: NonNullable<PainelHoje['clima']>): string {
 /** O instante cai hoje (relógio do celular)? Pura. */
 export function ehHoje(ms: number, agora = Date.now()): boolean {
   return new Date(ms).toDateString() === new Date(agora).toDateString();
+}
+
+/**
+ * 20/12 (Fase 3): os prazos do plano ETEC que valem hoje — atrasados (até uma semana), de hoje e de
+ * amanhã; o que foi marcado hoje continua, riscado. O mesmo corte do PC (`prazosParaHoje`), mas sobre
+ * a cópia dos planos, para marcar sem internet. Pura.
+ */
+export function prazosDoDia(itens: ItemPlano[], agora = Date.now()): ItemPlano[] {
+  const d = new Date(agora);
+  const inicio = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const DIA = 86_400_000;
+  return itens
+    .filter((i) => i.prazo !== undefined && i.prazo >= inicio - 7 * DIA && i.prazo < inicio + 2 * DIA && (!i.feito || (i.feitoEm ?? 0) >= inicio))
+    .sort((a, b) => a.prazo! - b.prazo!)
+    .slice(0, 6);
 }
 
 export function iconeDoNotado(t: Notado['tipo']): keyof typeof Feather.glyphMap {

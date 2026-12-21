@@ -22,7 +22,7 @@ import { comModelo, precoDe } from './planos';
 export type MetodoFila =
   | 'planos.marcar' | 'planos.removerItem' | 'planos.editarItem' | 'planos.editar' | 'planos.apagar' | 'planos.adicionarItem'
   | 'tarefas.concluir' | 'tarefas.reabrir' | 'tarefas.adiar' | 'tarefas.criar'
-  | 'habitos.marcar'
+  | 'habitos.marcar' | 'estudo.marcar'
   | 'listas.add' | 'listas.toggle' | 'listas.remove';
 export type Operacao = { id: string; metodo: MetodoFila; params: Record<string, unknown>; em: number };
 export type CopiaHoje = { painel: PainelHoje | null; planos: Plano[] | null; tarefas: Tarefa[] | null; listas: Lista[] | null; em: number };
@@ -62,7 +62,7 @@ export function aplicar(c: CopiaHoje, op: Operacao): CopiaHoje {
   const noItem = (f: (i: ItemPlano) => ItemPlano | null) =>
     ({ ...c, planos: naLista(c.planos, a.plano, (p) => ({ ...p, itens: p.itens.flatMap((i) => (i.id === a.item ? (f(i) ? [f(i)!] : []) : [i])) })) });
   switch (op.metodo) {
-    case 'planos.marcar': return noItem((i) => ({ ...i, feito: a.feito !== false }));
+    case 'planos.marcar': return noItem((i) => { const n: ItemPlano = { ...i, feito: a.feito !== false }; if (n.feito) n.feitoEm = op.em; else delete n.feitoEm; return n; });
     case 'planos.removerItem': return noItem(() => null);
     case 'planos.editarItem': return noItem((i) => {
       const n: ItemPlano = { ...i };
@@ -95,6 +95,11 @@ export function aplicar(c: CopiaHoje, op: Operacao): CopiaHoje {
     case 'habitos.marcar': return {
       ...c, painel: c.painel && { ...c.painel, habitos: c.painel.habitos.map((h) => (h.id === a.id && a.dia === diaDe(Date.now()) ? { ...h, feitoHoje: a.feito !== false } : h)) },
     };
+    case 'estudo.marcar': {
+      const ph = c.painel?.paraHoje;
+      if (!ph || a.dia !== diaDe(Date.now())) return c;
+      return { ...c, painel: { ...c.painel!, paraHoje: { ...ph, estudo: ph.estudo.map((b) => (b.id === a.bloco ? { ...b, feito: a.feito !== false } : b)) } } };
+    }
     case 'listas.add': {
       const textos = String(a.texto).split(/\s*,\s*|\s+e\s+/).map((x) => x.trim()).filter(Boolean);
       const alvo = String(a.lista ?? 'compras').toLowerCase();
@@ -255,7 +260,7 @@ export async function mudarHoje(pairing: Pairing, metodo: MetodoFila, params: Re
   const em = Date.now();
   const extra: Record<string, unknown> = {};
   if (metodo === 'planos.adicionarItem' || metodo === 'tarefas.criar' || metodo === 'listas.add') extra.tempId = novoTmp();
-  if (metodo === 'habitos.marcar') extra.dia = diaDe(em);
+  if (metodo === 'habitos.marcar' || metodo === 'estudo.marcar') extra.dia = diaDe(em);
   if (metodo === 'planos.adicionarItem' && params.preco !== undefined && typeof params.preco !== 'number') { const n = precoDe(String(params.preco)); if (n !== null) extra.preco = n; }
   const op: Operacao = { id: novoTmp(), metodo, params: { ...params, ...extra }, em };
   fila = [...fila, op];
