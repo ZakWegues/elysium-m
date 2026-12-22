@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
@@ -59,6 +59,10 @@ export function ConfirmDialog({ visivel, titulo, texto, confirmar, onConfirmar, 
   visivel: boolean; titulo: string; texto?: string; confirmar: string; onConfirmar: () => void; onCancelar: () => void; cancelar?: string; perigo?: boolean;
 }) {
   const { palette } = useTheme();
+  // Enquanto a folha desce, segura o último texto: quem chama já limpou o dele.
+  const [ultimo, setUltimo] = useState({ titulo, texto, confirmar, perigo });
+  if (visivel && (ultimo.titulo !== titulo || ultimo.texto !== texto || ultimo.confirmar !== confirmar || ultimo.perigo !== perigo)) setUltimo({ titulo, texto, confirmar, perigo });
+  if (!visivel) ({ titulo, texto, confirmar, perigo } = ultimo);
   return (
     <Sheet visivel={visivel} onFechar={onCancelar} titulo={titulo}>
       {texto ? <Text variant="body" color={palette.textMuted} style={{ paddingHorizontal: 4, marginBottom: 16 }}>{texto}</Text> : null}
