@@ -69,6 +69,9 @@ export type RpcMethod =
   | 'cerebro.status'
   | 'cerebro.medir'
   | 'aoVivo.testar'
+  | 'aoVivo.instrucoes'
+  | 'aoVivo.ferramenta'
+  | 'aoVivo.resposta'
   | 'ui.gerar'
   | 'hoje.painel'
   | 'habitos.list'
@@ -772,6 +775,9 @@ export type RpcResults = {
   'cerebro.status': { usos: Record<string, { ok: number; falhas: number }>; fora: { modelo: string; motivo: string; ate: number }[]; ranking: Record<string, { ms: number | null; ferramentas?: boolean }> };
   'cerebro.medir': { medidas: { elo: string; ms: number | null; ferramentas: boolean; erro?: string }[] };
   /** 10/12: bancada do Gemini Live no PC. */
+  'aoVivo.instrucoes': { sistema: string; ferramentas: { name: string; description: string; parameters?: object }[] };
+  'aoVivo.ferramenta': { resultado: string; pergunta?: boolean; abrir?: unknown };
+  'aoVivo.resposta': { resultado: string | null };
   'aoVivo.testar': { ok: boolean; modelo?: string; msSetup?: number; msPrimeiroAudio?: number; transcricao?: string; erro?: string };
   /** 22/10: gera uma tela inteligente sob pedido (bancada; o chat usa o frame `ui` do stream). */
   'ui.gerar': { tela: { programa: string; tentativas: number; ms: number; provedor: string; modelo: string | null; declaracoes: number } | null; registro: unknown[] };

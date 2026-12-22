@@ -4,6 +4,7 @@ import type { Pairing } from './pairing';
 import { chavePorPc } from './pcAtivo';
 import { callRpc, RpcHttpError, type CopiaAcademia, type ResumoDoTreino, type Treino, type TreinoFeito } from './rpc';
 import { limparPreferencias, type PreferenciasAcademia } from './academiaExtras';
+import { agendarDescanso } from './sinais';
 import { copiaComTreino, type TreinoAtivo } from './treinoAtivo';
 
 /**
@@ -185,20 +186,13 @@ export function trocarCopia(c: CopiaAcademia): void {
   avisar();
 }
 
-/** Aviso do fim do descanso (toca com o app fechado). */
+/** O sinal do fim do descanso (sinais.ts): o nativo toca na hora, com o app aberto ou fechado. */
 async function avisoDoDescanso(a: TreinoAtivo | null): Promise<void> {
-  try {
-    const N = await import('expo-notifications');
-    await N.cancelScheduledNotificationAsync('descanso-academia').catch(() => {});
-    if (!a?.descansoAte || a.descansoAte < Date.now() + 3000) return;
-    const proximo = a.exercicios.find((e) => e.series.some((s) => !s.feita));
-    await N.scheduleNotificationAsync({
-      identifier: 'descanso-academia',
-      content: { title: 'Descanso acabou', body: proximo ? `Próxima série: ${proximo.nome}` : 'Bora para a próxima.', sound: 'default', data: { ref: 'ir:academia' } },
-      trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: new Date(a.descansoAte), channelId: 'elysium-entregas' } as never,
-    });
-  } catch { /* sem o módulo (prévia web) */ }
+  const proximo = a?.exercicios.find((e) => e.series.some((s) => !s.feita));
+  await agendarDescanso(a?.descansoAte ?? null, proximo ? `Próxima série: ${proximo.nome}` : 'Bora para a próxima.');
 }
+/** Trocou o som ou a vibração no meio de um descanso. */
+export function reagendarDescanso(): void { if (ativo?.descansoAte) void avisoDoDescanso(ativo); }
 
 /** Só para testes. */
 export function _zerarAcademia(): void { copia = null; ativo = null; fila = []; estado = 'pronto'; chaveCarregada = ''; encerrados = []; revNoPc = -1; pareado = null; clearTimeout(empurrao); avisar(); }

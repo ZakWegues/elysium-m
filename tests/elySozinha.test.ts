@@ -158,3 +158,50 @@ describe('21/12: o Gemini mais novo', () => {
     expect(melhorGemini(['gemma-4'])).toBeUndefined();
   });
 });
+
+describe('ao vivo mexendo no PC (22/12)', async () => {
+  const { criarFerramentasDoAoVivo } = await import('../src/lib/liveGemini');
+  const montar = (r: { resultado: string; pergunta?: boolean; abrir?: unknown }, sim: string | null = 'Feito.') => {
+    const mandadas: any[] = [], pedidos: any[] = [], respostas: string[] = [], abertos: unknown[] = [];
+    const f = criarFerramentasDoAoVivo({
+      ferramenta: async (nome, args, ouvido) => { pedidos.push({ nome, args, ouvido }); return r; },
+      resposta: async (o) => { respostas.push(o); return sim; },
+      mandar: (j) => mandadas.push(JSON.parse(j)), abrir: (a) => abertos.push(a), fazendo: () => {},
+    });
+    return { f, mandadas, pedidos, respostas, abertos };
+  };
+  it('roda no PC com o que ele falou e devolve o resultado', async () => {
+    const t = montar({ resultado: 'Pronto.', abrir: { rotulo: 'x' } });
+    await t.f.falou('digita bom dia');
+    await t.f.pediu([{ id: '1', name: 'digitar_no_pc', args: { texto: 'bom dia' } }]);
+    expect(t.pedidos).toEqual([{ nome: 'digitar_no_pc', args: { texto: 'bom dia' }, ouvido: 'digita bom dia' }]);
+    expect(t.mandadas[0].toolResponse.functionResponses).toEqual([{ id: '1', name: 'digitar_no_pc', response: { result: 'Pronto.' } }]);
+    expect(t.abertos).toHaveLength(1);
+    expect(t.respostas).toEqual([]);
+  });
+  it('pergunta: quem confirma é a fala dele, e só uma vez', async () => {
+    const t = montar({ resultado: 'Confirma?', pergunta: true });
+    await t.f.pediu([{ name: 'fechar_programa' }]);
+    await t.f.falou('sim');
+    expect(t.respostas).toEqual(['sim']);
+    expect(t.mandadas[1].clientContent.turns[0].parts[0].text).toContain('Feito.');
+    await t.f.falou('sim');
+    expect(t.respostas).toHaveLength(1);
+  });
+  it('o modelo repetiu o pedido junto com o "sim": leva o resultado, sem rodar de novo', async () => {
+    const t = montar({ resultado: 'Confirma?', pergunta: true });
+    await t.f.pediu([{ name: 'fechar_programa' }]);
+    const fala = t.f.falou('sim');
+    await t.f.pediu([{ id: '2', name: 'fechar_programa' }]);
+    await fala;
+    expect(t.pedidos).toHaveLength(1);
+    expect(t.mandadas).toHaveLength(2);
+    expect(t.mandadas[1].toolResponse.functionResponses[0].response.result).toBe('Feito.');
+  });
+  it('o PC caiu no meio: diz que não conseguiu', async () => {
+    const mandadas: any[] = [];
+    const f = criarFerramentasDoAoVivo({ ferramenta: async () => { throw new Error('sem conexão'); }, resposta: async () => null, mandar: (j) => mandadas.push(JSON.parse(j)), abrir: () => {}, fazendo: () => {} });
+    await f.pediu([{ name: 'volume' }]);
+    expect(mandadas[0].toolResponse.functionResponses[0].response.result).toContain('Não consegui');
+  });
+});

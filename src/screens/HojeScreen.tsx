@@ -10,7 +10,7 @@ import { Pairing } from '../lib/pairing';
 import { callRpc, Clima, Habito, Notado, PainelHoje, Plano, Revisao, Tarefa } from '../lib/rpc';
 import { CartaoClima, MiniPlayer, type MusicaAgora } from '../components/hoje/CartoesAgora';
 import { CartaoEscola } from '../components/hoje/CartaoEscola';
-import { TreinoRodando } from '../components/hoje/TreinoRodando';
+import { CartaoAcademia } from '../components/hoje/CartaoAcademia';
 import { useMidiaDoCelular } from '../lib/midiaCelular';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
@@ -27,6 +27,7 @@ import SincroniaDoHoje from '../components/SincroniaDoHoje';
 import { linhaDoTotal, MODELOS, ROTULO_MODELO } from '../lib/planos';
 import type { ModeloPlano } from '../lib/rpc';
 import { atrasada, quandoTarefa } from '../lib/tarefasUi';
+import { useAcademia } from '../lib/academiaLocal';
 import { ehHoje, iconeDoNotado, prazosDoDia, TIPOS_DE_PLANO } from '../lib/hojeNova';
 
 /**
@@ -53,6 +54,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
   onAbrirAcademia?: () => void;
 }) {
   const { palette, tokens } = useTheme();
+  const { ativo } = useAcademia();
   const folgaDaBarra = useFolgaDaBarra();
   const folgaTopo = useFolgaDoTopo();
   const aoRolar = useRolagemDaBarra();
@@ -205,7 +207,6 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         contentContainerStyle={{ padding: tokens.spacing.lg, paddingTop: folgaTopo, gap: tokens.spacing.lg, paddingBottom: Math.max(120, tokens.spacing.lg + folgaDaBarra) }}
         refreshControl={<RefreshControl refreshing={atualizando} onRefresh={puxar} tintColor={palette.primary} colors={[palette.primary]} />}
       >
-        <TreinoRodando pairing={pairing} onAbrir={() => onAbrirAcademia?.()} />
         {!painel && !erro && <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />}
         {/* 13/12: PC fora não é erro vermelho — o Hoje mora no PC e volta com ele. */}
         {erro && !painel && !listaPlanos?.length && (
@@ -235,6 +236,8 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
             <CartaoClima c={clima} onAbrir={() => onAbrirClima?.()} />
           </View>
         )}
+        {/* 22/12: a Academia toda num bloco, na largura da linha de cima (também sem a cópia do Hoje, se há treino rodando). */}
+        {(painel || ativo) && <CartaoAcademia pairing={pairing} treino={treinoDia} onAbrir={() => onAbrirAcademia?.()} onMarcar={(id, feito) => void marcarTreino(id, feito)} />}
 
         {/* O que a Ely notou */}
         {notados.length > 0 && (
@@ -267,7 +270,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         {painel && (
           <View style={{ gap: 8 }}>
             <SectionHeader titulo="Para hoje" />
-            {hoje.length === 0 && habitos.length === 0 && painel.timers.length === 0 && prazosEtec.length === 0 && blocosEstudo.length === 0 && !treinoDia && (
+            {hoje.length === 0 && habitos.length === 0 && painel.timers.length === 0 && prazosEtec.length === 0 && blocosEstudo.length === 0 && (
               <Text variant="body" color={palette.textMuted}>Nada marcado para hoje.</Text>
             )}
             {painel.timers.map((t) => (
@@ -314,19 +317,6 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                 </Pressable>
               </Animated.View>
             ))}
-            {treinoDia && <Text variant="label" color={palette.textMuted} style={styles.sub}>Academia</Text>}
-            {treinoDia && (
-              <Animated.View layout={LinearTransition} style={styles.tarefa}>
-                <Pressable onPress={() => void marcarTreino(treinoDia.id, !treinoDia.feito)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: treinoDia.feito }} accessibilityLabel={treinoDia.nome}
-                  style={[styles.check, { borderColor: treinoDia.feito ? palette.primary : palette.textMuted, backgroundColor: treinoDia.feito ? palette.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }]}>
-                  {treinoDia.feito && <Feather name="check" size={14} color={palette.onPrimary} />}
-                </Pressable>
-                <Pressable onPress={() => onAbrirAcademia?.()} style={{ flex: 1 }} accessibilityRole="button" accessibilityHint="Abre a Academia">
-                  <Text variant="body" color={treinoDia.feito ? palette.textMuted : palette.text} style={treinoDia.feito ? { textDecorationLine: 'line-through' } : undefined}>{treinoDia.nome}</Text>
-                  <Text variant="caption" color={palette.textMuted}>{treinoDia.exercicios} exercício{treinoDia.exercicios === 1 ? '' : 's'} · tocar para treinar</Text>
-                </Pressable>
-              </Animated.View>
-            )}
             {habitos.length > 0 && (
               <View style={[styles.linha, { flexWrap: 'wrap', gap: 8, paddingTop: 4 }]}>
                 {habitos.map((h) => (

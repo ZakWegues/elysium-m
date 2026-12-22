@@ -5,6 +5,7 @@ import type { Pairing } from '../../lib/pairing';
 import type { CopiaAcademia, SerieFeita, TipoSerie } from '../../lib/rpc';
 import { lerNumero, mostrarNumero, passar } from '../../lib/numeros';
 import { haptica } from '../../lib/haptica';
+import { bateuRecorde, sinalDaSerie } from '../../lib/sinais';
 import {
   adicionarSerie, alternarFeita, anteriorDoExercicio, copiarAnterior, editarSerie, relogio, removerSerie, trocarTipo,
   type TreinoAtivo,
@@ -79,10 +80,10 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
       </View>
 
       <View style={styles.linha}>
-        <Text variant="overline" style={styles.cSerie}>Série</Text>
-        <Text variant="overline" style={styles.cAntCab}>Anterior</Text>
-        <Text variant="overline" style={styles.cNum}>Kg</Text>
-        <Text variant="overline" style={styles.cNum}>Reps</Text>
+        <Text variant="overline" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.cSerie}>Série</Text>
+        <Text variant="overline" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.cAntCab}>Anterior</Text>
+        <Text variant="overline" numberOfLines={1} style={styles.cNum}>Kg</Text>
+        <Text variant="overline" numberOfLines={1} style={styles.cNum}>Reps</Text>
         <View style={styles.cOk}><Feather name="check" size={14} color={palette.textMuted} /></View>
       </View>
 
@@ -132,7 +133,10 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
                 onPress={() => {
                   const r = alternarFeita(a, ex, i, ant, Date.now());
                   if (!r) { onPedirReps(); return; }
-                  if (!s.feita) void haptica.sucesso(); else void haptica.leve();
+                  if (!s.feita) {
+                    void haptica.sucesso();
+                    if (modo === 'ativo') sinalDaSerie(bateuRecorde(r, ex, i, copia));
+                  } else void haptica.leve();
                   setFoco(null);
                   mudar(() => (modo === 'editar' ? { ...r, descansoAte: a.descansoAte, descansoTotal: a.descansoTotal, ultimaSerieEm: a.ultimaSerieEm } : r));
                 }}
@@ -188,7 +192,7 @@ const styles = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
   linhaSerie: { minHeight: 48, borderRadius: 10 },
   centro: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
-  cSerie: { width: 34, textAlign: 'center' },
+  cSerie: { width: 40, textAlign: 'center' },
   cAnt: { flex: 1, minWidth: 64, justifyContent: 'center', minHeight: 44 },
   cAntCab: { flex: 1, minWidth: 64 },
   cNum: { width: 66, textAlign: 'center' },

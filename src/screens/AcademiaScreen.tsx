@@ -28,6 +28,7 @@ import {
   StatTile, Text, TextField, useDesfazer, type OpcaoDaFolha,
 } from '../components/ui';
 import { CartaoExercicio, type Foco } from '../components/academia/CartaoExercicio';
+import { SomEVibracao } from '../components/academia/SomEVibracao';
 import { MusicaDoTreino } from '../components/academia/MusicaDoTreino';
 import { FichaNova } from '../components/academia/FichaNova';
 import { EditarFicha } from '../components/academia/EditarFicha';
@@ -75,6 +76,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
   const [anilhas, setAnilhas] = useState<{ nome: string; kg: number; usar: (kg: number) => void } | null>(null);
   const [foco, setFoco] = useState<Foco>(null);
   const [agora, setAgora] = useState(Date.now());
+  const [sinaisAbertos, setSinaisAbertos] = useState(false);
   const [esqueceuVisto, setEsqueceuVisto] = useState(false);
   const toast = useDesfazer();
   const avisouFimDescanso = useRef<number | null>(null);
@@ -102,11 +104,10 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
     const id = setInterval(() => setAgora(Date.now()), 1000);
     return () => clearInterval(id);
   }, [visible, tela.t]);
-  // Fim do descanso com a tela aberta: vibra uma vez.
+  // Fim do descanso com a tela aberta: a barra sai (o som e a vibração são do sinal nativo, sinais.ts).
   useEffect(() => {
     if (ativo?.descansoAte && agora >= ativo.descansoAte && avisouFimDescanso.current !== ativo.descansoAte) {
       avisouFimDescanso.current = ativo.descansoAte;
-      void haptica.sucesso();
       definirAtivo({ ...ativo, descansoAte: null, descansoTotal: 0 });
     }
   }, [agora, ativo]);
@@ -205,6 +206,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
     ...(copia ? [{ rotulo: 'Editar a ficha', icone: 'edit-3' as const, detalhe: 'Ordem, séries, exercícios e treinos', onPress: () => editarFicha(copia?.vez ?? null) }] : []),
     { rotulo: 'Trocar a ficha', icone: 'camera', detalhe: 'Foto ou texto; precisa do PC', onPress: () => setTela({ t: 'ficha' }) },
     ...(copia?.temFichaAnterior ? [{ rotulo: 'Voltar a ficha anterior', icone: 'rotate-ccw' as const, onPress: () => setConfirma({ titulo: 'Voltar a ficha anterior?', texto: 'A atual vira a "anterior": dá para trocar de novo.', confirmar: 'Voltar', perigo: false, ok: () => { void callRpc(pairing, 'academia.voltarFicha', {}, { timeoutMs: 15000 }).then(() => sincronizarAcademia(pairing)).catch((e) => toast.mostrar(erroDe('voltar a ficha', errMessage(e)))); } }) }] : []),
+    { rotulo: 'Som e vibração', icone: 'volume-2', detalhe: 'Fim do descanso, série e recorde', onPress: () => setSinaisAbertos(true) },
     { rotulo: 'Importar histórico (CSV)', icone: 'upload', onPress: () => void importar() },
   ] });
 
@@ -254,7 +256,10 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
     const resta = ativo.descansoAte ? Math.max(0, ativo.descansoAte - agora) : 0;
     corpo = (
       <>
-        {topo(ativo.nome, { icone: 'chevron-down', rotulo: 'Minimizar o treino', onPress: onClose }, <Button title="Terminar" size="p" onPress={terminar} />)}
+        {topo(ativo.nome, { icone: 'chevron-down', rotulo: 'Minimizar o treino', onPress: onClose }, <>
+          <IconButton icone="volume-2" rotulo="Som e vibração do treino" onPress={() => setSinaisAbertos(true)} />
+          <Button title="Terminar" size="p" onPress={terminar} />
+        </>)}
         <View style={[styles.faixa, { borderBottomColor: palette.divisor }]}>
           <StatTile valor={relogio(agora - ativo.inicio)} rotulo="Duração" />
           <StatTile valor={volume ? kgTxt(volume) : '0 kg'} rotulo="Volume" />
@@ -446,6 +451,10 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
 
       <Biblioteca pairing={pairing} copia={copia} visivel={!!escolher} titulo={escolher?.titulo ?? ''} fora={escolher?.fora ?? []} onFechar={() => setEscolher(null)}
         onEscolher={(n) => { const e = escolher; setEscolher(null); e?.ok(n); }} />
+
+      <Sheet visivel={sinaisAbertos} onFechar={() => setSinaisAbertos(false)} titulo="Som e vibração">
+        <SomEVibracao />
+      </Sheet>
 
       <Sheet visivel={!!musculos} onFechar={() => setMusculos(null)} titulo={musculos === 'semana' ? 'Séries na semana' : 'Séries desta ficha'}>
         <View style={{ gap: tokens.spacing.sm }}>

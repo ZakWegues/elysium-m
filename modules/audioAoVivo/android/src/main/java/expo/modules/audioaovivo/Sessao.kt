@@ -41,6 +41,10 @@ import java.util.concurrent.TimeUnit
  *  - o motivo da queda vai legível para o JS ("a chave foi recusada", "cota do Gemini"…);
  *  - setup recusado com a busca do Google ligada: tenta de novo uma vez sem ela;
  *  - **pausar**: para de mandar o microfone e silencia a Ely sem fechar a sessão.
+ *
+ * 22/12 (o dono: "não tá deixando eu pedir para escrever alguma coisa no meu PC"): com `ferramentas`
+ * (as declarações que o PC manda), a sessão pede ações por `toolCall`. Aqui só passa adiante: o JS
+ * roda no PC e devolve a mensagem pronta por `mandar`.
  */
 class Sessao(
   private val audio: AudioManager,
@@ -48,8 +52,11 @@ class Sessao(
   private val modelo: String,
   private val sistema: String,
   private val voz: String,
+  /** As declarações das ferramentas do PC em JSON; vazio = sem PC, com a busca do Google. */
+  private val ferramentas: String,
   private val aoEstado: (String, String) -> Unit,
   private val aoFalar: (String, String, Boolean) -> Unit,
+  private val aoPedir: (String) -> Unit,
 ) {
   @Volatile var mudo = false
   @Volatile var pausada = false
@@ -148,7 +155,9 @@ class Sessao(
       .put("outputAudioTranscription", JSONObject())
       .put("sessionResumption", JSONObject().apply { handle?.let { put("handle", it) } })
       .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
-    if (comBusca) s.put("tools", JSONArray().put(JSONObject().put("googleSearch", JSONObject())))
+    val doPc = runCatching { JSONArray(ferramentas) }.getOrNull()?.takeIf { it.length() > 0 }
+    if (doPc != null) s.put("tools", JSONArray().put(JSONObject().put("functionDeclarations", doPc)))
+    else if (comBusca) s.put("tools", JSONArray().put(JSONObject().put("googleSearch", JSONObject())))
     return JSONObject().put("setup", s).toString()
   }
 
@@ -189,6 +198,12 @@ class Sessao(
       }
       return
     }
+    j.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.let { pedidos ->
+      // A fala dele sai antes do pedido: é por ela que o PC decide o que pode.
+      if (ouvido.isNotEmpty()) { aoFalar("eu", ouvido.toString(), true); ouvido.setLength(0) }
+      aoPedir(pedidos.toString())
+      return
+    }
     val sc = j.optJSONObject("serverContent") ?: return
     sc.optJSONObject("inputTranscription")?.optString("text")?.let { if (it.isNotEmpty()) { ouvido.append(it); aoFalar("eu", ouvido.toString(), false) } }
     sc.optJSONObject("outputTranscription")?.optString("text")?.let { if (it.isNotEmpty()) { dito.append(it); aoFalar("ely", dito.toString(), false) } }
@@ -211,6 +226,9 @@ class Sessao(
       if (!pausada) aoEstado("ouvindo", "")
     }
   }
+
+  /** Uma mensagem pronta do JS (a resposta de uma ferramenta ou um recado). */
+  fun mandar(json: String): Boolean = pronta && ws?.send(json) == true
 
   /** Pausar: o microfone para de mandar e a Ely para de falar; a sessão continua aberta. */
   fun pausar(p: Boolean) {

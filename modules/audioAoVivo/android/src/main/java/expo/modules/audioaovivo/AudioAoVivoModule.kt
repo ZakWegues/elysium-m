@@ -17,18 +17,18 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class AudioAoVivoModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("AudioAoVivo")
-    Events("estado", "fala", "controle")
+    Events("estado", "fala", "controle", "pedido")
 
     OnCreate {
       AoVivoServico.ouvinte = { evento, dados -> sendEvent(evento, dados) }
     }
 
-    Function("iniciar") { chave: String, modelo: String, sistema: String, voz: String, modoIlha: String? ->
+    Function("iniciar") { chave: String, modelo: String, sistema: String, voz: String, modoIlha: String?, ferramentas: String? ->
       val ctx = appContext.reactContext ?: throw IllegalStateException("sem contexto")
       AoVivoServico.ouvinte = { evento, dados -> sendEvent(evento, dados) }
       val i = Intent(ctx, AoVivoServico::class.java).setAction(AoVivoServico.INICIAR)
         .putExtra("chave", chave).putExtra("modelo", modelo).putExtra("sistema", sistema).putExtra("voz", voz)
-        .putExtra("modoIlha", modoIlha ?: "auto")
+        .putExtra("modoIlha", modoIlha ?: "auto").putExtra("ferramentas", ferramentas ?: "")
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i)
     }
 
@@ -43,6 +43,9 @@ class AudioAoVivoModule : Module() {
     Function("mudo") { mudo: Boolean -> AoVivoServico.sessao?.mudo = mudo }
 
     Function("pausar") { pausar: Boolean -> AoVivoServico.sessao?.pausar(pausar) }
+
+    /** 22/12: a resposta de uma ferramenta (ou um recado) para a sessão. */
+    Function("mandar") { json: String -> AoVivoServico.sessao?.mandar(json) ?: false }
 
     Function("ativo") { AoVivoServico.sessao != null }
 

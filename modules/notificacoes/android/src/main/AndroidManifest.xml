@@ -2,6 +2,11 @@
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <!-- 07/12: a Live Update do Android 16+ (notificação promovida, vai para o topo/a ilha). -->
   <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+  <!-- 22/12: o fim do descanso na hora certa, com o app fechado (Sinal.kt). -->
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
   <application>
     <service
       android:name="expo.modules.notificacoes.Escuta"
@@ -26,6 +31,7 @@
     </receiver>
     <!-- 07/12: os botões da ilha (Hyper Island), os alarmes dos lembretes e o pedido da bolha (Ilha.kt). -->
     <receiver android:name="expo.modules.notificacoes.IlhaReceptor" android:exported="false" />
+    <receiver android:name="expo.modules.notificacoes.SinalReceptor" android:exported="false" />
     <!-- 07/12: os blocos da Central de Controle (Blocos.kt). -->
     <service
       android:name="expo.modules.notificacoes.BlocoFalar"

@@ -17,7 +17,7 @@ export function Miniatura({ pairing, guia, lado = 44 }: { pairing: Pairing; guia
   return (
     <View style={{ width: lado, height: lado, borderRadius: 10, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: img ? '#fff' : palette.surface3 }}>
       {img ? <Image source={{ uri: img }} style={{ width: lado, height: lado }} resizeMode="contain" />
-        : guia?.mapa ? <SvgXml xml={guia.mapa} width={lado - 4} height={lado - 5} color={corDaArea('academia', palette).cor} />
+        : guia?.mapa ? <SvgXml xml={guia.mapa} width={lado - 4} height={lado - 5} color={corDaArea('musculo', palette).cor} />
           : <Feather name="activity" size={18} color={palette.textMuted} />}
     </View>
   );

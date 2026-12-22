@@ -11,7 +11,7 @@ import { Button, NumberField, Text, Toque } from '../ui';
  */
 function Barra({ m }: { m: SeriesDoMusculo }) {
   const { palette } = useTheme();
-  const cor = m.estado === 'abaixo' ? corDaArea('academia', palette).cor : m.estado === 'acima' ? palette.warning : palette.success;
+  const cor = m.estado === 'abaixo' ? corDaArea('musculo', palette).cor : m.estado === 'acima' ? palette.warning : palette.success;
   const max = Math.max(m.alvo[1], m.series), p = (n: number) => `${(n / max) * 100}%` as const;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessible

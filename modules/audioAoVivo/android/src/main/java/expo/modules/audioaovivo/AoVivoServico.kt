@@ -108,7 +108,7 @@ class AoVivoServico : Service() {
     // Os avisos de uma sessão velha (trocada por outra) não podem derrubar a nova.
     lateinit var nova: Sessao
     val minha = { sessao === nova || sessao == null }
-    nova = Sessao(audio, i.getStringExtra("chave") ?: "", i.getStringExtra("modelo") ?: "", i.getStringExtra("sistema") ?: "", i.getStringExtra("voz") ?: "Kore",
+    nova = Sessao(audio, i.getStringExtra("chave") ?: "", i.getStringExtra("modelo") ?: "", i.getStringExtra("sistema") ?: "", i.getStringExtra("voz") ?: "Kore", i.getStringExtra("ferramentas") ?: "",
       aoEstado = { e, detalhe ->
         principal.post {
           if (!minha()) return@post
@@ -126,6 +126,7 @@ class AoVivoServico : Service() {
           notificar(fim)
         }
       },
+      aoPedir = { pedidos -> principal.post { if (sessao === nova) ouvinte?.invoke("pedido", mapOf("pedidos" to pedidos)) } },
     )
     sessao = nova
     nova.iniciar()

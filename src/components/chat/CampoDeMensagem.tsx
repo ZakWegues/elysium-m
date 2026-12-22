@@ -54,8 +54,7 @@ export const CampoDeMensagem = forwardRef<TextInput, {
         style={[fonte, styles.campo, { height: altura, color: palette.text, paddingRight: cartao ? 40 : 16 }]}
         value={valor}
         onChangeText={(t) => { if (!t) setAberto(false); aoMudar(t); }}
-        placeholder={placeholder}
-        placeholderTextColor={palette.textMuted}
+        accessibilityLabel={placeholder}
         multiline
         textAlignVertical="top"
         // Uma linha: Enter envia. Cresceu (ou aberto): Enter pula linha, e o botão envia.
@@ -65,6 +64,11 @@ export const CampoDeMensagem = forwardRef<TextInput, {
         maxLength={max}
         scrollEnabled={altura < medida + PADDING_DO_CAMPO * 2}
       />
+      {/* 22/12: a dica do próprio campo quebrava em duas linhas (é um campo de várias) e aparecia cortada. */}
+      {!valor ? (
+        <RNText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants"
+          style={[fonte, styles.dica, { color: palette.textMuted }]}>{placeholder}</RNText>
+      ) : null}
       {cartao ? (
         <Pressable onPress={() => { haptica.leve(); setAberto((v) => !v); }} hitSlop={8} style={styles.abrir}
           accessibilityRole="button" accessibilityLabel={aberto ? 'Diminuir o campo' : 'Aumentar o campo'}>
@@ -85,6 +89,7 @@ const styles = StyleSheet.create({
   caixa: { borderWidth: 1, overflow: 'hidden' },
   lado: { position: 'absolute', bottom: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
   campo: { paddingVertical: PADDING_DO_CAMPO, paddingLeft: 16, margin: 0 },
+  dica: { position: 'absolute', left: 16, right: 10, top: PADDING_DO_CAMPO },
   espelho: { position: 'absolute', left: 16, top: 0, opacity: 0 },
   abrir: { position: 'absolute', right: 6, top: 6, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   sobra: { position: 'absolute', right: 12, bottom: 6, fontSize: 11 },

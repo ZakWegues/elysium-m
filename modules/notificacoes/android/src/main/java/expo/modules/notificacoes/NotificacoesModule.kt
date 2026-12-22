@@ -78,6 +78,17 @@ class NotificacoesModule : Module() {
     Function("ilhaDiagnostico") { Ilha.diagnostico(contexto) }
     /** O modo (auto/hyperbridge/simples/desligado) também vale para o pedido da bolha, que é nativo. */
     Function("ilhaModo") { modo: String -> contexto.getSharedPreferences("elysium_ilha", Context.MODE_PRIVATE).edit().putString("modo", modo).apply() }
+    /** 22/12: o mesmo, de qualquer app (a música da Academia). */
+    Function("tocandoEmQualquerApp") { Midia.ler(contexto, true) }
+    Function("controlarQualquerApp") { op: String -> Midia.controlar(contexto, op, true) }
+
+    // ── 22/12: som e vibração do treino (Sinal.kt) ────────────────────────────
+    Function("sinalSom") { nome: String, volume: Double -> Sinal.som(contexto, nome, volume.toFloat()) }
+    Function("sinalVibrar") { ritmo: String, forca: Double -> Sinal.vibrar(contexto, ritmo, forca.toFloat()) }
+    Function("sinalAgendar") { dados: Map<String, Any?> -> Sinal.agendar(contexto, org.json.JSONObject(dados)) }
+    Function("sinalCancelar") { Sinal.cancelar(contexto) }
+    Function("sinalLimparAviso") { Sinal.limparAviso(contexto) }
+
     /** A chave dos atalhos (a do widget) para o bloco "Falar com a Ely". */
     Function("guardarChaveDosAtalhos") { chave: String -> Ilha.guardarChave(contexto, chave) }
   }

@@ -1327,13 +1327,15 @@ export default function ChatScreen({
   // no fundo, as falas que chegam nesse meio-tempo entram na conversa e a queda diz o motivo.
   const [aoVivo, setAoVivo] = useState<EstadoAoVivo | null>(null);
   const [aoVivoMudo, setAoVivoMudo] = useState(false);
+  const [aoVivoFazendo, setAoVivoFazendo] = useState<string | null>(null);
   const controleAoVivoRef = useRef<ControleAoVivo | null>(null);
   async function ligarAoVivo(): Promise<boolean> {
     if (!(await aoVivoDisponivel())) return false;
     setAoVivo('conectando');
     setAoVivoMudo(false);
+    setAoVivoFazendo(null);
     try {
-      controleAoVivoRef.current = await iniciarAoVivo({
+      controleAoVivoRef.current = await iniciarAoVivo(pairing, {
         estado: (e, detalhe) => {
           if (e !== 'fim' && e !== 'erro') { setAoVivo(e); return; }
           controleAoVivoRef.current = null;
@@ -1345,6 +1347,7 @@ export default function ChatScreen({
         fala: (quem, texto, fim) => {
           if (fim && texto.trim()) setMessages((prev) => [...prev, { id: `${quem}-${Date.now()}`, from: quem === 'eu' ? 'me' : 'reply', text: texto.trim(), ts: Date.now(), voz: quem === 'eu' }]);
         },
+        fazendo: (nome) => setAoVivoFazendo(nome ? nome.replace(/_/g, ' ') : null),
         controle: (c) => { setAoVivoMudo(c.mudo); setAoVivo((a) => (a ? (c.pausado ? 'pausado' : a === 'pausado' ? 'ouvindo' : a) : a)); },
       }, 'Kore', modoDaIlha() === 'desligado' ? 'simples' : modoDaIlha());
       haptica.medio();
@@ -1631,7 +1634,7 @@ export default function ChatScreen({
           <Feather name={aoVivo === 'falando' ? 'volume-2' : aoVivo === 'conectando' || aoVivo === 'retomando' ? 'loader' : aoVivo === 'pausado' ? 'pause' : aoVivoMudo ? 'mic-off' : 'mic'} size={15} color={palette.primary} />
           <Text variant="caption" color={palette.primary} style={{ flex: 1 }}>
             {aoVivo === 'conectando' ? 'Ligando o ao vivo…' : aoVivo === 'retomando' ? 'Reconectando…' : aoVivo === 'pausado' ? 'Ao vivo pausado'
-              : aoVivoMudo ? 'Ao vivo · microfone mudo' : aoVivo === 'falando' ? 'Ao vivo · pode falar por cima' : 'Ao vivo · pode falar'}
+              : aoVivoFazendo ? `No PC: ${aoVivoFazendo.replace(/_/g, ' ')}…` : aoVivoMudo ? 'Ao vivo · microfone mudo' : aoVivo === 'falando' ? 'Ao vivo · pode falar por cima' : 'Ao vivo · pode falar'}
           </Text>
           <Pressable onPress={silenciarAoVivo} hitSlop={10} accessibilityLabel={aoVivoMudo ? 'Ativar o microfone' : 'Silenciar o microfone'}>
             <Feather name={aoVivoMudo ? 'mic' : 'mic-off'} size={16} color={palette.primary} />

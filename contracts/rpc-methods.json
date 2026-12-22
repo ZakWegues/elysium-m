@@ -97,6 +97,18 @@
       "destructive": false
     },
     {
+      "method": "aoVivo.ferramenta",
+      "destructive": false
+    },
+    {
+      "method": "aoVivo.instrucoes",
+      "destructive": false
+    },
+    {
+      "method": "aoVivo.resposta",
+      "destructive": false
+    },
+    {
       "method": "aoVivo.testar",
       "destructive": false
     },

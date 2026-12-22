@@ -31,9 +31,10 @@ internal object Midia {
   /** 02/12 (o dono: "quero apenas músicas, foque no Spotify"): só as sessões do Spotify contam. */
   val SPOTIFY = setOf("com.spotify.music", "com.spotify.lite")
 
-  private fun sessoes(c: Context): List<MediaController> = runCatching {
+  /** 22/12: `tudo` = a Academia mostra o que toca de qualquer app (o widget e o player seguem só no Spotify). */
+  private fun sessoes(c: Context, tudo: Boolean = false): List<MediaController> = runCatching {
     val msm = c.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-    msm.getActiveSessions(ComponentName(c, Escuta::class.java)).filter { it.packageName in SPOTIFY }
+    msm.getActiveSessions(ComponentName(c, Escuta::class.java)).filter { tudo || it.packageName in SPOTIFY }
   }.getOrDefault(emptyList())
 
   private val TRANSICAO = setOf(PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING, PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM)
@@ -43,8 +44,8 @@ internal object Midia {
    * faixa o Spotify passa por "carregando/pulando" — antes isso caía em "a primeira da lista" e lia
    * o estado velho. Agora: a que toca; senão a que está trocando; senão a mexida mais recente.
    */
-  private fun escolhida(c: Context): MediaController? {
-    val todas = sessoes(c)
+  private fun escolhida(c: Context, tudo: Boolean = false): MediaController? {
+    val todas = sessoes(c, tudo)
     return todas.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
       ?: todas.firstOrNull { it.playbackState?.state in TRANSICAO }
       ?: todas.maxByOrNull { it.playbackState?.lastPositionUpdateTime ?: 0L }
@@ -56,8 +57,17 @@ internal object Midia {
     val tocando: Boolean, val arte: Bitmap?, val duracaoMs: Long, val posicaoMs: Long,
   )
 
-  fun faixa(c: Context): Faixa? {
-    val mc = escolhida(c) ?: return null
+  private val APPS = mapOf(
+    "com.google.android.youtube" to "YouTube", "com.google.android.apps.youtube.music" to "YouTube Music", "deezer.android.app" to "Deezer",
+    "com.amazon.mp3" to "Amazon Music", "com.apple.android.music" to "Apple Music", "com.soundcloud.android" to "SoundCloud", "com.android.chrome" to "Chrome",
+  )
+
+  /** O nome do app; o Android pode escondê-lo, e aí fica só o que se conhece. */
+  private fun nomeDoApp(c: Context, pacote: String): String = if (pacote in SPOTIFY) "Spotify" else APPS[pacote]
+    ?: runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pacote, 0)).toString() }.getOrDefault("")
+
+  fun faixa(c: Context, tudo: Boolean = false): Faixa? {
+    val mc = escolhida(c, tudo) ?: return null
     val md = mc.metadata ?: return null
     var titulo = md.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
     var artista = md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
@@ -69,7 +79,7 @@ internal object Midia {
     // O aviso do próprio Spotify ("Transmissão do status do dispositivo") é o mais novo: se ele
     // chegou depois da sessão e fala de outra faixa, o nome e o tempo vêm dele (a capa, da sessão).
     val a = aviso
-    if (a != null && a.titulo.isNotBlank() && a.em >= (st?.lastPositionUpdateTime ?: 0L) && a.titulo != titulo) {
+    if (a != null && mc.packageName in SPOTIFY && a.titulo.isNotBlank() && a.em >= (st?.lastPositionUpdateTime ?: 0L) && a.titulo != titulo) {
       titulo = a.titulo; artista = a.artista; album = a.album
       if (a.duracaoMs > 0) duracao = a.duracaoMs
       tocando = a.tocando
@@ -77,7 +87,7 @@ internal object Midia {
     }
     if (titulo.isBlank()) return null
     val bruta = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-    return Faixa(titulo.take(120), artista.take(120), album.take(120), "Spotify", mc.packageName, tocando, bruta?.let(::legivel), duracao.coerceAtLeast(0), posicao.coerceIn(0, if (duracao > 0) duracao else Long.MAX_VALUE))
+    return Faixa(titulo.take(120), artista.take(120), album.take(120), nomeDoApp(c, mc.packageName), mc.packageName, tocando, bruta?.let(::legivel), duracao.coerceAtLeast(0), posicao.coerceIn(0, if (duracao > 0) duracao else Long.MAX_VALUE))
   }
 
   /** A posição de agora: a última informada + o tempo que passou × a velocidade. */
@@ -140,8 +150,8 @@ internal object Midia {
     if (lado > 300) Bitmap.createScaledBitmap(comum, comum.width * 300 / lado, comum.height * 300 / lado, true) else comum
   }.getOrNull()
 
-  fun ler(c: Context): Map<String, Any?>? {
-    val f = faixa(c) ?: return null
+  fun ler(c: Context, tudo: Boolean = false): Map<String, Any?>? {
+    val f = faixa(c, tudo) ?: return null
     return mapOf(
       "titulo" to f.titulo,
       "artista" to f.artista,
@@ -154,10 +164,11 @@ internal object Midia {
     )
   }
 
-  fun controlar(c: Context, op: String): Boolean {
-    val t = escolhida(c)?.transportControls ?: return false
+  fun controlar(c: Context, op: String, tudo: Boolean = false): Boolean {
+    val mc = escolhida(c, tudo) ?: return false
+    val t = mc.transportControls
     when (op) {
-      "play" -> { if (escolhida(c)?.playbackState?.state == PlaybackState.STATE_PLAYING) t.pause() else t.play() }
+      "play" -> { if (mc.playbackState?.state == PlaybackState.STATE_PLAYING) t.pause() else t.play() }
       "skip", "next" -> t.skipToNext()
       "previous" -> t.skipToPrevious()
       else -> return false
