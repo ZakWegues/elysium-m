@@ -6,6 +6,7 @@
  * Todo botão do app usa RPC; a voz e o campo de texto continuam no /api/command.
  */
 
+import type { ControleDosAvisos } from './iniciativas';
 import { baseUrl, Pairing } from './pairing';
 import { desligarTlsNestaSessao } from './tls';
 import { cabecalhoAssinado } from './assinatura';
@@ -31,6 +32,9 @@ export type RpcMethod =
   | 'planos.adicionarItem'
   | 'planos.apagar'
   | 'planos.criar'
+  | 'iniciativas.get'
+  | 'iniciativas.salvar'
+  | 'iniciativas.opinar'
   | 'presenca.agora'
   | 'presenca.dispensar'
   | 'system.telemetry'
@@ -725,6 +729,10 @@ export type RpcResults = {
   'planos.adicionarItem': { plano: Plano };
   'planos.apagar': { ok: boolean };
   'planos.criar': { mensagem: string; planos: Plano[] };
+  /** 21/12: a Ely puxar conversa — quantas por dia, sobre o quê, gostei / não gostei. */
+  'iniciativas.get': { controle: ControleDosAvisos };
+  'iniciativas.salvar': { controle: ControleDosAvisos };
+  'iniciativas.opinar': { fala: string; controle: ControleDosAvisos };
   'presenca.agora': { notados: Notado[] };
   'presenca.dispensar': { ok: boolean };
   'system.telemetry': Record<string, unknown>;

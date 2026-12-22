@@ -39,6 +39,7 @@ export const ITENS: { secao: SecaoAjustes; nome: string; palavras: string[] }[] 
   { secao: 'aparencia', nome: 'Bolota da Ely', palavras: ['bolota', 'esfera'] },
   { secao: 'avisos', nome: 'Avisar neste celular', palavras: ['notificacao', 'notificacoes', 'barulho', 'som', 'alerta'] },
   { secao: 'avisos', nome: 'Avisos do PC', palavras: ['push', 'lembretes', 'saude do pc', 'disco', 'recados'] },
+  { secao: 'avisos', nome: 'Ely puxa conversa', palavras: ['iniciativa', 'quantas vezes', 'assuntos que nao quero', 'falar sozinha', 'gostei'] },
   { secao: 'avisos', nome: 'Ely flutuante', palavras: ['bolha', 'por cima dos apps'] },
   { secao: 'avisos', nome: 'Hyper Island', palavras: ['ilha', 'dynamic island'] },
   { secao: 'pc', nome: 'Cérebro Hermes', palavras: ['cerebro', 'hermes', 'modelo', 'ia'] },

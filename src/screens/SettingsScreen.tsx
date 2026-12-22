@@ -44,6 +44,7 @@ import { ligarBolha, TEM_BOLHA, useBolha } from '../lib/bolhaFlutuante';
 import { ligarEconomia, useEconomia } from '../lib/ritmo';
 import { BARRA_VIDRO } from '../components/BarraVidro';
 import { SecaoNotificacoes } from './ajustes/SecaoNotificacoes';
+import { SecaoElyPuxa } from './ajustes/SecaoElyPuxa';
 import { VIDRO_NATIVO } from '../components/vidro/VidroNativo';
 
 /**
@@ -539,6 +540,7 @@ function SecaoAvisos({ pairing }: { pairing: Pairing }) {
       </ListGroup>
       <SectionHeader titulo="Avisos do PC" />
       <PushSection pairing={pairing} />
+      <SecaoElyPuxa pairing={pairing} />
       <SectionHeader titulo="Ilha e leitura" />
       <CartaoIlha pairing={pairing} />
       <SecaoNotificacoes pairing={pairing} />

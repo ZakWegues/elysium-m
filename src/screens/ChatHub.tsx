@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { FalaDaEly } from '../lib/iniciativas';
 import { BackHandler, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, ReduceMotion } from 'react-native-reanimated';
 import Feather from '@expo/vector-icons/Feather';
@@ -56,7 +57,7 @@ export default function ChatHub({
   /** Texto vindo da busca da Início, para o chat da IA enviar assim que abrir. */
   perguntaPendente?: string | null;
   onPerguntaEnviada?: () => void;
-  falaDaEly?: string | null;
+  falaDaEly?: FalaDaEly | null;
   onFalaDaElyMostrada?: () => void;
   /** "Elysium" ouvido (bloco 129) — vai para o chat da IA, mesmo se o hub estava nos recados. */
   pedidoVoz?: { n: number; texto: string } | null;

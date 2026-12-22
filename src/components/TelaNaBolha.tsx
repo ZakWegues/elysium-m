@@ -306,6 +306,8 @@ function Quadro({ html, modo, tela, rolavel, onAltura, onEstado, onPerguntar, on
     if (!m) { diagTela(`${modo}: mensagem fora do formato (${String(bruto).slice(0, 60)})`); return; }
     if (m.tipo === 'pronta') { diagTela(`${modo}: pronta`); iniciar(); }
     else if (m.tipo === 'altura') {
+      // A página ainda vazia também mede uns 42 px: só vale depois de receber algo para desenhar.
+      if (!iniciouRef.current) return;
       if (alturasRef.current++ < 2) diagTela(`${modo}: altura ${m.px}`);
       onAltura?.(m.px);
     }

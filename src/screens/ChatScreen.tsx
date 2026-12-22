@@ -49,6 +49,8 @@ import { botoesDasRapidas, type Rapidas } from '../lib/respostasRapidas';
 import { RespostasRapidas } from '../components/RespostasRapidas';
 import { PreAquecerTelas, TelaNaBolha, type AcoesTela } from '../components/TelaNaBolha';
 import { aplicarUi, telaVisivel } from '../lib/telas';
+import { bolhaDaFala, type FalaDaEly } from '../lib/iniciativas';
+import { GostoDaFala } from '../components/chat/GostoDaFala';
 import { CampoDeMensagem } from '../components/chat/CampoDeMensagem';
 import { CartaoTrabalho } from '../components/chat/CartaoTrabalho';
 import { buscarTrabalhos, useTrabalhosPc } from '../lib/trabalhosPc';
@@ -109,7 +111,7 @@ export default function ChatScreen({
   perguntaPendente?: string | null;
   onPerguntaEnviada?: () => void;
   /** Bloco 191: uma pergunta da Ely ("como foi a prova?") que entra como bolha dela. */
-  falaDaEly?: string | null;
+  falaDaEly?: FalaDaEly | null;
   onFalaDaElyMostrada?: () => void;
   onUnpair: () => void;
   sessionId: string | null;
@@ -277,7 +279,7 @@ export default function ChatScreen({
   const inicioGravacaoRef = useRef(0);
   // Bloco 191 (revisão): a conversa está sendo lida do armazenamento; a fala da Ely espera.
   const carregandoRef = useRef(false);
-  const falaPendenteRef = useRef<string | null>(null);
+  const falaPendenteRef = useRef<FalaDaEly | null>(null);
   const soltouRef = useRef(false);
 
   function pushError(text: string) {
@@ -318,7 +320,7 @@ export default function ChatScreen({
         // antes, o carregamento terminava por cima e a bolha sumia.
         const pendente = falaPendenteRef.current;
         falaPendenteRef.current = null;
-        if (pendente) setMessages((prev) => [...prev, { id: `ely-${Date.now()}`, from: 'reply', text: pendente, ts: Date.now() }]);
+        if (pendente) setMessages((prev) => [...prev, bolhaDaFala(pendente)]);
       }
     })();
   }, [sessionId, pairing.activeIp, pairing.port]);
@@ -509,7 +511,7 @@ export default function ChatScreen({
     const texto = falaDaEly;
     onFalaDaElyMostrada?.();
     if (carregandoRef.current) { falaPendenteRef.current = texto; return; }
-    setMessages((prev) => [...prev, { id: `ely-${Date.now()}`, from: 'reply', text: texto, ts: Date.now() }]);
+    setMessages((prev) => [...prev, bolhaDaFala(texto)]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [falaDaEly]);
 
@@ -1528,6 +1530,8 @@ export default function ChatScreen({
             {/* 23/11: as músicas sugeridas, com trecho, joinha e tocar aqui ou no PC. */}
             {item.from === 'reply' && item.musicas?.itens.length ? <MusicasNaBolha pairing={pairing} musicas={item.musicas} /> : null}
             {item.from === 'reply' && item.plano ? <PlanoNaBolha plano={item.plano} /> : null}
+            {/* 21/12: ela que puxou assunto — Gostei / Não gostei. */}
+            {item.from === 'reply' && item.iniciativa ? <GostoDaFala pairing={pairing} id={item.iniciativa} /> : null}
             {/* 31/10: o que da memória do PC esta resposta usou. */}
             {item.from === 'reply' && item.memoria?.length ? (
               <Text variant="caption" color={palette.textMuted} numberOfLines={1} style={styles.lembrei}>

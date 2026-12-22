@@ -1,4 +1,5 @@
 import { Abertura } from './src/components/abertura/Abertura';
+import { iniciativaDoRef, type FalaDaEly } from './src/lib/iniciativas';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, BackHandler, InteractionManager, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -213,7 +214,7 @@ function AppInner() {
         if (respostaTratada.current === chave) return;
         respostaTratada.current = chave;
         N.clearLastNotificationResponseAsync().catch(() => {});
-        setFalaDaEly(c.body); setModoChat('ia'); setScreen('chat');
+        setFalaDaEly({ texto: c.body, iniciativa: iniciativaDoRef(refDeAbrir) }); setModoChat('ia'); setScreen('chat');
         return;
       }
       abrirCaixa(c.data);
@@ -250,7 +251,7 @@ function AppInner() {
   /** Texto que a busca da Início mandou para o chat; o ChatScreen envia ao abrir e limpa. */
   const [perguntaPendente, setPerguntaPendente] = useState<string | null>(null);
   // Fase 19 (bloco 191): "A Ely quer saber" — a pergunta dela abre o Chat como fala da Ely.
-  const [falaDaEly, setFalaDaEly] = useState<string | null>(null);
+  const [falaDaEly, setFalaDaEly] = useState<FalaDaEly | null>(null);
   /** "Elysium" ouvido (bloco 129): cada disparo é um `n` novo para o Chat ouvir um pedido. */
   const [pedidoVoz, setPedidoVoz] = useState<{ n: number; texto: string } | null>(null);
   // Atualização pelo ar que chega (07/10): procura, baixa e oferece reiniciar.

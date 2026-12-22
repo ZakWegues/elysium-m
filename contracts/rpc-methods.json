@@ -433,6 +433,18 @@
       "destructive": false
     },
     {
+      "method": "iniciativas.get",
+      "destructive": false
+    },
+    {
+      "method": "iniciativas.opinar",
+      "destructive": false
+    },
+    {
+      "method": "iniciativas.salvar",
+      "destructive": false
+    },
+    {
       "method": "input.buttonDown",
       "destructive": false
     },
