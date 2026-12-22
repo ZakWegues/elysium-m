@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { carregarAcademia, useAcademia } from '../../lib/academiaLocal';
+import { sincronizarAndamento, useAcademia } from '../../lib/academiaLocal';
+import type { Pairing } from '../../lib/pairing';
 import { esquecido, relogio } from '../../lib/treinoAtivo';
 import { corDaArea, useTheme } from '../../theme';
+import { useAoReativar } from '../AbaViva';
 import { Text } from '../ui';
 
 /** 21/12 (Etapa 3) — o treino minimizado: nome, tempo e descanso; tocar volta para ele. */
-export function TreinoRodando({ onAbrir }: { onAbrir: () => void }) {
+export function TreinoRodando({ pairing, onAbrir }: { pairing: Pairing; onAbrir: () => void }) {
   const { palette } = useTheme();
   const { ativo } = useAcademia();
   const [agora, setAgora] = useState(Date.now());
-  useEffect(() => { void carregarAcademia(); }, []);
+  // 21/12: o treino pode ter começado no PC (ou pela voz).
+  useEffect(() => { void sincronizarAndamento(pairing); }, [pairing]);
+  useAoReativar(() => { void sincronizarAndamento(pairing); });
   useEffect(() => {
     if (!ativo) return;
     const id = setInterval(() => setAgora(Date.now()), 1000);

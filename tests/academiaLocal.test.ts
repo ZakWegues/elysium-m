@@ -8,7 +8,7 @@ const { RpcHttpError, callRpc } = vi.hoisted(() => ({
 vi.mock('../src/lib/rpc', () => ({ callRpc: (...a: unknown[]) => callRpc(...a), RpcHttpError }));
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { _zerarAcademia, apagarTreinoFeito, carregarAcademia, salvarTreinoFeito, sincronizarAcademia } from '../src/lib/academiaLocal';
+import { _zerarAcademia, apagarTreinoFeito, carregarAcademia, decidirAndamento, definirAtivo, salvarTreinoFeito, sincronizarAcademia, sincronizarAndamento, treinoAtivoAgora } from '../src/lib/academiaLocal';
 import type { Pairing } from '../src/lib/pairing';
 import type { CopiaAcademia, TreinoFeito } from '../src/lib/rpc';
 
@@ -75,5 +75,38 @@ describe('21/12: fila da Academia', () => {
     const c = callRpc.mock.calls.find((x) => x[1] === 'academia.apagarTreino')!;
     expect(c[2]).toEqual({ id: 't-aaaaaa' });
     expect(c[3]).toMatchObject({ confirmed: true });
+  });
+});
+
+describe('21/12: o mesmo treino no PC e no celular', () => {
+  beforeEach(async () => { callRpc.mockReset(); await AsyncStorage.clear(); _zerarAcademia(); });
+  const andando = (id: string, rev: number) => ({ id, rev, nome: `v${rev}`, inicio: T0, ultimaSerieEm: null, descansoAte: null, descansoTotal: 0, exercicios: [] });
+
+  it('decide quem vale', () => {
+    const vazio = { andamento: null, encerrados: [] };
+    expect(decidirAndamento(null, { andamento: andando('t-a', 2), encerrados: [] }, -1, [])?.id).toBe('t-a');
+    expect(decidirAndamento(null, { andamento: andando('t-a', 2), encerrados: [] }, -1, ['t-a'])).toBeNull();
+    expect(decidirAndamento(andando('t-a', 3), { andamento: andando('t-a', 2), encerrados: [] }, 2, [])?.rev).toBe(3);
+    expect(decidirAndamento(andando('t-a', 3), { andamento: andando('t-a', 5), encerrados: [] }, 3, [])?.rev).toBe(5);
+    expect(decidirAndamento(andando('t-a', 3), { ...vazio, encerrados: ['t-a'] }, 3, [])).toBeNull();
+    // Marcou séries sem o PC e lá o treino já tinha sido fechado: não some.
+    expect(decidirAndamento(andando('t-a', 6), { ...vazio, encerrados: ['t-a'] }, 3, [])?.rev).toBe(6);
+    expect(decidirAndamento(andando('t-b', 1), { andamento: andando('t-a', 5), encerrados: [] }, -1, [])?.id).toBe('t-b');
+  });
+  it('conta o descarte ao PC uma vez, mesmo que ele só volte depois', async () => {
+    callRpc.mockRejectedValue(new TypeError('Network request failed'));
+    definirAtivo(andando('t-a', 0)); definirAtivo(null);
+    await sincronizarAndamento(pc);
+    callRpc.mockClear();
+    callRpc.mockResolvedValue({ andamento: null, encerrados: ['t-a'] });
+    await sincronizarAndamento(pc); await sincronizarAndamento(pc);
+    expect(callRpc.mock.calls.map((c) => (c[2] as { encerrou?: string }).encerrou)).toEqual(['t-a', undefined]);
+  });
+  it('pega o treino que começou no PC', async () => {
+    callRpc.mockResolvedValue({ andamento: andando('t-pc', 4), encerrados: [] });
+    await sincronizarAndamento(pc);
+    expect(treinoAtivoAgora()).toMatchObject({ id: 't-pc', rev: 4 });
+    definirAtivo({ ...treinoAtivoAgora()!, nome: 'mudou' });
+    expect(treinoAtivoAgora()?.rev).toBe(5);
   });
 });

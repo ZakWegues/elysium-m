@@ -20,6 +20,8 @@ export type TreinoAtivo = {
   descansoAte: number | null;
   descansoTotal: number;
   exercicios: ExercicioAtivo[];
+  /** 21/12: sobe a cada mudança; entre o PC e o celular vale a versão mais alta. */
+  rev?: number;
 };
 
 export const ESQUECIDO_MS = 3 * 3600_000;

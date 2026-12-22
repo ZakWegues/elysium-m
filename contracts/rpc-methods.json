@@ -1,6 +1,10 @@
 {
   "metodos": [
     {
+      "method": "academia.andamento",
+      "destructive": false
+    },
+    {
       "method": "academia.apagar",
       "destructive": false
     },

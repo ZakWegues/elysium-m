@@ -10,7 +10,8 @@ import { copiaComTreino, type TreinoAtivo } from './treinoAtivo';
  *
  * - A **cópia** (por PC): ficha, ANTERIOR/recorde/descanso/guia de cada exercício e o histórico, do
  *   `academia.copia`. Abre na hora, com ou sem conexão.
- * - O **treino em andamento** mora só aqui e é gravado a cada toque: sobrevive a fechar o app.
+ * - O **treino em andamento** é gravado aqui a cada toque (sobrevive a fechar o app) e, com o PC ao
+ *   alcance, é o mesmo dos dois lados: cada mudança sobe a versão (`rev`) e a mais alta vale.
  * - A **fila**: salvar, apagar e trocar a ficha entram com a hora e já mudam a cópia; sobem quando o PC
  *   estiver ao alcance. O id do treino evita repetir (o PC troca o de mesmo id).
  */
@@ -24,6 +25,11 @@ let ativo: TreinoAtivo | null = null;
 let fila: OpAcademia[] = [];
 let estado: EstadoSincronia = 'pronto';
 let chaveCarregada = '';
+/** Os que terminaram ou foram descartados aqui e o PC ainda não sabe. */
+let encerrados: string[] = [];
+/** A versão que o PC já tem: igual à daqui = nada novo deste lado. */
+let revNoPc = -1;
+let pareado: Pairing | null = null;
 let vista: { copia: CopiaAcademia | null; ativo: TreinoAtivo | null; fila: number; estado: EstadoSincronia } = { copia, ativo, fila: 0, estado };
 const ouvintes = new Set<() => void>();
 const avisar = () => { vista = { copia, ativo, fila: fila.length, estado }; ouvintes.forEach((f) => f()); };
@@ -40,6 +46,8 @@ export async function carregarAcademia(): Promise<void> {
   copia = await ler<CopiaAcademia | null>('copia', null);
   ativo = await ler<TreinoAtivo | null>('ativo', null);
   fila = await ler<OpAcademia[]>('fila', []);
+  encerrados = await ler<string[]>('encerrados', []);
+  revNoPc = -1;
   avisar();
 }
 
@@ -48,13 +56,45 @@ export function useAcademia(): typeof vista {
 }
 export const treinoAtivoAgora = (): TreinoAtivo | null => ativo;
 
-/** Troca o treino em andamento (null = acabou/descartou): grava e reagenda o aviso do descanso. */
+/** Troca o treino em andamento (null = acabou/descartou): grava, reagenda o aviso do descanso e conta ao PC. */
 export function definirAtivo(novo: TreinoAtivo | null): void {
-  const antes = ativo?.descansoAte ?? null;
-  ativo = novo;
-  if (novo) gravar('ativo', novo); else AsyncStorage.removeItem(k('ativo')).catch(() => {});
-  if ((novo?.descansoAte ?? null) !== antes) void avisoDoDescanso(novo);
+  const antes = ativo;
+  ativo = novo ? { ...novo, rev: (antes?.id === novo.id ? antes.rev ?? 0 : 0) + 1 } : null;
+  if (antes && antes.id !== novo?.id) { encerrados = [...encerrados, antes.id].slice(-10); gravar('encerrados', encerrados); }
+  if (ativo) gravar('ativo', ativo); else AsyncStorage.removeItem(k('ativo')).catch(() => {});
+  if ((novo?.descansoAte ?? null) !== (antes?.descansoAte ?? null)) void avisoDoDescanso(ativo);
   avisar();
+  if (pareado) { clearTimeout(empurrao); const p = pareado; empurrao = setTimeout(() => { void sincronizarAndamento(p); }, 1200); }
+}
+let empurrao: ReturnType<typeof setTimeout> | undefined;
+
+/** O que fazer com a resposta do PC sobre o treino em andamento. Pura. */
+export function decidirAndamento(aqui: TreinoAtivo | null, noPc: { andamento: TreinoAtivo | null; encerrados: string[] }, revSabida: number, encerradosAqui: string[]): TreinoAtivo | null {
+  const pc = noPc.andamento && !encerradosAqui.includes(noPc.andamento.id) ? noPc.andamento : null;
+  if (!aqui) return pc;
+  // Terminou no PC: larga, a não ser que haja algo marcado aqui que ele não viu.
+  if (noPc.encerrados.includes(aqui.id)) return (aqui.rev ?? 0) > revSabida ? aqui : pc;
+  return pc && pc.id === aqui.id && (pc.rev ?? 0) > (aqui.rev ?? 0) ? pc : aqui;
+}
+
+/** Conta ao PC o treino daqui e pega o de lá. Sem PC (ou com um antigo), nada muda. */
+export async function sincronizarAndamento(pairing: Pairing): Promise<void> {
+  pareado = pairing;
+  await carregarAcademia();
+  const mandado = ativo; const encerrou = encerrados[0];
+  try {
+    const r = await callRpc(pairing, 'academia.andamento', { de: 'celular', ...(mandado ? { treino: mandado } : {}), ...(encerrou ? { encerrou } : {}) }, { timeoutMs: 8000 });
+    if (encerrou) { encerrados = encerrados.filter((x) => x !== encerrou); gravar('encerrados', encerrados); }
+    if (ativo !== mandado) return; // mexeu enquanto falava: a próxima volta resolve
+    const vale = decidirAndamento(ativo, r, revNoPc, [...encerrados, ...(encerrou ? [encerrou] : [])]);
+    if (r.andamento) revNoPc = r.andamento.id === (vale?.id ?? '') ? r.andamento.rev ?? 0 : -1;
+    if (vale === ativo) return;
+    ativo = vale;
+    if (ativo) gravar('ativo', ativo); else AsyncStorage.removeItem(k('ativo')).catch(() => {});
+    // O descanso marcado no PC avisa por lá; aqui só sai o aviso velho.
+    void avisoDoDescanso(null);
+    avisar();
+  } catch { /* sem o PC: segue o daqui */ }
 }
 
 /** Só dado inválido (400) sai da fila. Sem rede, token vencido, PC antigo sem o método ou erro dele: o treino fica guardado. */
@@ -66,6 +106,7 @@ let resumoDoPc: { id: string; resumo: ResumoDoTreino } | null = null;
 export function sincronizarAcademia(pairing: Pairing): Promise<boolean> {
   rodando ??= (async () => {
     await carregarAcademia();
+    void sincronizarAndamento(pairing);
     if (fila.length) { estado = 'sincronizando'; avisar(); }
     while (fila.length) {
       const op = fila[0];
@@ -145,4 +186,4 @@ async function avisoDoDescanso(a: TreinoAtivo | null): Promise<void> {
 }
 
 /** Só para testes. */
-export function _zerarAcademia(): void { copia = null; ativo = null; fila = []; estado = 'pronto'; chaveCarregada = ''; avisar(); }
+export function _zerarAcademia(): void { copia = null; ativo = null; fila = []; estado = 'pronto'; chaveCarregada = ''; encerrados = []; revNoPc = -1; pareado = null; clearTimeout(empurrao); avisar(); }

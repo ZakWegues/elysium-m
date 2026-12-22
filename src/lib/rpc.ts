@@ -126,6 +126,7 @@ export type RpcMethod =
   | 'academia.imagem'
   | 'academia.guardarImagem'
   | 'academia.copia'
+  | 'academia.andamento'
   | 'academia.salvarTreino'
   | 'academia.apagarTreino'
   | 'estudo.redacao'
@@ -844,6 +845,7 @@ export type RpcResults = {
   'academia.imagem': { mime: string; base64: string } | null;
   'academia.guardarImagem': { ok: true };
   'academia.copia': CopiaAcademia;
+  'academia.andamento': { andamento: import('./treinoAtivo').TreinoAtivo | null; encerrados: string[] };
   'academia.salvarTreino': { resumo: ResumoDoTreino; frase: string; copia: CopiaAcademia };
   'academia.apagarTreino': { ok: boolean; copia: CopiaAcademia };
   'corrida.marcar': { corrida: Corrida; painel: PainelCorpo };

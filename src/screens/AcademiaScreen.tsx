@@ -8,7 +8,7 @@ import { File } from 'expo-file-system';
 import type { Pairing } from '../lib/pairing';
 import { callRpc, type CopiaAcademia, type GuiaExercicio, type Treino, type TreinoDoHistorico } from '../lib/rpc';
 import {
-  apagarTreinoFeito, carregarAcademia, definirAtivo, salvarFichaNova, salvarTreinoFeito, sincronizarAcademia, trocarCopia, useAcademia,
+  apagarTreinoFeito, carregarAcademia, definirAtivo, salvarFichaNova, salvarTreinoFeito, sincronizarAcademia, sincronizarAndamento, trocarCopia, useAcademia,
 } from '../lib/academiaLocal';
 import {
   adicionarExercicio, ajustarDescanso, anteriorDoExercicio, ativoDoHistorico, esquecido, fichaComMudancas, marcadas, marcarTodas, montarAtivo,
@@ -76,6 +76,15 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
     setEsqueceuVisto(false);
   }, [visible, pairing]);
   useEffect(() => { if (visible) setTela(ativo ? { t: 'treino' } : { t: 'inicio' }); }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 21/12: o PC pode estar com o mesmo treino aberto; a cada 5 s os dois se acertam.
+  useEffect(() => {
+    if (!visible) return;
+    const id = setInterval(() => { void sincronizarAndamento(pairing); }, 5000);
+    return () => clearInterval(id);
+  }, [visible, pairing]);
+  // Terminou ou descartou no PC: sai da tela do treino.
+  useEffect(() => { if (!ativo) setTela((t) => (t.t === 'treino' || t.t === 'resumo' ? { t: 'inicio' } : t)); }, [ativo]);
 
   // O relógio só corre com o treino na tela.
   useEffect(() => {
