@@ -997,6 +997,22 @@
       "destructive": false
     },
     {
+      "method": "tarefas.fundo",
+      "destructive": false
+    },
+    {
+      "method": "tarefas.fundo.arquivo",
+      "destructive": false
+    },
+    {
+      "method": "tarefas.fundo.parar",
+      "destructive": false
+    },
+    {
+      "method": "tarefas.fundo.responder",
+      "destructive": false
+    },
+    {
       "method": "tarefas.interpretar",
       "destructive": false
     },

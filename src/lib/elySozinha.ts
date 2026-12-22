@@ -1,4 +1,5 @@
-import { pedeAtualidade } from './atualidade';
+import { blocoDaPesquisa, pedeAtualidade, perguntaParaPesquisa } from './atualidade';
+import { pesquisarNoCelular } from './pesquisaCelular';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
@@ -9,7 +10,7 @@ import { blocoDoAppAqui } from './conhecerOApp';
 
 /**
  * A Ely do celular sem o PC (10/12). Na rua, com o PC desligado, o Chat responde daqui mesmo:
- * conversa, pesquisa na web (Gemini com busca do Google), ler um link e anotar lembranças.
+ * conversa, pesquisa na web (`pesquisaCelular.ts`), ler um link e anotar lembranças.
  * Ações no PC ficam para quando ele voltar.
  *
  * Modo (Ajustes → Ely sem o PC, ou a pílula do Chat): **Automático** usa o PC quando ele responde e
@@ -126,7 +127,7 @@ export function pedeOPc(texto: string): boolean {
 }
 
 /**
- * Precisa de informação de agora (vai ao Gemini com a busca do Google). Pura.
+ * Precisa de informação de agora (pesquisa antes de responder). Pura.
  * 20/12: sem acento antes de comparar ("última", "amanhã" nunca casavam com o `\b`), mais a regra do
  * PC para o que é recente (`atualidade.ts`), com a continuação ("não, tô falando do…").
  */
@@ -217,7 +218,7 @@ async function postarFluxo(url: string, corpo: unknown, headers: Record<string, 
 
 type Mensagem = { role: 'system' | 'user' | 'assistant'; content: string };
 export type Fonte = { titulo: string; url: string };
-type Resultado = { texto: string; fontes?: Fonte[] };
+type Resultado = { texto: string };
 /** Um provedor na corrida: escreve aos poucos em `aoTexto` (o texto inteiro até agora). */
 export type Corredor = (sinal: AbortSignal, aoTexto: (t: string) => void) => Promise<Resultado>;
 
@@ -251,7 +252,7 @@ function guardarModelo(p: 'gemini' | 'openrouter', m: string | undefined): void 
   AsyncStorage.setItem(CHAVE_MODELOS, JSON.stringify(modelos)).catch(() => {});
 }
 
-const OPENROUTER_PREFERIDOS = ['nvidia/nemotron-3.5-lightning:free', 'meta/muse-ember-1.1:free', 'google/gemma-4-26b-a4b-it:free', 'google/gemma-4-31b-it:free'];
+const OPENROUTER_PREFERIDOS = ['prime-intellect/intellect-4:free', 'z-ai/glm-5.3:free', 'nvidia/nemotron-3.5-lightning:free', 'google/gemma-4-26b-a4b-it:free', 'google/gemma-4-31b-it:free'];
 async function modeloOpenRouter(): Promise<string> {
   const g = await lerModelos();
   if (g.openrouter) return g.openrouter;
@@ -265,6 +266,19 @@ async function modeloOpenRouter(): Promise<string> {
   return m;
 }
 
+/**
+ * O Gemini mais novo que serve para conversar. 21/12: os novos vêm sem número ("gemini-helium") e
+ * passam à frente; na mesma versão, o Lite, que responde antes e tem mais cota. Pura.
+ */
+export function melhorGemini(nomes: string[]): string | undefined {
+  const versao = (n: string) => {
+    if (/^gemini-[\d.]+-flash(-lite)?$/.test(n)) return parseFloat(n.slice(7));
+    const m = /^gemini-([a-z]+)(-lite)?$/.exec(n);
+    return m && !/^(pro|ultra|nano|omni|live|exp|embedding|transcribe|flash|robotics|tts|image|latest)$/.test(m[1]) ? 100 : 0;
+  };
+  return nomes.filter((n) => versao(n) > 0).sort((a, b) => versao(b) - versao(a) || b.length - a.length)[0];
+}
+
 /** Os modelos Flash mudam de nome; pergunta à API qual existe e guarda. */
 async function modeloGemini(chave: string): Promise<string> {
   const g = await lerModelos();
@@ -273,44 +287,37 @@ async function modeloGemini(chave: string): Promise<string> {
   try {
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': chave } });
     const nomes: string[] = ((await r.json())?.models ?? []).map((x: { name: string }) => x.name.replace(/^models\//, ''));
-    const flash = nomes.filter((n) => /^gemini-[\d.]+-flash(?:-lite)?$/.test(n)).sort((a, b) => parseFloat(b.slice(7)) - parseFloat(a.slice(7)) || a.length - b.length);
-    m = flash[0] ?? m;
+    m = melhorGemini(nomes) ?? m;
   } catch { /* fica no -latest */ }
   guardarModelo('gemini', m);
   return m;
 }
 
-function corredorGemini(chave: string, sistema: string, historico: Fala[], texto: string, buscar: boolean): Corredor {
+function corredorGemini(chave: string, sistema: string, historico: Fala[], texto: string): Corredor {
   return async (sinal, aoTexto) => {
     const modelo = await modeloGemini(chave);
     const contents = juntarFalas([...historico, { de: 'me', texto }]).map((f) => ({ role: f.de === 'me' ? 'user' : 'model', parts: [{ text: f.texto }] }));
     const corpo = {
       systemInstruction: { parts: [{ text: sistema }] },
       contents,
-      ...(buscar ? { tools: [{ google_search: {} }, { url_context: {} }] } : {}),
       generationConfig: { temperature: 0.6, maxOutputTokens: 1200 },
     };
     let out = '';
-    const fontes: Fonte[] = [];
     try {
       await postarFluxo(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:streamGenerateContent?alt=sse`, corpo, { 'x-goog-api-key': chave }, sinal, (j) => {
         const cand = j?.candidates?.[0];
         const d = (cand?.content?.parts ?? []).map((p: { text?: string; thought?: boolean }) => (p.thought ? '' : p.text ?? '')).join('');
         if (d) { out += d; aoTexto(out); }
-        for (const c of cand?.groundingMetadata?.groundingChunks ?? []) {
-          const f = { titulo: c.web?.title ?? '', url: c.web?.uri ?? '' };
-          if (f.url && !fontes.some((x) => x.url === f.url)) fontes.push(f);
-        }
       });
     } catch (e) {
       if (e instanceof Error && /HTTP 404/.test(e.message)) guardarModelo('gemini', undefined);
       throw e;
     }
-    return { texto: out.trim(), fontes: fontes.length ? fontes.slice(0, 4) : undefined };
+    return { texto: out.trim() };
   };
 }
 
-/** Ordem: pesquisa → Gemini com busca primeiro; conversa → Groq (mais rápida). Pura. */
+/** Ordem: pesquisa → Gemini primeiro (cabe mais texto por minuto); conversa → Groq (mais rápida). Pura. */
 export function ordemDosProvedores(c: Chaves, pesquisa: boolean): Provedor[] {
   const base: Provedor[] = pesquisa ? ['gemini', 'groq', 'openrouter'] : ['groq', 'gemini', 'openrouter'];
   return base.filter((p) => !!c[p]);
@@ -405,14 +412,17 @@ export async function responderSozinha(texto: string, historico: Fala[], aoTexto
   if (pedeOPc(texto)) return { texto: 'O PC está desligado ou fora de alcance agora, então não consigo mexer nele. Se quiser, toque em "Abrir ELYSIUM no PC" na Início, ou eu guardo o pedido para quando ele voltar.', provedor: 'local' };
 
   const c = await lerChaves();
-  const pesquisa = pedePesquisa(texto, [...historico].reverse().find((f) => f.de === 'me')?.texto ?? '');
+  const anterior = [...historico].reverse().find((f) => f.de === 'me')?.texto ?? '';
+  const pesquisa = pedePesquisa(texto, anterior);
+  const achado = pesquisa && Object.keys(c).length ? await pesquisarNoCelular(perguntaParaPesquisa(texto, anterior)).catch(() => null) : null;
+  if (sinal?.aborted) throw new Error('parado');
   // 13/12 noite: pergunta do app → o manual (celular primeiro), o estado e as versões.
-  const sistema = montarSistema(await fatos()) + await blocoDoAppAqui(texto, modo).catch(() => '');
+  const sistema = montarSistema(await fatos()) + await blocoDoAppAqui(texto, modo).catch(() => '') + (pesquisa ? blocoDaPesquisa(achado?.texto ?? null) : '');
   const hist = juntarFalas(historico.slice(-8));
   const msgs: Mensagem[] = [{ role: 'system', content: sistema }, ...hist.map((f) => ({ role: f.de === 'me' ? 'user' as const : 'assistant' as const, content: f.texto })), { role: 'user', content: texto }];
   const corredores = ordemDosProvedores(c, pesquisa).map((p) => ({
     nome: p,
-    rodar: p === 'gemini' ? corredorGemini(c.gemini!, sistema, hist, texto, pesquisa)
+    rodar: p === 'gemini' ? corredorGemini(c.gemini!, sistema, hist, texto)
       : p === 'groq'
         // gpt-oss pensa antes: esforço baixo, senão os tokens acabam no raciocínio e a resposta vem vazia.
         ? corredorOpenAI('https://api.groq.com/openai/v1/chat/completions', c.groq!, async () => 'openai/gpt-oss-120b', msgs, { reasoning_effort: 'low' })
@@ -420,7 +430,7 @@ export async function responderSozinha(texto: string, historico: Fala[], aoTexto
   }));
   try {
     const r = await correr(corredores, aoTexto, { sinal });
-    return { texto: r.texto, fontes: r.fontes, provedor: r.nome };
+    return { texto: r.texto, fontes: achado?.fontes, provedor: r.nome };
   } catch (e) {
     throw new Error(fraseDoErro(e));
   }
@@ -432,7 +442,7 @@ export async function gerarSozinha(prompt: string, sinal?: AbortSignal): Promise
   const msgs: Mensagem[] = [{ role: 'user', content: prompt }];
   const corredores = ordemDosProvedores(c, false).map((p) => ({
     nome: p,
-    rodar: p === 'gemini' ? corredorGemini(c.gemini!, '', [], prompt, false)
+    rodar: p === 'gemini' ? corredorGemini(c.gemini!, '', [], prompt)
       : p === 'groq' ? corredorOpenAI('https://api.groq.com/openai/v1/chat/completions', c.groq!, async () => 'openai/gpt-oss-120b', msgs, { reasoning_effort: 'low' })
         : corredorOpenAI('https://openrouter.ai/api/v1/chat/completions', c.openrouter!, modeloOpenRouter, msgs, {}, { 'X-Title': 'ELYSIUM' }),
   }));

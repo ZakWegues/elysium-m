@@ -57,6 +57,7 @@ describe('modelo do Gemini Live (10/12)', () => {
     ];
     expect(escolherModeloLive(ms)).toBe('gemini-3.1-flash-native-audio-preview');
     expect(escolherModeloLive(ms.slice(0, 1))).toBeNull();
+    expect(escolherModeloLive([...ms, { name: 'models/gemini-live-1', supportedGenerationMethods: ['bidiGenerateContent'] }])).toBe('gemini-live-1');
   });
 });
 
@@ -146,5 +147,14 @@ describe('20/12: o recente pesquisa, com acento e na continuação', () => {
     expect(l).toContain('20 de dezembro de 2026');
     expect(l).toContain('Nunca diga que algo não existe');
     expect(montarSistema([])).toContain('Hoje é');
+  });
+});
+
+describe('21/12: o Gemini mais novo', () => {
+  it('nome sem número passa à frente, o Lite primeiro; áudio e imagem não entram', async () => {
+    const { melhorGemini } = await import('../src/lib/elySozinha');
+    expect(melhorGemini(['gemini-3.6-flash', 'gemini-helium', 'gemini-helium-lite', 'gemini-transcribe', 'gemini-pro'])).toBe('gemini-helium-lite');
+    expect(melhorGemini(['gemini-3.1-flash', 'gemini-3.6-flash', 'gemini-3.6-flash-lite', 'gemini-3.6-flash-image'])).toBe('gemini-3.6-flash-lite');
+    expect(melhorGemini(['gemma-4'])).toBeUndefined();
   });
 });

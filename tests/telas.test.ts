@@ -39,6 +39,7 @@ describe("telas inteligentes no celular: protocolo (22/10)", () => {
     expect(lerUi({ type: "ui", id: "pedido-0001", estado: "gerando" })).toEqual({ id: "pedido-0001", gerando: true });
     expect(lerUi({ type: "ui", id: "pedido-0001", programa: PROG, texto: "Pronto.", internet: false })).toEqual({ id: "pedido-0001", programa: PROG, texto: "Pronto.", internet: false });
     expect(lerUi({ type: "ui", id: "pedido-0001", falhou: true })).toEqual({ id: "pedido-0001", falhou: true });
+    expect(lerUi({ type: "ui", id: "pedido-0001", estado: "gerando", parcial: PROG })).toEqual({ id: "pedido-0001", gerando: true, parcial: PROG });
     expect(lerUi({ type: "ui", id: "../x", programa: PROG })).toBeNull();
     expect(lerUi({ type: "ui", id: "pedido-0001", programa: "x".repeat(200_001) })).toBeNull();
     expect(lerUi({ type: "chunk", id: "pedido-0001" })).toBeNull();
@@ -199,5 +200,19 @@ describe("telas inteligentes no celular: stream (22/10)", () => {
     WsFalso.todos[2].pc({ type: "retomada_falhou", id: cmd2.id });
     expect(telas.at(-1)).toEqual({ id: cmd2.id, falhou: true });
     conn.close();
+  });
+});
+
+describe("tela aos poucos (21/12)", () => {
+  const msg = { id: "a", text: "Montando a tela…", from: "reply", pedidoId: "pedido-0001" };
+  it("os pedaços crescem na mesma tela, guardando quando começou, e o final troca tudo", () => {
+    const a = aplicarUi([msg], { id: "pedido-0001", gerando: true });
+    const desde = (a[0] as { tela?: { desde?: number } }).tela!.desde;
+    const b = aplicarUi(a, { id: "pedido-0001", gerando: true, parcial: "root = Col([a])\na = Text(\"1\")" });
+    expect((b[0] as { tela?: unknown }).tela).toMatchObject({ gerando: true, desde, parcial: expect.stringContaining("Text") });
+    const c = aplicarUi(b, { id: "pedido-0001", programa: "root = Col([])" });
+    expect((c[0] as { tela?: unknown }).tela).toEqual({ programa: "root = Col([])" });
+    // Pedaço atrasado, depois do final: não desmancha.
+    expect(aplicarUi(c, { id: "pedido-0001", gerando: true, parcial: "root" })).toBe(c);
   });
 });

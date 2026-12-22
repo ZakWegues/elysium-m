@@ -9,13 +9,13 @@
 
 import type { Palette } from '../theme/palettes';
 
-export type FrameUi = { id: string; gerando?: true; programa?: string; texto?: string; falhou?: true; cancelada?: true; pergunta?: string; resposta?: string; internet?: boolean };
+export type FrameUi = { id: string; gerando?: true; parcial?: string; programa?: string; texto?: string; falhou?: true; cancelada?: true; pergunta?: string; resposta?: string; internet?: boolean };
 
 /**
  * A tela guardada na mensagem (vai para o histórico): programa e o que foi digitado nela; ou, se
  * a geração falhou, o pedido para o "Tentar de novo".
  */
-export type TelaDaMensagem = { gerando?: true; desde?: number; programa?: string; estado?: Record<string, unknown>; internet?: boolean; falhou?: { pergunta: string; resposta: string } };
+export type TelaDaMensagem = { gerando?: true; desde?: number; /** 21/12: o que já chegou, enquanto o resto é gerado. */ parcial?: string; programa?: string; estado?: Record<string, unknown>; internet?: boolean; falhou?: { pergunta: string; resposta: string } };
 
 const MAX_PROGRAMA = 200_000;
 
@@ -34,7 +34,10 @@ export function lerUi(d: unknown): FrameUi | null {
     const resposta = typeof x.resposta === 'string' ? x.resposta.slice(0, 6000) : undefined;
     return { ...base, falhou: true, ...(pergunta !== undefined ? { pergunta } : {}), ...(resposta !== undefined ? { resposta } : {}) };
   }
-  if (x.estado === 'gerando') return { ...base, gerando: true };
+  if (x.estado === 'gerando') {
+    const parcial = typeof x.parcial === 'string' && x.parcial.trim() && x.parcial.length <= MAX_PROGRAMA ? x.parcial : undefined;
+    return { ...base, gerando: true, ...(parcial ? { parcial } : {}) };
+  }
   return null;
 }
 
@@ -44,7 +47,7 @@ export function lerUi(d: unknown): FrameUi | null {
  */
 export function telaDoFrame(f: FrameUi, agora = Date.now()): TelaDaMensagem | null {
   if (f.programa) return { programa: f.programa, ...(f.internet === undefined ? {} : { internet: f.internet }) };
-  if (f.gerando) return { gerando: true, desde: agora };
+  if (f.gerando) return { gerando: true, desde: agora, ...(f.parcial ? { parcial: f.parcial, ...(f.internet === undefined ? {} : { internet: f.internet }) } : {}) };
   if (f.falhou && !f.cancelada && f.pergunta !== undefined && f.resposta !== undefined) return { falhou: { pergunta: f.pergunta, resposta: f.resposta } };
   return null;
 }
@@ -189,8 +192,11 @@ export function aplicarUi<M extends ComTela>(msgs: M[], f: FrameUi): M[] {
   let i = -1;
   for (let k = msgs.length - 1; k >= 0; k--) if (msgs[k].pedidoId === f.id) { i = k; break; }
   if (i < 0) return msgs;
-  const tela = telaDoFrame(f);
-  const { tela: _velha, ...resto } = msgs[i];
+  const { tela: velha, ...resto } = msgs[i];
+  // Um pedaço atrasado não desmancha a tela que já chegou inteira.
+  if (f.parcial && velha?.programa) return msgs;
+  const nova1 = telaDoFrame(f);
+  const tela = nova1?.gerando && velha?.gerando ? { ...nova1, desde: velha.desde ?? nova1.desde } : nova1;
   const nova = { ...resto, ...(f.texto ? { text: f.texto } : {}), ...(tela ? { tela } : {}) } as M;
   return [...msgs.slice(0, i), nova, ...msgs.slice(i + 1)];
 }

@@ -121,11 +121,11 @@ function TelaInterna(props: Props) {
       </AnimatedReanimated.View>
     );
   }
-  if (!tela.programa) return <EsqueletoVivo onCancelar={props.onCancelar} />;
+  if (!tela.programa && !tela.parcial) return <EsqueletoVivo onCancelar={props.onCancelar} />;
   return <Previa {...props} />;
 }
 
-function Previa({ tela, onPerguntar, onEstado, onPedido, onFalhou, onCresceu, onRolar, onSalvar }: Props) {
+function Previa({ tela, onPerguntar, onEstado, onPedido, onFalhou, onCresceu, onRolar, onSalvar, onCancelar }: Props) {
   const { palette, tokens } = useTheme();
   const reduzir = useReducedMotion();
   const { height: alturaJanela } = useWindowDimensions();
@@ -139,12 +139,14 @@ function Previa({ tela, onPerguntar, onEstado, onPedido, onFalhou, onCresceu, on
   const estadoRef = useRef(tela.estado);
   const altura = useSharedValue(ALTURA_ESQUELETO);
 
+  /** Ainda chegando: a mesma tela cresce, com a faixa de baixo até o último bloco. */
+  const montando = !tela.programa;
+
   useEffect(() => {
-    if (!tela.programa) return;
     let vivo = true;
     carregarRenderer().then((h) => { if (vivo) setHtml(h); }).catch(() => { diagTela('prévia: falhou (html)'); if (vivo) onFalhou(); });
     return () => { vivo = false; };
-  }, [tela.programa]);
+  }, []);
 
   const cortada = conteudo > maxPrevia + 24;
 
@@ -177,8 +179,8 @@ function Previa({ tela, onPerguntar, onEstado, onPedido, onFalhou, onCresceu, on
             onErro={() => { if (!mostrou) { diagTela('prévia: falhou (erro antes de aparecer)'); onFalhou(); } }} onRolar={onRolar} />
         </View>
       ) : null}
-      {!mostrou ? <View style={StyleSheet.absoluteFill}><EsqueletoVivo /></View> : null}
-      {mostrou && cortada ? (
+      {!mostrou ? <View style={StyleSheet.absoluteFill}><EsqueletoVivo onCancelar={montando ? onCancelar : undefined} /></View> : null}
+      {mostrou && cortada && !montando ? (
         <View style={styles.rodapeCortada} pointerEvents="box-none">
           <LinearGradient colors={[comAlfa(palette.surface, 0), comAlfa(palette.surface, 0.94)]} style={StyleSheet.absoluteFill} pointerEvents="none" />
           {onSalvar ? <BotaoAbrir rotulo="Salvar" icone="bookmark" onPress={onSalvar} /> : null}
@@ -192,13 +194,34 @@ function Previa({ tela, onPerguntar, onEstado, onPedido, onFalhou, onCresceu, on
       ) : null}
     </AnimatedReanimated.View>
     {/* Inteira à vista: o "Tela cheia" fica embaixo, sem cobrir nada da tela. */}
-    {mostrou && !cortada ? (
+    {mostrou && montando ? <FaixaMontando onCancelar={onCancelar} /> : null}
+    {mostrou && !cortada && !montando ? (
       <View style={styles.rodapeInteira}>
         {onSalvar ? <BotaoAbrir rotulo="Salvar" icone="bookmark" onPress={onSalvar} /> : null}
         <BotaoAbrir rotulo="Tela cheia" onPress={() => setCheia(true)} />
       </View>
     ) : null}
     </View>
+  );
+}
+
+/** Enquanto os próximos blocos não chegam: três pontos, o que está acontecendo e o Cancelar. */
+function FaixaMontando({ onCancelar }: { onCancelar?: () => void }) {
+  const { palette } = useTheme();
+  const reduzir = useReducedMotion();
+  const [cancelou, setCancelou] = useState(false);
+  return (
+    <AnimatedReanimated.View entering={FadeIn.duration(MOV.base).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(MOV.saida)}
+      style={styles.faixa} accessibilityLabel="Montando o resto da tela" accessibilityLiveRegion="polite">
+      <View style={styles.pontos}>{[0, 1, 2].map((i) => <Ponto key={i} cor={palette.primary} atraso={i * 160} parado={reduzir} />)}</View>
+      <Text variant="caption" color={palette.textMuted} style={{ flex: 1 }}>Montando o resto…</Text>
+      {onCancelar ? (
+        <Pressable disabled={cancelou} onPress={() => { haptica.leve(); setCancelou(true); onCancelar(); }} accessibilityRole="button" accessibilityLabel="Cancelar a tela" hitSlop={8}
+          style={({ pressed }) => [styles.cancelar, { borderColor: palette.border, opacity: cancelou ? 0.5 : pressed ? 0.7 : 1 }]}>
+          <Text variant="caption" color={palette.textMuted}>Cancelar</Text>
+        </Pressable>
+      ) : null}
+    </AnimatedReanimated.View>
   );
 }
 
@@ -266,11 +289,15 @@ function Quadro({ html, modo, tela, rolavel, onAltura, onEstado, onPerguntar, on
   // Trocou o tema do app com a tela aberta: ela acompanha.
   useEffect(() => { if (iniciouRef.current) enviarRef.current({ tipo: 'tema', tema }); }, [palette]);
 
+  // Chegou mais um pedaço (ou a tela inteira): a mesma WebView recebe, sem recarregar.
+  useEffect(() => { if (iniciouRef.current) iniciar(); }, [tela.programa, tela.parcial]);
+
   function iniciar() {
-    if (!tela.programa) return;
+    const texto = tela.programa ?? tela.parcial;
+    if (!texto) return;
     iniciouRef.current = true;
     enviarRef.current({ tipo: 'config', internet: tela.internet !== false, modo });
-    enviarRef.current({ tipo: 'programa', texto: tela.programa, tema, ...(tela.estado ? { estado: tela.estado } : {}) });
+    enviarRef.current({ tipo: 'programa', texto, tema, ...(tela.programa ? {} : { streaming: true }), ...(tela.estado ? { estado: tela.estado } : {}) });
   }
 
   const alturasRef = useRef(0);
@@ -477,6 +504,7 @@ const styles = StyleSheet.create({
   quadroPrevia: { position: 'absolute', left: 0, right: 0, top: 0 },
   web: { flex: 1, backgroundColor: 'transparent' },
   rodapeCortada: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 88, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 8, paddingBottom: 12 },
+  faixa: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, marginBottom: 4 },
   rodapeInteira: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: -2, marginBottom: 4 },
   abrir: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1 },
   cheia: { flex: 1 },

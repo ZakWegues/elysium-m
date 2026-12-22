@@ -1,3 +1,4 @@
+import { receberTrabalhos } from './trabalhosPc';
 import { lerRapidas, type Rapidas } from './respostasRapidas';
 import { lerUi, type FrameUi } from './telas';
 import { diagTela } from './telaDiag';
@@ -386,6 +387,8 @@ export function openVoiceConnection(
       // 08/12: o que a Ely faz NO PC agora ("Escrevendo…") — a Hyper Island mostra; null = acabou.
       const texto = (data as { texto?: unknown }).texto;
       ilhaDoPc(typeof texto === 'string' ? texto : null);
+    } else if (data.type === 'tarefas') {
+      receberTrabalhos((data as { tarefas?: unknown }).tarefas);
     } else if (data.type === 'pomodoro') {
       receberFramePomodoro(data as Record<string, unknown>);
     } else if (data.type === 'error') {

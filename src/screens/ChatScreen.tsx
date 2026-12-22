@@ -50,6 +50,8 @@ import { RespostasRapidas } from '../components/RespostasRapidas';
 import { PreAquecerTelas, TelaNaBolha, type AcoesTela } from '../components/TelaNaBolha';
 import { aplicarUi, telaVisivel } from '../lib/telas';
 import { CampoDeMensagem } from '../components/chat/CampoDeMensagem';
+import { CartaoTrabalho } from '../components/chat/CartaoTrabalho';
+import { buscarTrabalhos, useTrabalhosPc } from '../lib/trabalhosPc';
 import { IrAoFim } from '../components/chat/IrAoFim';
 import { SumirNoTopo } from '../components/chat/SumirNoTopo';
 import { rotuloDaHora, separaAntes } from '../lib/campoDeMensagem';
@@ -212,6 +214,8 @@ export default function ChatScreen({
   // 10/12: a Ely do celular sem o PC (lib/elySozinha.ts).
   const modoEly = useModoEly();
   const onlinePc = useEstadoPc().online;
+  const trabalhos = useTrabalhosPc();
+  useEffect(() => { if (onlinePc) buscarTrabalhos(pairing).catch(() => {}); }, [onlinePc, pairing]);
   const [comChaves, setComChaves] = useState(false);
   useEffect(() => { void temChaves().then(setComChaves); }, [modoEly, onlinePc]);
   // 13/12 noite: o estado (versão, tema, modo, PC) vai junto do pedido — a Ely sabe como está o app agora.
@@ -320,7 +324,8 @@ export default function ChatScreen({
   }, [sessionId, pairing.activeIp, pairing.port]);
 
   // 31/10: chat vazio — sincroniza e vê se a conversa mais recente acabou de acontecer no PC.
-  const chatVazio = messages.length === 0;
+  // Com um trabalho do PC na tela, o planeta dá lugar aos cartões.
+  const chatVazio = messages.length === 0 && !trabalhos.length;
   useEffect(() => {
     if (!chatVazio) { setDoPc(null); return; }
     let vivo = true;
@@ -428,7 +433,7 @@ export default function ChatScreen({
     }, setConexao, (f) => {
       // 22/10 (Fase 4): a tela inteligente da resposta — acha a bolha pelo id do pedido.
       // 08/12: e a Hyper Island acompanha ("Montando a tela…" → "Tela pronta").
-      ilhaDaTela(f);
+      if (!f.parcial) ilhaDaTela(f);
       setMessages((prev) => {
         const novas = aplicarUi(prev, f);
         diagTela(`frame ui ${f.programa ? `programa ${f.programa.length} chars` : f.gerando ? 'gerando' : f.cancelada ? 'cancelada' : 'falhou'} ${novas === prev ? 'SEM BOLHA (id ' + f.id.slice(-6) + ')' : 'na bolha'}`);
@@ -1384,7 +1389,7 @@ export default function ChatScreen({
           22.1: só fundo (sem toque). Chat vazio = ela sozinha no meio, como no PC. */}
       {/* 09/11: o aviso de conexão empurra o campo para cima; a esfera e a saudação sobem junto. */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { bottom: alturaAvisos + Math.max(0, alturaCampo - folgaDaBarra - 70) }]}>
-        <Esfera3D vazio={messages.length === 0} titulo={nomeDono ? `${saudacao()}, ${nomeDono}.` : `${saudacao()}.`} dica="Pergunte, peça, mande abrir. Segure o microfone para falar."
+        <Esfera3D vazio={chatVazio} titulo={nomeDono ? `${saudacao()}, ${nomeDono}.` : `${saudacao()}.`} dica="Pergunte, peça, mande abrir. Segure o microfone para falar."
           giro={giroPlaneta} energia={energiaPlaneta} aoPosicionar={aoPosicionarPlaneta} />
       </View>
       {/* 31/10: "Continuar do PC" — a conversa que acabou de acontecer lá, a um toque. */}
@@ -1418,7 +1423,12 @@ export default function ChatScreen({
         onContentSizeChange={aoCrescerConteudo}
         // 14/11 (o dono: "os 3 pontinhos ficam numa faixa que corta a tela"): a pílula vai DENTRO da
         // lista, logo depois da última mensagem, e rola junto — sem faixa de lado a lado.
-        ListFooterComponent={sending && !escrevendoId ? <BolhaPensando texto={textoDaEtapa(etapa, conexao)} /> : null}
+        ListFooterComponent={!trabalhos.length && !(sending && !escrevendoId) ? null : (
+          <View style={{ gap: tokens.spacing.sm }}>
+            {trabalhos.map((t) => <CartaoTrabalho key={t.id} trabalho={t} pairing={pairing} />)}
+            {sending && !escrevendoId ? <BolhaPensando texto={textoDaEtapa(etapa, conexao)} /> : null}
+          </View>
+        )}
         onScroll={(e) => {
           const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
           deslocamento.current = contentOffset.y;

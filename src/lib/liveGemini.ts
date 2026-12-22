@@ -35,9 +35,9 @@ export async function aoVivoDisponivel(): Promise<boolean> {
 
 /** O modelo Live mais novo da lista (os que falam `bidiGenerateContent`), preferindo o de áudio nativo. Pura. */
 export function escolherModeloLive(modelos: { name: string; supportedGenerationMethods?: string[] }[]): string | null {
-  const vivos = modelos.filter((m) => m.supportedGenerationMethods?.includes('bidiGenerateContent')).map((m) => m.name.replace(/^models\//, ''));
+  const vivos = modelos.filter((m) => m.supportedGenerationMethods?.includes('bidiGenerateContent')).map((m) => m.name.replace(/^models\//, '')).filter((n) => !/translat/.test(n));
   const versao = (n: string) => parseFloat(/gemini-(\d+(?:\.\d+)?)/.exec(n)?.[1] ?? '0');
-  const nota = (n: string) => versao(n) * 10 + (/native-audio/.test(n) ? 2 : 0) + (/preview|exp/.test(n) ? 0 : 1);
+  const nota = (n: string) => versao(n) * 10 + (/native-audio/.test(n) ? 2 : 0) + (/^gemini-live-\d/.test(n) ? 1000 : 0) + (/preview|exp/.test(n) ? 0 : 1);
   return vivos.sort((a, b) => nota(b) - nota(a))[0] ?? null;
 }
 

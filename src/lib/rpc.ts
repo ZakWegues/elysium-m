@@ -84,6 +84,10 @@ export type RpcMethod =
   | 'tarefas.adiar'
   | 'tarefas.reagendarAtrasadas'
   | 'tarefas.interpretar'
+  | 'tarefas.fundo'
+  | 'tarefas.fundo.parar'
+  | 'tarefas.fundo.responder'
+  | 'tarefas.fundo.arquivo'
   | 'hoje.ideia'
   | 'hoje.ocultar'
   | 'hoje.revisao'
@@ -779,6 +783,11 @@ export type RpcResults = {
   'tarefas.editar': { tarefa: Tarefa; tarefas: Tarefa[] };
   'tarefas.adiar': { tarefa: Tarefa; tarefas: Tarefa[]; mensagem: string };
   'tarefas.reagendarAtrasadas': { reagendadas: number; tarefas: Tarefa[] };
+  /** 21/12: os trabalhos do Hermes em segundo plano (lidos por `lerTrabalhos`). */
+  'tarefas.fundo': { tarefas: unknown[] };
+  'tarefas.fundo.parar': { ok: boolean; tarefas: unknown[] };
+  'tarefas.fundo.responder': { ok: boolean; tarefas: unknown[] };
+  'tarefas.fundo.arquivo': { message?: string };
   'tarefas.interpretar': { texto: string; quando: string | null; semHora?: boolean; passou?: boolean; vespera?: boolean; rotulo?: string | null };
   'hoje.ideia': { ideia: string };
   'hoje.ocultar': { ocultos: string[] };
