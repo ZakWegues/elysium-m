@@ -129,6 +129,7 @@ export type RpcMethod =
   | 'academia.andamento'
   | 'academia.salvarTreino'
   | 'academia.apagarTreino'
+  | 'academia.preferencias'
   | 'estudo.redacao'
   | 'estudo.leituras'
   | 'estudo.marcarLeitura'
@@ -689,6 +690,9 @@ export type CopiaAcademia = {
   exercicios: Record<string, { anterior: SerieFeita[]; recorde: number | null; sugestao: number | null; descansoS: number; guia: GuiaExercicio | null }>;
   historico: TreinoDoHistorico[];
   em: number;
+  /** 21/12 (PC 2.98+): o catálogo inteiro e o que é da academia dele. */
+  biblioteca?: import('./academiaExtras').ExercicioDaBiblioteca[];
+  preferencias?: import('./academiaExtras').PreferenciasAcademia;
 };
 export type ResumoDoTreino = { treino: string; minutos: number; series: number; volume: number; exercicios: number; recordes: { exercicio: string; kg: number }[]; volumeAntes: number | null };
 export type PerfilCorpo = {
@@ -848,6 +852,7 @@ export type RpcResults = {
   'academia.andamento': { andamento: import('./treinoAtivo').TreinoAtivo | null; encerrados: string[] };
   'academia.salvarTreino': { resumo: ResumoDoTreino; frase: string; copia: CopiaAcademia };
   'academia.apagarTreino': { ok: boolean; copia: CopiaAcademia };
+  'academia.preferencias': { preferencias: import('./academiaExtras').PreferenciasAcademia };
   'corrida.marcar': { corrida: Corrida; painel: PainelCorpo };
   'corrida.delete': { ok: boolean; painel: PainelCorpo };
   'memory.sugestoes': { sugestoes: { id: string; text: string; createdAt: number }[] };
@@ -1070,9 +1075,9 @@ export type AchadoConversa = { sessaoId: string; titulo: string; trecho: string;
 export type ModoAtivo = { id: string; nome: string; icone: string; resumo: string; meu: boolean };
 /** Na lista: os criados por ele trazem a instrução (para editar e apagar). */
 export type ModoDaLista = ModoAtivo & { instrucao?: string };
-/** Cartão de revisão (Leitner, caixas 1–5) — `cartoes.ts` do desktop. */
+/** Cartão de revisão — `cartoes.ts` do desktop (a memória, `s` e `d`, vem do PC 2.98+; ver `fsrs.ts`). */
 export type Cartao = {
-  id: string; frente: string; verso: string; caixa: number; proxima: string;
+  id: string; frente: string; verso: string; caixa: number; proxima: string; s?: number; d?: number; ultimo?: string;
   origem: 'quiz' | 'manual'; criadoEm: number; acertos: number; erros: number;
 };
 /**
@@ -1157,7 +1162,7 @@ export interface CopiaEstudo {
   temas: Record<string, { ok: number; n: number; em: number }>;
   vistas: Record<string, number>;
   erros: { id: string; tema: string; e: string; a: string[]; c: number; x: string }[];
-  cartoes: { id: string; frente: string; verso: string; caixa: number; proxima: string }[];
+  cartoes: ({ id: string; frente: string; verso: string } & import('./fsrs').CartaoRever)[];
   historico: EstudoStatus['historico'];
   redacoes: EstudoStatus['redacoes'];
   lidas: string[];

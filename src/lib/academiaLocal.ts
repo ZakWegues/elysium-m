@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { Pairing } from './pairing';
 import { chavePorPc } from './pcAtivo';
 import { callRpc, RpcHttpError, type CopiaAcademia, type ResumoDoTreino, type Treino, type TreinoFeito } from './rpc';
+import { limparPreferencias, type PreferenciasAcademia } from './academiaExtras';
 import { copiaComTreino, type TreinoAtivo } from './treinoAtivo';
 
 /**
@@ -16,7 +17,7 @@ import { copiaComTreino, type TreinoAtivo } from './treinoAtivo';
  *   estiver ao alcance. O id do treino evita repetir (o PC troca o de mesmo id).
  */
 
-type MetodoAcademia = 'academia.salvarTreino' | 'academia.apagarTreino' | 'academia.salvarFicha';
+type MetodoAcademia = 'academia.salvarTreino' | 'academia.apagarTreino' | 'academia.salvarFicha' | 'academia.preferencias';
 export type OpAcademia = { id: string; metodo: MetodoAcademia; params: Record<string, unknown>; em: number };
 export type EstadoSincronia = 'pronto' | 'sem-conexao' | 'sincronizando';
 
@@ -97,8 +98,11 @@ export async function sincronizarAndamento(pairing: Pairing): Promise<void> {
   } catch { /* sem o PC: segue o daqui */ }
 }
 
-/** Só dado inválido (400) sai da fila. Sem rede, token vencido, PC antigo sem o método ou erro dele: o treino fica guardado. */
-const recusado = (e: unknown) => e instanceof RpcHttpError && e.status === 400;
+/**
+ * Só dado inválido (400) sai da fila. Sem rede, token vencido, PC antigo sem o método ou erro dele: o
+ * treino fica guardado. As preferências num PC antigo (404) saem: ficam só aqui e não travam o resto.
+ */
+const recusado = (e: unknown, m: MetodoAcademia) => e instanceof RpcHttpError && (e.status === 400 || (e.status === 404 && m === 'academia.preferencias'));
 let rodando: Promise<boolean> | null = null;
 let resumoDoPc: { id: string; resumo: ResumoDoTreino } | null = null;
 
@@ -114,7 +118,7 @@ export function sincronizarAcademia(pairing: Pairing): Promise<boolean> {
         const r = await callRpc(pairing, op.metodo, op.params, { timeoutMs: 20000, ...(op.metodo === 'academia.apagarTreino' ? { confirmed: true } : {}) }) as { resumo?: ResumoDoTreino };
         if (op.metodo === 'academia.salvarTreino' && r.resumo) resumoDoPc = { id: String((op.params.treino as TreinoFeito).id), resumo: r.resumo };
       } catch (e) {
-        if (!recusado(e)) { estado = 'sem-conexao'; avisar(); return false; }
+        if (!recusado(e, op.metodo)) { estado = 'sem-conexao'; avisar(); return false; }
       }
       fila = fila.slice(1);
       gravar('fila', fila); avisar();
@@ -122,7 +126,7 @@ export function sincronizarAcademia(pairing: Pairing): Promise<boolean> {
     try {
       const nova = await callRpc(pairing, 'academia.copia', {}, { timeoutMs: 20000 });
       // Entrou mudança enquanto relia: fica a cópia daqui, que já a tem; a próxima volta sobe.
-      if (!fila.length) { copia = nova; gravar('copia', copia); }
+      if (!fila.length) { copia = { ...nova, preferencias: nova.preferencias ?? copia?.preferencias }; gravar('copia', copia); }
       estado = 'pronto';
     } catch { estado = 'sem-conexao'; }
     avisar();
@@ -160,7 +164,18 @@ export async function apagarTreinoFeito(pairing: Pairing, id: string): Promise<v
 export async function salvarFichaNova(pairing: Pairing, treinos: Treino[]): Promise<void> {
   await carregarAcademia();
   if (copia) copia = { ...copia, treinos };
-  await enfileirar(pairing, 'academia.salvarFicha', { treinos: treinos.map((t) => ({ nome: t.nome, exercicios: t.exercicios })) });
+  await enfileirar(pairing, 'academia.salvarFicha', { treinos: treinos.map((t) => ({ id: t.id, nome: t.nome, exercicios: t.exercicios })) });
+}
+
+/** Barra, anilhas e faixas de séries: valem aqui na hora e sobem pela fila. */
+export async function salvarPreferencias(pairing: Pairing, mudar: (p: PreferenciasAcademia) => PreferenciasAcademia): Promise<void> {
+  await carregarAcademia();
+  if (!copia) return;
+  const preferencias = limparPreferencias(mudar(limparPreferencias(copia.preferencias)));
+  copia = { ...copia, preferencias };
+  // Só a última vale: as que ainda esperavam saem.
+  fila = fila.filter((o, i) => o.metodo !== 'academia.preferencias' || (i === 0 && rodando));
+  await enfileirar(pairing, 'academia.preferencias', { preferencias });
 }
 
 /** A ficha nova lida pelo PC (foto/texto) já salva lá: a cópia acompanha. */

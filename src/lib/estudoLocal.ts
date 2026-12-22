@@ -4,7 +4,8 @@ import type { Pairing } from './pairing';
 import { chavePorPc } from './pcAtivo';
 import { callRpc, RpcHttpError, type CopiaEstudo, type ProvaEstudo, type TipoSessaoEstudo } from './rpc';
 import type { QuestaoPronta } from './geradorMatematica';
-import { COPIA_VAZIA, copiaComCartao, copiaComSessao, type SessaoFeita } from './estudoSessao';
+import { COPIA_VAZIA, copiaComCartao, copiaComSessao, diaDe, type SessaoFeita } from './estudoSessao';
+import type { Nota } from './fsrs';
 
 /**
  * 21/12 (Etapa 4) — o Estudo do celular funciona sem o PC, no mesmo desenho da Academia:
@@ -113,9 +114,11 @@ export async function registrarSessao(pairing: Pairing, s: SessaoFeita): Promise
   copia = copiaComSessao(copia, s);
   await enfileirar(pairing, 'estudo.registrar', { ...s });
 }
-export async function responderCartao(pairing: Pairing, id: string, acertou: boolean): Promise<void> {
-  copia = copiaComCartao(copia, id, acertou);
-  await enfileirar(pairing, 'cartoes.responder', { id, acertou });
+export async function responderCartao(pairing: Pairing, id: string, nota: Nota): Promise<void> {
+  const agora = Date.now();
+  copia = copiaComCartao(copia, id, nota, agora);
+  // `acertou` é o que o PC antigo entende; `dia` conta a resposta no dia certo quando a fila sobe depois.
+  await enfileirar(pairing, 'cartoes.responder', { id, nota, acertou: nota > 1, dia: diaDe(agora) });
 }
 export async function marcarLeitura(pairing: Pairing, id: string, lida: boolean): Promise<void> {
   copia = { ...copia, lidas: lida ? [...copia.lidas.filter((x) => x !== id), id] : copia.lidas.filter((x) => x !== id) };

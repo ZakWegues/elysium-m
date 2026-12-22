@@ -8,7 +8,7 @@ const { RpcHttpError, callRpc } = vi.hoisted(() => ({
 vi.mock('../src/lib/rpc', () => ({ callRpc: (...a: unknown[]) => callRpc(...a), RpcHttpError }));
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { _zerarAcademia, apagarTreinoFeito, carregarAcademia, decidirAndamento, definirAtivo, salvarTreinoFeito, sincronizarAcademia, sincronizarAndamento, treinoAtivoAgora } from '../src/lib/academiaLocal';
+import { _zerarAcademia, apagarTreinoFeito, carregarAcademia, decidirAndamento, definirAtivo, salvarFichaNova, salvarPreferencias, salvarTreinoFeito, sincronizarAcademia, sincronizarAndamento, treinoAtivoAgora } from '../src/lib/academiaLocal';
 import type { Pairing } from '../src/lib/pairing';
 import type { CopiaAcademia, TreinoFeito } from '../src/lib/rpc';
 
@@ -42,6 +42,24 @@ describe('21/12: fila da Academia', () => {
       await salvarTreinoFeito(pc, treino('t-bbbbbb'));
       expect(await fila()).toEqual(['academia.salvarTreino']);
     }
+  });
+
+  it('preferências: a última vale, PC antigo (404) não trava a fila e a cópia dele não as apaga', async () => {
+    await AsyncStorage.setItem('academia-copia', JSON.stringify(vazia()));
+    callRpc.mockRejectedValue(new TypeError('Network request failed'));
+    await salvarPreferencias(pc, (p) => ({ ...p, placas: [20, 10] }));
+    await salvarPreferencias(pc, (p) => ({ ...p, barras: { Supino: 15 } }));
+    expect(await fila()).toEqual(['academia.preferencias']);
+    callRpc.mockImplementation(async (_p: unknown, m: string) => { if (m === 'academia.preferencias') throw new RpcHttpError(404, 'método desconhecido'); return m === 'academia.copia' ? vazia() : { ok: true }; });
+    expect(await sincronizarAcademia(pc)).toBe(true);
+    expect(await fila()).toEqual([]);
+    expect(JSON.parse((await AsyncStorage.getItem('academia-copia'))!).preferencias).toMatchObject({ placas: [20, 10], barras: { Supino: 15 } });
+  });
+
+  it('a ficha editada sobe com o id de cada treino (renomear não perde o histórico)', async () => {
+    pcResponde();
+    await salvarFichaNova(pc, [{ id: 'aaaaaa', nome: 'Peito', ordem: 0, exercicios: [] }]);
+    expect(callRpc.mock.calls.find((c) => c[1] === 'academia.salvarFicha')![2]).toEqual({ treinos: [{ id: 'aaaaaa', nome: 'Peito', exercicios: [] }] });
   });
 
   it('dado inválido (400) sai da fila e não trava os próximos', async () => {

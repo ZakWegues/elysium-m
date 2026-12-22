@@ -2,19 +2,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Feather from '@expo/vector-icons/Feather';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import type { Pairing } from '../lib/pairing';
 import { callRpc, type CopiaAcademia, type GuiaExercicio, type Treino, type TreinoDoHistorico } from '../lib/rpc';
 import {
-  apagarTreinoFeito, carregarAcademia, definirAtivo, salvarFichaNova, salvarTreinoFeito, sincronizarAcademia, sincronizarAndamento, trocarCopia, useAcademia,
+  apagarTreinoFeito, carregarAcademia, definirAtivo, salvarFichaNova, salvarPreferencias, salvarTreinoFeito, sincronizarAcademia, sincronizarAndamento, treinoAtivoAgora, trocarCopia, useAcademia,
 } from '../lib/academiaLocal';
 import {
   adicionarExercicio, ajustarDescanso, anteriorDoExercicio, ativoDoHistorico, esquecido, fichaComMudancas, marcadas, marcarTodas, montarAtivo,
   moverExercicio, mudarDescansoDoExercicio, mudarNota, mudouAFicha, naoMarcadas, paraEnviar, relogio, removerExercicio, resumoLocal, totais,
   trocarExercicio, type TreinoAtivo,
 } from '../lib/treinoAtivo';
+import { alvoPadrao, fraseDoQueFalta, guiaDe, problemaDaFicha, resumoDoExercicio, seriesDaFicha, seriesDaSemana, type SeriesDoMusculo } from '../lib/academiaExtras';
 import { lerNumero, mostrarNumero } from '../lib/numeros';
 import { errMessage } from '../lib/errors';
 import { erroDe } from '../lib/textos';
@@ -28,6 +30,10 @@ import {
 import { CartaoExercicio, type Foco } from '../components/academia/CartaoExercicio';
 import { MusicaDoTreino } from '../components/academia/MusicaDoTreino';
 import { FichaNova } from '../components/academia/FichaNova';
+import { EditarFicha } from '../components/academia/EditarFicha';
+import { Biblioteca } from '../components/academia/Biblioteca';
+import { Musculos } from '../components/academia/Musculos';
+import { Anilhas } from '../components/academia/Anilhas';
 import { useImagem } from '../components/academia/imagens';
 
 /**
@@ -40,7 +46,8 @@ import { useImagem } from '../components/academia/imagens';
  * PC: a cópia e o treino moram no aparelho (`academiaLocal.ts`), a fila sobe depois.
  */
 
-type Tela = { t: 'inicio' } | { t: 'treino' } | { t: 'resumo'; fim: number } | { t: 'historico'; h: TreinoDoHistorico } | { t: 'editar'; a: TreinoAtivo; duracao: number } | { t: 'ficha' };
+type Tela = { t: 'inicio' } | { t: 'treino' } | { t: 'resumo'; fim: number } | { t: 'historico'; h: TreinoDoHistorico } | { t: 'editar'; a: TreinoAtivo; duracao: number } | { t: 'ficha' }
+  | { t: 'editarFicha'; treinos: Treino[]; de: string | null };
 
 const dataCurta = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '');
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -63,6 +70,9 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
   const [guia, setGuia] = useState<GuiaExercicio | null>(null);
   const [pedirNome, setPedirNome] = useState<{ titulo: string; ok: (nome: string) => void; inicial?: string } | null>(null);
   const [nome, setNome] = useState('');
+  const [escolher, setEscolher] = useState<{ titulo: string; fora: string[]; ok: (nome: string) => void } | null>(null);
+  const [musculos, setMusculos] = useState<'semana' | Treino[] | null>(null);
+  const [anilhas, setAnilhas] = useState<{ nome: string; kg: number; usar: (kg: number) => void } | null>(null);
   const [foco, setFoco] = useState<Foco>(null);
   const [agora, setAgora] = useState(Date.now());
   const [esqueceuVisto, setEsqueceuVisto] = useState(false);
@@ -101,9 +111,11 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
     }
   }, [agora, ativo]);
 
-  const mudar = (f: (a: TreinoAtivo) => TreinoAtivo | null) => { const a = ativo; if (!a) return; const r = f(a); if (r) definirAtivo(r); };
+  const mudar = (f: (a: TreinoAtivo) => TreinoAtivo | null) => { const a = treinoAtivoAgora(); if (!a) return; const r = f(a); if (r) definirAtivo(r); };
   const vez = copia?.treinos.find((t) => t.id === copia.vez) ?? null;
   const treinosOrdenados = useMemo(() => (copia ? [...copia.treinos].sort((a, b) => (a.id === copia.vez ? -1 : b.id === copia.vez ? 1 : a.ordem - b.ordem)) : []), [copia]);
+  const semana = useMemo(() => seriesDaSemana(copia, Date.now()), [copia]);
+  const daFolha: SeriesDoMusculo[] = musculos === 'semana' ? semana : musculos ? seriesDaFicha(musculos, copia) : [];
   const esquecidoAgora = ativo && !esqueceuVisto ? esquecido(ativo, Date.now()) : undefined;
 
   function comecar(t: Treino) {
@@ -140,10 +152,10 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
 
   function menuDoExercicio(ex: number, a: TreinoAtivo, setA: (f: (a: TreinoAtivo) => TreinoAtivo | null) => void) {
     const e = a.exercicios[ex];
-    const g = copia?.exercicios[e.nome]?.guia;
+    const g = guiaDe(copia, e.nome);
     setMenu({ titulo: e.nome, opcoes: [
       ...(g ? [{ rotulo: 'Como fazer', icone: 'info' as const, onPress: () => setGuia(g) }] : []),
-      { rotulo: 'Trocar exercício', icone: 'repeat', onPress: () => { setNome(''); setPedirNome({ titulo: 'Trocar por', ok: (n) => setA((x) => trocarExercicio(x, ex, n, copia)) }); } },
+      { rotulo: 'Trocar exercício', icone: 'repeat', onPress: () => setEscolher({ titulo: 'Trocar por', fora: a.exercicios.map((x) => x.nome), ok: (n) => setA((x) => trocarExercicio(x, ex, n, copia)) }) },
       ...(ex > 0 ? [{ rotulo: 'Mover para cima', icone: 'arrow-up' as const, onPress: () => setA((x) => moverExercicio(x, ex, -1)) }] : []),
       ...(ex < a.exercicios.length - 1 ? [{ rotulo: 'Mover para baixo', icone: 'arrow-down' as const, onPress: () => setA((x) => moverExercicio(x, ex, 1)) }] : []),
       { rotulo: e.nota ? 'Mudar a nota' : 'Nota', icone: 'edit-3', onPress: () => { setNome(e.nota ?? ''); setPedirNome({ titulo: 'Nota', inicial: e.nota, ok: (n) => setA((x) => mudarNota(x, ex, n)) }); } },
@@ -156,12 +168,27 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
   }
 
   function adicionar(setA: (f: (a: TreinoAtivo) => TreinoAtivo | null) => void, a: TreinoAtivo) {
-    const ja = new Set(a.exercicios.map((e) => e.nome));
-    const daFicha = [...new Set((copia?.treinos ?? []).flatMap((t) => t.exercicios.map((e) => e.nome)))].filter((n) => !ja.has(n)).slice(0, 12);
-    setMenu({ titulo: 'Adicionar exercício', opcoes: [
-      { rotulo: 'Digitar o nome', icone: 'edit-3', onPress: () => { setNome(''); setPedirNome({ titulo: 'Nome do exercício', ok: (n) => setA((x) => adicionarExercicio(x, n, copia)) }); } },
-      ...daFicha.map((n) => ({ rotulo: n, onPress: () => setA((x) => adicionarExercicio(x, n, copia)) })),
-    ] });
+    setEscolher({ titulo: 'Adicionar exercício', fora: a.exercicios.map((e) => e.nome), ok: (n) => setA((x) => adicionarExercicio(x, n, copia)) });
+  }
+
+  // ── editar a ficha ───────────────────────────────────────────────────────
+  const editarFicha = (de: string | null) => { if (copia) { setPrevia(null); setTela({ t: 'editarFicha', treinos: copia.treinos, de }); } };
+  const mudouFicha = tela.t === 'editarFicha' && tela.treinos !== copia?.treinos && JSON.stringify(tela.treinos) !== JSON.stringify(copia?.treinos);
+  function sairDaFicha() {
+    if (tela.t !== 'editarFicha') return;
+    if (!mudouFicha) { setTela({ t: 'inicio' }); return; }
+    setConfirma({ titulo: 'Sair sem salvar?', texto: 'As mudanças na ficha somem.', confirmar: 'Sair sem salvar', ok: () => setTela({ t: 'inicio' }) });
+  }
+  function salvarFicha() {
+    if (tela.t !== 'editarFicha' || !copia) return;
+    if (!mudouFicha) { setTela({ t: 'inicio' }); return; }
+    const problema = problemaDaFicha(tela.treinos);
+    if (problema) { toast.mostrar(problema); return; }
+    const antes = copia.treinos;
+    void salvarFichaNova(pairing, tela.treinos);
+    void haptica.sucesso();
+    setTela({ t: 'inicio' });
+    toast.mostrar('Ficha salva', () => { void salvarFichaNova(pairing, antes); });
   }
 
   async function importar() {
@@ -175,6 +202,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
   }
 
   const menuDoTopo = () => setMenu({ opcoes: [
+    ...(copia ? [{ rotulo: 'Editar a ficha', icone: 'edit-3' as const, detalhe: 'Ordem, séries, exercícios e treinos', onPress: () => editarFicha(copia?.vez ?? null) }] : []),
     { rotulo: 'Trocar a ficha', icone: 'camera', detalhe: 'Foto ou texto; precisa do PC', onPress: () => setTela({ t: 'ficha' }) },
     ...(copia?.temFichaAnterior ? [{ rotulo: 'Voltar a ficha anterior', icone: 'rotate-ccw' as const, onPress: () => setConfirma({ titulo: 'Voltar a ficha anterior?', texto: 'A atual vira a "anterior": dá para trocar de novo.', confirmar: 'Voltar', perigo: false, ok: () => { void callRpc(pairing, 'academia.voltarFicha', {}, { timeoutMs: 15000 }).then(() => sincronizarAcademia(pairing)).catch((e) => toast.mostrar(erroDe('voltar a ficha', errMessage(e)))); } }) }] : []),
     { rotulo: 'Importar histórico (CSV)', icone: 'upload', onPress: () => void importar() },
@@ -193,9 +221,9 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
     <>
       {a.exercicios.map((e, ex) => (
         <CartaoExercicio key={`${e.nome}-${ex}`} pairing={pairing} a={a} ex={ex} copia={copia} mudar={setA} modo={modo} foco={foco} setFoco={setFoco}
-          onGuia={() => { const g = copia?.exercicios[e.nome]?.guia; if (g) setGuia(g); else toast.mostrar('Sem "como fazer" para este exercício'); }}
+          onGuia={() => { const g = guiaDe(copia, e.nome); if (g) setGuia(g); else toast.mostrar('Sem "como fazer" para este exercício'); }}
           onMenu={() => menuDoExercicio(ex, a, setA)} onDescanso={() => menuDoDescanso(ex)}
-          onPedirReps={() => toast.mostrar('Ponha as repetições')} />
+          onPedirReps={() => toast.mostrar('Ponha as repetições')} onAnilhas={(kg, usar) => setAnilhas({ nome: e.nome, kg, usar })} />
       ))}
       <Button title="Exercício" icone="plus" variant="secondary" largo onPress={() => adicionar(setA, a)} />
     </>
@@ -210,6 +238,15 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
           <FichaNova pairing={pairing} onCancelar={() => setTela({ t: 'inicio' })}
             onSalvou={() => { void callRpc(pairing, 'academia.copia', {}, { timeoutMs: 20000 }).then(trocarCopia).catch(() => {}); setTela({ t: 'inicio' }); toast.mostrar('Ficha trocada'); }} />
         </ScrollView>
+      </>
+    );
+  } else if (tela.t === 'editarFicha') {
+    corpo = (
+      <>
+        {topo('Editar a ficha', { icone: 'x', rotulo: 'Sair da edição', onPress: sairDaFicha }, <Button title="Salvar" size="p" onPress={salvarFicha} />)}
+        <EditarFicha pairing={pairing} copia={copia} treinos={tela.treinos} inicial={tela.de} fim={insets.bottom} setTreinos={(treinos) => setTela((t) => (t.t === 'editarFicha' ? { ...t, treinos } : t))}
+          aviso={toast.mostrar} menu={(titulo, opcoes) => setMenu({ titulo, opcoes })} onGuia={setGuia} onMusculos={() => setMusculos(tela.treinos)}
+          pedirNome={(titulo, inicial, ok) => { setNome(inicial); setPedirNome({ titulo, inicial, ok }); }} />
       </>
     );
   } else if (tela.t === 'treino' && ativo) {
@@ -343,12 +380,21 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
                 <StatTile valor={String(copia.treinosNoMes)} rotulo="Este mês" />
                 <StatTile valor={ultimo ? diasAtras(ultimo.inicio) : '—'} rotulo="Último treino" />
               </View>
-              <SectionHeader titulo="Treinos" />
+              <SectionHeader titulo="Treinos" acao={{ rotulo: 'Editar', onPress: () => editarFicha(copia?.vez ?? null) }} />
               {treinosOrdenados.map((t) => (
                 <ActionCard key={t.id} area="academia" icone="activity" titulo={t.nome} destaque={t.id === vez?.id} selo={t.id === vez?.id ? 'Hoje' : undefined}
                   detalhe={t.exercicios.map((e) => e.nome).join(' · ')} onPress={() => setPrevia(t)}
                   rodape={ativo ? undefined : <Button title="Começar" size="m" largo variant={t.id === vez?.id ? 'primary' : 'secondary'} onPress={() => comecar(t)} />} />
               ))}
+              {semana.length ? (
+                <>
+                  <SectionHeader titulo="Séries na semana" acao={{ rotulo: 'Ver tudo', onPress: () => setMusculos('semana') }} />
+                  <Pressable onPress={() => setMusculos('semana')} accessibilityRole="button" accessibilityLabel={`Séries na semana. ${fraseDoQueFalta(semana)}`} style={[styles.bloco, { backgroundColor: palette.surface, gap: 14 }]}>
+                    <Text variant="bodyStrong">{fraseDoQueFalta(semana)}</Text>
+                    <Musculos lista={[...semana].sort((a, b) => b.falta / b.alvo[0] - a.falta / a.alvo[0]).slice(0, 4)} />
+                  </Pressable>
+                </>
+              ) : null}
             </>
           )}
           <SectionHeader titulo="Música" />
@@ -370,11 +416,13 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
   }
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={() => (tela.t === 'inicio' || tela.t === 'treino' ? onClose() : setTela({ t: ativo ? 'treino' : 'inicio' }))} statusBarTranslucent>
+    <Modal visible={visible} animationType="slide" onRequestClose={() => (tela.t === 'inicio' || tela.t === 'treino' ? onClose() : tela.t === 'editarFicha' ? sairDaFicha() : setTela({ t: ativo ? 'treino' : 'inicio' }))} statusBarTranslucent>
+      <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: palette.background }}>
         {corpo}
         <Snackbar estado={toast} />
       </KeyboardAvoidingView>
+      </GestureHandlerRootView>
 
       <Sheet visivel={!!previa} onFechar={() => setPrevia(null)} titulo={previa?.nome}>
         {previa ? (
@@ -383,10 +431,11 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
               {previa.exercicios.map((e, i) => {
                 const ant = anteriorDoExercicio(copia, e.nome).filter((s) => s.tipo !== 'aquecimento');
                 const melhor = ant.reduce<typeof ant[number] | null>((m, s) => (!m || (s.kg ?? 0) > (m.kg ?? 0) ? s : m), null);
-                return <ListRow key={e.nome} titulo={e.nome} detalhe={`${e.aquecimento ? `${e.aquecimento} aquec. + ` : ''}${e.series} × ${e.reps}`} valor={melhor ? `${melhor.kg !== undefined ? `${mostrarNumero(melhor.kg)} kg × ` : ''}${melhor.reps}` : undefined} divisor={i > 0} />;
+                return <ListRow key={e.nome} titulo={e.nome} detalhe={resumoDoExercicio(e)} valor={melhor ? `${melhor.kg !== undefined ? `${mostrarNumero(melhor.kg)} kg × ` : ''}${melhor.reps}` : undefined} divisor={i > 0} />;
               })}
             </ListGroup>
             <Button title={ativo ? 'Voltar ao treino aberto' : 'Começar treino'} size="g" largo onPress={() => comecar(previa)} />
+            <Button title="Editar este treino" icone="edit-3" variant="ghost" onPress={() => editarFicha(previa.id)} />
           </View>
         ) : null}
       </Sheet>
@@ -394,6 +443,19 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
       <Sheet visivel={!!guia} onFechar={() => setGuia(null)} titulo={guia?.nome}>
         {guia ? <ComoFazer pairing={pairing} g={guia} /> : null}
       </Sheet>
+
+      <Biblioteca pairing={pairing} copia={copia} visivel={!!escolher} titulo={escolher?.titulo ?? ''} fora={escolher?.fora ?? []} onFechar={() => setEscolher(null)}
+        onEscolher={(n) => { const e = escolher; setEscolher(null); e?.ok(n); }} />
+
+      <Sheet visivel={!!musculos} onFechar={() => setMusculos(null)} titulo={musculos === 'semana' ? 'Séries na semana' : 'Séries desta ficha'}>
+        <View style={{ gap: tokens.spacing.sm }}>
+          <Text variant="caption">{musculos === 'semana' ? 'De segunda até agora.' : 'Fazendo cada treino uma vez por semana.'} O músculo principal conta 1 e o que ajuda conta meia; aquecimento não conta. Toque para mudar a faixa.</Text>
+          <Musculos lista={daFolha} onAlvo={(m, alvo) => void salvarPreferencias(pairing, (p) => { const { [m]: _x, ...resto } = p.alvos; const padrao = alvoPadrao(m); return { ...p, alvos: !alvo || (alvo[0] === padrao[0] && alvo[1] === padrao[1]) ? resto : { ...resto, [m]: alvo } }; })} />
+        </View>
+      </Sheet>
+
+      <Anilhas aberto={anilhas} copia={copia} onFechar={() => setAnilhas(null)} onUsar={(kg) => { anilhas?.usar(kg); setAnilhas(null); }}
+        onPreferencias={(f) => void salvarPreferencias(pairing, f)} />
 
       <Sheet visivel={!!pedirNome} onFechar={() => setPedirNome(null)} titulo={pedirNome?.titulo}>
         <View style={{ gap: tokens.spacing.md }}>

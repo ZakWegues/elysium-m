@@ -105,8 +105,8 @@ describe('contas do desempenho', () => {
   it('cartão certo volta mais tarde, errado volta amanhã', () => {
     const c = copia({ cartoes: [{ id: 'k', frente: 'f', verso: 'v', caixa: 2, proxima: '2026-12-20' }, { id: 'z', frente: 'f', verso: 'v', caixa: 1, proxima: '2026-12-24' }] });
     expect(cartoesDeHoje(c, T0).map((k) => k.id)).toEqual(['k']);
-    expect(copiaComCartao(c, 'k', true, T0).cartoes[0]).toMatchObject({ caixa: 3, proxima: '2026-12-28' });
-    expect(copiaComCartao(c, 'k', false, T0).cartoes[0]).toMatchObject({ caixa: 1, proxima: '2026-12-22' });
+    expect(copiaComCartao(c, 'k', 3, T0).cartoes[0]!.proxima > '2026-12-24').toBe(true);
+    expect(copiaComCartao(c, 'k', 1, T0).cartoes[0]).toMatchObject({ caixa: 1, proxima: '2026-12-22' });
   });
 
   it('data oficial entra no lugar da previsão da mesma fase', () => {
@@ -127,7 +127,7 @@ describe('guardar e subir', () => {
     callRpc.mockRejectedValue(new TypeError('Network request failed'));
     await registrarSessao(pc, feita('c-1'));
     await marcarLeitura(pc, 'geografia', true);
-    await responderCartao(pc, 'k', true);
+    await responderCartao(pc, 'k', 3);
     expect(estudoAgora()).toMatchObject({ fila: 3, semPc: true });
     expect(estudoAgora().copia.temas['hist-idade-media']!.n).toBe(2);
     expect(await fila()).toEqual(['estudo.registrar', 'estudo.marcarLeitura', 'cartoes.responder']);
@@ -143,7 +143,7 @@ describe('guardar e subir', () => {
     await registrarSessao(pc, feita('c-1'));
     expect(await fila()).toEqual(['estudo.registrar']);
     callRpc.mockImplementation(async (_p: unknown, m: string) => { if (m === 'estudo.copia') return copia(); throw new RpcHttpError(m === 'estudo.registrar' ? 400 : 404, 'não'); });
-    await responderCartao(pc, 'sumiu', true);
+    await responderCartao(pc, 'sumiu', 2);
     expect(await fila()).toEqual([]);
   });
 

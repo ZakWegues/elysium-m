@@ -38,7 +38,7 @@ export function relogio(ms: number): string {
 }
 
 const descansoPadrao = (e: Pick<Exercicio, 'tipo'> | undefined) => (e?.tipo === 'composto' ? 120 : 90);
-const ehComposto = (nome: string) => /supino|puxada|remada|leg ?press|agachamento|terra|stiff|desenvolvimento|barra fixa|paralela|afundo|hack|levantamento/i.test(nome);
+export const ehComposto = (nome: string) => /supino|puxada|remada|leg ?press|agachamento|terra|stiff|desenvolvimento|barra fixa|paralela|afundo|hack|levantamento/i.test(nome);
 
 /** O treino da ficha vira o treino em andamento: aquecimento + séries válidas, sem valores (o ANTERIOR sugere). Pura. */
 export function montarAtivo(treino: Treino, copia: CopiaAcademia | null, agora: number, id = novoIdTreino(agora)): TreinoAtivo {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type { Pairing } from '../../lib/pairing';
 import type { CopiaAcademia, SerieFeita, TipoSerie } from '../../lib/rpc';
@@ -9,9 +9,10 @@ import {
   adicionarSerie, alternarFeita, anteriorDoExercicio, copiarAnterior, editarSerie, relogio, removerSerie, trocarTipo,
   type TreinoAtivo,
 } from '../../lib/treinoAtivo';
+import { guiaDe, usaAnilhas } from '../../lib/academiaExtras';
 import { corDaArea, useTheme } from '../../theme';
 import { Button, IconButton, Text } from '../ui';
-import { useImagem } from './imagens';
+import { Miniatura } from './Biblioteca';
 
 /**
  * 21/12 (Etapa 3) — um exercício do treino, como no Hevy: miniatura, nome, ⋯, a tabela
@@ -25,7 +26,7 @@ export type Foco = { ex: number; i: number; campo: 'kg' | 'reps' } | null;
 
 const curto = (s: SerieFeita | null) => (s ? `${s.kg !== undefined ? `${mostrarNumero(s.kg)} × ` : ''}${s.reps}` : '—');
 
-export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setFoco, onGuia, onMenu, onDescanso, onPedirReps }: {
+export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setFoco, onGuia, onMenu, onDescanso, onPedirReps, onAnilhas }: {
   pairing: Pairing;
   a: TreinoAtivo;
   ex: number;
@@ -38,11 +39,12 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
   onMenu: () => void;
   onDescanso: () => void;
   onPedirReps: () => void;
+  /** 21/12: a conta das anilhas; `usar` põe o peso na série. */
+  onAnilhas: (kg: number, usar: (kg: number) => void) => void;
 }) {
   const { palette, tokens } = useTheme();
   const e = a.exercicios[ex];
-  const guia = copia?.exercicios[e.nome]?.guia ?? null;
-  const img = useImagem(pairing, guia?.id);
+  const guia = guiaDe(copia, e.nome);
   const anteriores = anteriorDoExercicio(copia, e.nome);
   const sugestao = copia?.exercicios[e.nome]?.sugestao;
   const cores: Record<TipoSerie, string> = { aquecimento: palette.warning, normal: palette.textMuted, falha: palette.error, drop: corDaArea('ely', palette).cor };
@@ -52,9 +54,8 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
   return (
     <View style={[styles.cartao, { backgroundColor: palette.surface, borderRadius: 16 }]}>
       <View style={styles.cabeca}>
-        <Pressable onPress={onGuia} accessibilityRole="button" accessibilityLabel={`Como fazer ${e.nome}`} hitSlop={4}
-          style={[styles.mini, { backgroundColor: img ? '#fff' : palette.surface3 }]}>
-          {img ? <Image source={{ uri: img }} style={styles.miniImg} resizeMode="contain" /> : <Feather name="activity" size={18} color={palette.textMuted} />}
+        <Pressable onPress={onGuia} accessibilityRole="button" accessibilityLabel={`Como fazer ${e.nome}`} hitSlop={4}>
+          <Miniatura pairing={pairing} guia={guia} />
         </Pressable>
         <Pressable onPress={onGuia} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`Como fazer ${e.nome}`}>
           <Text variant="bodyStrong" color={palette.primary} numberOfLines={2}>{e.nome}</Text>
@@ -142,6 +143,11 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
             </View>
             {focado && foco ? (
               <View style={styles.passos}>
+                {foco.campo === 'kg' && usaAnilhas(e.nome) ? (
+                  <View style={{ flex: 1, alignItems: 'flex-start' }}>
+                    <Button title="Anilhas" icone="disc" variant="ghost" size="p" onPress={() => onAnilhas(s.kg ?? ant?.kg ?? 0, (kg) => mudar((x) => editarSerie(x, ex, i, 'kg', kg)))} />
+                  </View>
+                ) : null}
                 {(foco.campo === 'kg' ? [-2.5, 2.5] : [-1, 1]).map((p) => (
                   <Pressable key={p} hitSlop={4} accessibilityRole="button" accessibilityLabel={`${p > 0 ? 'Mais' : 'Menos'} ${Math.abs(p)}`}
                     onPress={() => {
@@ -177,8 +183,6 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
 const styles = StyleSheet.create({
   cartao: { padding: 14, gap: 8 },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  mini: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  miniImg: { width: 44, height: 44 },
   infos: { flexDirection: 'row', gap: 14, flexWrap: 'wrap' },
   linhaInfo: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 24 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },

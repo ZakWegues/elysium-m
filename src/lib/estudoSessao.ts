@@ -1,4 +1,5 @@
 import bruto from './conteudoEstudo.json';
+import { paraHoje, responder, type Nota } from './fsrs';
 import { gerarSerie, TIPOS_MAT, type NivelMat, type QuestaoPronta } from './geradorMatematica';
 import type { CopiaEstudo, ProvaEstudo, TipoSessaoEstudo } from './rpc';
 
@@ -163,12 +164,12 @@ export function copiaComSessao(c: CopiaEstudo, s: SessaoFeita): CopiaEstudo {
 
 // ---------- cartões ----------
 
-const INTERVALOS = [1, 3, 7, 14, 30];
-export const cartoesDeHoje = (c: CopiaEstudo, agora = Date.now()): CopiaEstudo['cartoes'] => c.cartoes.filter((k) => k.proxima <= diaDe(agora)).sort((a, b) => a.proxima.localeCompare(b.proxima) || a.caixa - b.caixa);
+/** Os cartões de hoje, até o limite do dia (o atraso não vira montanha). `mais` = quantos além dele. */
+export const cartoesDeHoje = (c: CopiaEstudo, agora = Date.now(), mais = 0): CopiaEstudo['cartoes'] => paraHoje(c.cartoes, diaDe(agora), mais);
 
-/** A regra das caixas (igual à do PC): acertou, volta mais tarde; errou, volta amanhã. */
-export function copiaComCartao(c: CopiaEstudo, id: string, acertou: boolean, agora = Date.now()): CopiaEstudo {
-  return { ...c, cartoes: c.cartoes.map((k) => { if (k.id !== id) return k; const caixa = acertou ? Math.min(5, k.caixa + 1) : 1; const d = new Date(agora); d.setDate(d.getDate() + (acertou ? INTERVALOS[caixa - 1]! : 1)); return { ...k, caixa, proxima: diaDe(d) }; }) };
+/** O cartão respondido, com a mesma conta do PC (`fsrs.ts`). */
+export function copiaComCartao(c: CopiaEstudo, id: string, nota: Nota, agora = Date.now()): CopiaEstudo {
+  return { ...c, cartoes: c.cartoes.map((k) => (k.id === id ? responder(k, nota, diaDe(agora)) : k)) };
 }
 
 // ---------- desempenho ----------
