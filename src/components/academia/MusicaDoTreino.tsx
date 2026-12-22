@@ -30,22 +30,35 @@ export function MusicaDoTreino({ pairing }: { pairing: Pairing }) {
   const [carregando, setCarregando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [novas, setNovas] = useState(false);
+  /** 22/12: o Spotify recusou por falta de permissão (ou nunca foi conectado): resolve daqui. */
+  const [reconectar, setReconectar] = useState(false);
   const musica = useMusica();
 
   async function abrirListas() {
-    setCarregando(true); setAviso(null);
+    setCarregando(true); setAviso(null); setReconectar(false);
     const chave = chavePorPc('academia-playlists');
     try {
       const r = await callRpc(pairing, 'musica.playlists', {}, { timeoutMs: 15000 });
-      if (!r.conectado) setAviso('Conecte o Spotify no PC para ver as suas playlists.');
+      if (!r.conectado) { setAviso('Conecte o Spotify para ver as suas playlists.'); setReconectar(true); }
       setListas(r.playlists);
       AsyncStorage.setItem(chave, JSON.stringify(r.playlists)).catch(() => {});
     } catch (e) {
       const guardadas = JSON.parse((await AsyncStorage.getItem(chave).catch(() => null)) ?? '[]') as Playlist[];
       setListas(guardadas);
       const recusou = e instanceof RpcHttpError && !/^HTTP|fetch|network/i.test(e.message);
-      if (!guardadas.length) setAviso(recusou ? e.message : 'O PC não respondeu. As playlists abrem direto no Spotify.');
+      setReconectar(recusou && /permiss|desconectado|login/i.test((e as Error).message));
+      if (!guardadas.length || recusou) setAviso(recusou ? e.message : 'O PC não respondeu. As playlists abrem direto no Spotify.');
     } finally { setCarregando(false); }
+  }
+
+  /** A autorização é uma página no navegador do PC: abre lá e a lista volta quando ele aceitar. */
+  async function abrirLogin() {
+    setCarregando(true);
+    try {
+      await callRpc(pairing, 'spotify.login', {}, { timeoutMs: 12000 });
+      setReconectar(false); setListas(null);
+      setAviso('Abri a página do Spotify no PC. Aceite lá e toque em Suas playlists.');
+    } catch { setAviso('O PC não respondeu. Tente de novo com ele ligado.'); } finally { setCarregando(false); }
   }
 
   async function tocar(p: Playlist) {
@@ -72,6 +85,7 @@ export function MusicaDoTreino({ pairing }: { pairing: Pairing }) {
         </ScrollView>
       ) : null}
       {aviso ? <Text variant="micro">{aviso}</Text> : null}
+      {reconectar ? <Button title="Reconectar o Spotify" icone="refresh-cw" largo loading={carregando} onPress={() => void abrirLogin()} /> : null}
       {listas && !listas.length ? <Button title="Abrir o Spotify" icone="external-link" variant="secondary" largo onPress={() => void abrirSpotify(setAviso)} /> : null}
       {!novas ? (
         <Button title="Ver novas pra treinar" icone="zap" variant="ghost" size="p" onPress={() => { setNovas(true); void carregarSugestoes(pairing, { momento: 'treino' }); }} />

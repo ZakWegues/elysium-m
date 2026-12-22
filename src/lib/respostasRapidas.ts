@@ -34,6 +34,7 @@ export function botoesDasRapidas(r: Rapidas | undefined, sugestoes: string[] = [
   }
   // 25/11: já está no celular.
   for (const p of (r?.prontas ?? []).filter((x) => !/\bno celular\b/i.test(x))) out.push({ rotulo: p, valor: p, tipo: 'pronta' });
-  if (r?.pergunta) out.push({ rotulo: 'Outra resposta…', valor: '', tipo: 'outra' });
+  // 22/12: pergunta aberta sem botão nenhum: ele escreve ou fala, sem um "Outra resposta…" sozinho.
+  if (r?.pergunta && out.length) out.push({ rotulo: 'Outra resposta…', valor: '', tipo: 'outra' });
   return out;
 }
