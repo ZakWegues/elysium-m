@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { Figura } from '../../components/Desenho';
 import { Button, Card, EmptyState, ProgressBar, Text, Toque } from '../../components/ui';
 import { responderCartao, useEstudo } from '../../lib/estudoLocal';
 import { cartoesDeHoje, diaDe } from '../../lib/estudoSessao';
@@ -24,7 +25,7 @@ export function Cartoes({ nav }: { nav: Nav }) {
   const restam = c ? 0 : vencidos(copia.cartoes, hoje).length;
   const mais = () => { setLista(cartoesDeHoje(copia, Date.now(), 10)); setI(0); setErrados(0); setVirado(false); };
 
-  if (!lista.length && !restam) return <EmptyState icone="layers" texto="Nada para revisar hoje. O que você erra nas questões volta aqui no dia certo." />;
+  if (!lista.length && !restam) return <EmptyState icone="layers" figura={<Figura nome="cartas" lado={76} />} texto="Nada para revisar hoje. O que você erra nas questões volta aqui no dia certo." />;
   if (!c) return (
     <>
       <View style={{ gap: 2 }}><Text variant="caption">Revisão feita</Text><Text variant="display" accessibilityRole="header">{lista.length ? `${lista.length - errados} de ${lista.length}` : 'Meta do dia'}</Text></View>

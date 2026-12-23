@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import { Figura } from '../../components/Desenho';
 import { Button, Card, EmptyState, ListGroup, ListRow, ProgressBar, SectionHeader, SegmentedControl, StatTile, Text, Toque } from '../../components/ui';
 import { abrirLinkSeguro } from '../../lib/abrirLink';
 import { errMessage } from '../../lib/errors';
@@ -96,7 +97,7 @@ export function TelaDoTema({ nav, id }: { nav: Nav; id: string }) {
         <>
           {c.v.length ? (
             <ListGroup>{c.v.map((v, i) => <ListRow key={v.url} divisor={i > 0} icone="play" area="estudo" titulo={v.titulo} linhas={2} detalhe={[v.canal, v.dur].filter(Boolean).join(' · ')} onPress={() => abrirLinkSeguro(v.url)} />)}</ListGroup>
-          ) : <EmptyState icone="video" texto="Ainda não escolhi vídeos para este tema." />}
+          ) : <EmptyState icone="video" figura={<Figura nome="tv" lado={76} />} texto="Ainda não escolhi vídeos para este tema." />}
           <Button largo variant="secondary" icone="search" title="Buscar no YouTube" onPress={() => abrirLinkSeguro(`https://www.youtube.com/results?search_query=${encodeURIComponent(`${t.nome} ${t.nomeMateria} aula vestibular`)}`)} />
         </>
       )}

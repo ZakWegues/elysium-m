@@ -12,6 +12,7 @@ import {
 import { relogio } from '../../lib/treinoAtivo';
 import { haptica } from '../../lib/haptica';
 import { useTheme } from '../../theme';
+import { Figura } from '../Desenho';
 import { Button, Chip, EmptyState, IconButton, NumberField, Text, Toque, type OpcaoDaFolha } from '../ui';
 import { Biblioteca, Miniatura } from './Biblioteca';
 
@@ -70,7 +71,7 @@ export function EditarFicha({ pairing, copia, treinos, setTreinos, inicial, fim,
         </ScrollView>
       </View>
       <ScrollView scrollEnabled={!arrastando} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: fim + 90 }} keyboardShouldPersistTaps="handled">
-        {!t ? <EmptyState icone="clipboard" texto="A ficha ficou sem treinos." acao={{ rotulo: 'Novo treino', onPress: () => abrir(treinoNovo(treinos)) }} /> : (
+        {!t ? <EmptyState icone="clipboard" figura={<Figura nome="prancheta" lado={76} />} texto="A ficha ficou sem treinos." acao={{ rotulo: 'Novo treino', onPress: () => abrir(treinoNovo(treinos)) }} /> : (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View style={{ flex: 1 }}>

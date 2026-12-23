@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { Figura } from '../../components/Desenho';
 import { Button, Card, EmptyState, ListGroup, ListRow, SectionHeader, StatTile, Text } from '../../components/ui';
 import { useEstudo } from '../../lib/estudoLocal';
 import { pct, porMateria, semana, temasFracos } from '../../lib/estudoSessao';
@@ -16,7 +17,7 @@ export function Desempenho({ nav }: { nav: Nav }) {
   const simulados = copia.historico.filter((h) => h.tipo === 'mini' || h.tipo === 'simulado').slice(-8);
   const mats = porMateria(copia.temas).filter((m) => m.n >= 10).sort((a, b) => a.ok / a.n - b.ok / b.n);
   const cor = corDaArea('estudo', palette).cor;
-  if (!total) return <><Text variant="heading" accessibilityRole="header">Desempenho</Text><EmptyState icone="trending-up" texto="Responda algumas questões e o seu desempenho aparece aqui." acao={{ rotulo: 'Fazer 10 questões', onPress: () => nav.comecar({ tipo: 'materia' }, 'Questões misturadas') }} /></>;
+  if (!total) return <><Text variant="heading" accessibilityRole="header">Desempenho</Text><EmptyState icone="trending-up" figura={<Figura nome="degraus" lado={76} />} texto="Responda algumas questões e o seu desempenho aparece aqui." acao={{ rotulo: 'Fazer 10 questões', onPress: () => nav.comecar({ tipo: 'materia' }, 'Questões misturadas') }} /></>;
   return (
     <>
       <Text variant="heading" accessibilityRole="header">Desempenho</Text>

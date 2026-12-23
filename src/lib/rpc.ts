@@ -69,6 +69,7 @@ export type RpcMethod =
   | 'celular.chaves'
   | 'cerebro.status'
   | 'system.conexoes'
+  | 'cerebro.bancada'
   | 'cerebro.medir'
   | 'aoVivo.testar'
   | 'aoVivo.instrucoes'
@@ -769,6 +770,7 @@ export type RpcResults = {
   'celular.chaves': { chaves: Record<string, string> };
   /** 10/12: os provedores do PC — uso do dia, quem está fora e o ranking medido. */
   'cerebro.status': { usos: Record<string, { ok: number; falhas: number }>; fora: { modelo: string; motivo: string; ate: number }[]; ranking: Record<string, { ms: number | null; ferramentas?: boolean }> };
+  'cerebro.bancada': { nota: number; perguntas: number; falhas: number; msMediana: number | null; itens: unknown[] };
   'cerebro.medir': { medidas: { elo: string; ms: number | null; ferramentas: boolean; erro?: string }[] };
   /** 10/12: bancada do Gemini Live no PC. */
   'aoVivo.instrucoes': { sistema: string; ferramentas: { name: string; description: string; parameters?: object }[] };

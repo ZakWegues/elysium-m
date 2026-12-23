@@ -1,3 +1,4 @@
+import { Figura } from '../components/Desenho';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -383,7 +384,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
           {!copia ? (
             <EmptyState icone="wifi-off" texto="Abra a Academia uma vez com o PC ligado para guardar a ficha no celular." acao={{ rotulo: 'Tentar de novo', onPress: () => void sincronizarAcademia(pairing) }} />
           ) : !copia.treinos.length ? (
-            <EmptyState icone="clipboard" texto="Ainda não há ficha. Mande a foto ou o texto dela." acao={{ rotulo: 'Mandar a ficha', onPress: () => setTela({ t: 'ficha' }) }} />
+            <EmptyState icone="clipboard" figura={<Figura nome="haltere" lado={76} />} texto="Ainda não há ficha. Mande a foto ou o texto dela." acao={{ rotulo: 'Mandar a ficha', onPress: () => setTela({ t: 'ficha' }) }} />
           ) : (
             <>
               <View style={styles.grade}>

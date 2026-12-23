@@ -161,6 +161,10 @@
       "destructive": false
     },
     {
+      "method": "cerebro.bancada",
+      "destructive": false
+    },
+    {
       "method": "cerebro.medir",
       "destructive": false
     },
