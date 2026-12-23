@@ -42,6 +42,19 @@ export function dentroDaTela(p: { x: number; y: number }, largura: number, altur
   };
 }
 
+/** Os tamanhos da bolota: solta, o containerzinho do canto e o planeta dentro dele. */
+export const TAM = 64, CANTO = 44, MINI = 34;
+/** Solta e sem lugar guardado, ela nasce aqui (o canto de cima dela). Pura. */
+export const lugarPadrao = (largura: number, altura: number) => ({ x: largura - TAM - 14, y: altura - TAM - 168 });
+
+/** 23/12: o centro e o tamanho do planeta da bolota, para a abertura pousar nele. Desligada: null. Pura. */
+export function alvoDaBolota(a: { estado: EstadoDaBolota; pos: { x: number; y: number } | null }, largura: number, altura: number, topo: number): { x: number; y: number; tam: number } | null {
+  if (a.estado === 'desligada') return null;
+  if (a.estado === 'guardada') return { x: 10 + CANTO / 2, y: topo + 6 + CANTO / 2, tam: MINI };
+  const p = dentroDaTela(a.pos ?? lugarPadrao(largura, altura), largura, altura, TAM);
+  return { x: p.x + TAM / 2, y: p.y + TAM / 2, tam: TAM };
+}
+
 /** A resposta para o balão: sem cercas de código nem títulos de Markdown. Pura. */
 export function limparResposta(t: string): string {
   return String(t ?? '')

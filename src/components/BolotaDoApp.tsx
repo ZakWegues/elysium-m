@@ -14,7 +14,7 @@ import { haptica } from '../lib/haptica';
 import { liberarMicrofone, ocuparMicrofone } from '../lib/microfone';
 import type { Pairing } from '../lib/pairing';
 import { mudarBolota, useAjusteDaBolota } from '../lib/bolotaAjuste';
-import { dentroDaTela, dentroDoCanto, ehMarcaNoPc, limparResposta } from '../lib/bolotaDoApp';
+import { CANTO, MINI, TAM, dentroDaTela, dentroDoCanto, ehMarcaNoPc, limparResposta, lugarPadrao } from '../lib/bolotaDoApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
@@ -30,10 +30,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
  */
 
 type Fase = 'parada' | 'ouvindo' | 'pensando' | 'respondendo';
-const TAM = 58;
 const SOME_MS = 9000;
-/** O containerzinho do canto e a esfera dentro dele. */
-const CANTO = 44, MINI = 30;
 
 export function BolotaDoApp({ pairing, visivel, onAbrirChat }: { pairing: Pairing | null; visivel: boolean; onAbrirChat: () => void }) {
   const { palette, tokens } = useTheme();
@@ -48,8 +45,7 @@ export function BolotaDoApp({ pairing, visivel, onAbrirChat }: { pairing: Pairin
   const timerSome = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
   const { estado, pos: guardado } = useAjusteDaBolota();
-  const padrao = { x: width - TAM - 18, y: height - TAM - 170 };
-  const lugar = dentroDaTela(guardado ?? padrao, width, height, TAM);
+  const lugar = dentroDaTela(guardado ?? lugarPadrao(width, height), width, height, TAM);
   const pos = useRef(new RNAnimated.ValueXY(lugar)).current;
   const ultimo = useRef(lugar);
   /** Na linha dos botões do topo, no lado que fica livre (no Chat, onde há botão, ela não aparece). */

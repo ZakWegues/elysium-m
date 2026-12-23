@@ -845,7 +845,7 @@ function AppInner() {
       {screen !== 'chat' && <FalaFlutuante />}
       {/* 14/11: a bolota da Ely (como a do PC) por cima das abas; no Chat já tem a esfera dele. */}
       {/* 23/11: no Chat ela só se esconde; desmontar cortava a resposta que estava chegando. */}
-      {pairing ? <BolotaDoApp pairing={pairing} visivel={screen !== 'chat' && !telaMandada} onAbrirChat={() => setScreen('chat')} /> : null}
+      {pairing ? <BolotaDoApp pairing={pairing} visivel={screen !== 'chat' && !telaMandada && !abrindo} onAbrirChat={() => setScreen('chat')} /> : null}
       <StatusBar style={palette.claro ? "dark" : "light"} />
 
       <SpotifyPlayer pairing={pairing} visible={playerOpen} onClose={() => setPlayerOpen(false)} />
@@ -875,8 +875,8 @@ function AppInner() {
       <FolhaCompartilhar />
       {/* 21/12: o aviso curto de qualquer tela (lib/aviso.ts), por cima das gavetas. */}
       <AvisoGlobal folga={(barraNaTela ? insets.bottom + FOLGA_DA_BARRA : 0) + alturaAvisos} />
-      {/* 26/10: a esfera se formando enquanto conecta; some quando a conexão sai (teto 2,5 s). */}
-      {abrindo && <Abertura pronto={estadoConexao === 'conectado'} aoSumir={() => setAbrindo(false)} />}
+      {/* 23/12: o planeta do ícone acorda e voa até a bolota (1,2 s). */}
+      {abrindo && <Abertura comBolota={!!pairing && screen !== 'chat' && !telaMandada && !onboarding} aoSumir={() => setAbrindo(false)} />}
       {!abrindo && novidades && (
         <ModalNovidades lista={novidades}
           aoEntender={() => { void marcarNovidadesVistas(); void marcarNovidadeDoPcVista(); setNovidades(null); setNovidadesFechadas(true); }}

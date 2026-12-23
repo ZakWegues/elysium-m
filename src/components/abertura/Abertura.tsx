@@ -1,125 +1,85 @@
-import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
-import Animated, { Easing, runOnJS, useAnimatedProps, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { useTheme } from '../../theme';
-import { Text } from '../ui';
+import { useEffect, useMemo } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { reduzirUI } from '../../lib/motion';
-import { OURO, meiaElipse } from '../Planeta';
+import { alvoDaBolota } from '../../lib/bolotaDoApp';
+import { useAjusteDaBolota } from '../../lib/bolotaAjuste';
+import { Planeta } from '../Planeta';
 
 /**
- * A abertura. 26/10: os pontos da esfera vinham de longe e se juntavam. 13/12 (o dono: "ajuste a
- * animação ao entrar no app para combinar" com o planeta): a poeira dourada vem de longe e cai no
- * planeta, que se acende; o anel se DESENHA em volta (as duas metades, a de trás por baixo da
- * esfera); no fim o planeta encolhe e o app aparece por baixo. Teto de 2,5 s como antes. Com
- * "reduzir movimento", só um fade.
+ * A abertura. 23/12: a tela do Android já mostra o planeta do ícone, e a de antes apagava ele para
+ * montar outro com poeira. Agora é um planeta só: começa no lugar, no tamanho e no fundo da tela do
+ * Android (200 dp, #0a0c14), acorda (o anel dá uma volta e um risco de luz atravessa o corpo) e voa
+ * em arco até a bolota, enquanto o céu se abre para a Início. 1,2 s, sem esperar a conexão: a Início
+ * já tem o que mostrar. Sem bolota na tela, ele mergulha para dentro. "Reduzir movimento": só um fade.
  */
+/** O `splash-icon.png` tem 200 dp e desenha 200 unidades; o quadro do Planeta tem 184 delas. */
+export const TAM_ABERTURA = 184;
+const FUNDO = '#0a0c14';
+const ACORDA = 640, VOA = 560;
 
-const N = 90;
-const AnimatedPath = Animated.createAnimatedComponent(Path);
+const ESTRELAS = Array.from({ length: 26 }, (_, i) => ({
+  x: (i * 75.49 + 7) % 100, y: (i * 56.98 + 11) % 100, t: 1.5 + (i % 3) * 0.8, o: 0.25 + ((i * 7) % 5) * 0.13,
+}));
 
-/** De onde vem e para onde vai cada grão (dentro do disco do planeta). Pura. */
-function graos(): number[] {
-  const g: number[] = [];
-  const ouro = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < N; i++) {
-    const a = ouro * i * 7.3, dist = 1.6 + ((i * 37) % 13) / 8;
-    const ra = Math.sqrt((i + 0.5) / N) * 0.9, aa = ouro * i;
-    g.push(Math.cos(a) * dist, Math.sin(a) * dist, Math.cos(aa) * ra, Math.sin(aa) * ra);
-  }
-  return g;
-}
-
-export function Abertura({ pronto, aoSumir }: { pronto: boolean; aoSumir: () => void }) {
-  const { palette } = useTheme();
-  const { width, height } = useWindowDimensions();
-  const S = Math.min(width, height) * 0.56;
-  const c = S / 2, rEsfera = S * 0.3, rx = S * 0.46, ry = S * 0.065;
-  // Meio perímetro da elipse (Ramanujan), para o traço do anel se desenhar.
-  const meioAnel = (Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)))) / 2;
-  const g = useMemo(graos, []);
-  const juntar = useSharedValue(0);
-  const anel = useSharedValue(0);
-  const saida = useSharedValue(0);
-  const [tetoPassou, setTetoPassou] = useState(false);
-
+export function Abertura({ comBolota, aoSumir }: { comBolota: boolean; aoSumir: () => void }) {
+  const { width: W, height: H } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const ajuste = useAjusteDaBolota();
+  const alvo = comBolota ? alvoDaBolota(ajuste, W, H, insets.top) : null;
+  const ax = useSharedValue(0), ay = useSharedValue(0), ae = useSharedValue(2.4), some = useSharedValue(1);
   useEffect(() => {
-    const rapido = reduzirUI.value;
-    juntar.value = withTiming(1, { duration: rapido ? 0 : 900, easing: Easing.out(Easing.cubic) });
-    anel.value = withDelay(rapido ? 0 : 650, withTiming(1, { duration: rapido ? 0 : 700, easing: Easing.inOut(Easing.cubic) }));
-    const teto = setTimeout(() => setTetoPassou(true), 2500);
-    return () => clearTimeout(teto);
-  }, [juntar, anel]);
+    ax.value = alvo ? alvo.x - W / 2 : 0;
+    ay.value = alvo ? alvo.y - H / 2 : 0;
+    ae.value = alvo ? alvo.tam / TAM_ABERTURA : 2.4;
+    some.value = alvo ? 0 : 1;
+  }, [alvo?.x, alvo?.y, alvo?.tam, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sai quando a conexão está de pé (depois do anel fechar) ou no teto.
+  const acorda = useSharedValue(0);
+  const volta = useSharedValue(0);
+  const brilho = useSharedValue(0);
+  const voo = useSharedValue(0);
   useEffect(() => {
-    if (!pronto && !tetoPassou) return;
-    const espera = setTimeout(() => {
-      saida.value = withTiming(1, { duration: reduzirUI.value ? 160 : 480, easing: Easing.inOut(Easing.cubic) }, (fim) => {
-        if (fim) runOnJS(aoSumir)();
-      });
-    }, pronto ? 900 : 0);
-    return () => clearTimeout(espera);
-  }, [pronto, tetoPassou, saida, aoSumir]);
-
-  const r1 = (v: number) => { 'worklet'; return Math.round(v * 10) / 10; };
-  const poeira = useDerivedValue(() => {
-    const k = juntar.value;
-    let d = '';
-    for (let i = 0; i < N; i++) {
-      const x = c + (g[i * 4] + (g[i * 4 + 2] - g[i * 4]) * k) * rEsfera;
-      const y = c + (g[i * 4 + 1] + (g[i * 4 + 3] - g[i * 4 + 1]) * k) * rEsfera;
-      const rr = r1(1 + (i % 3) * 0.6);
-      d += `M${r1(x - rr)} ${r1(y)}a${rr} ${rr} 0 1 0 ${r1(2 * rr)} 0a${rr} ${rr} 0 1 0 ${r1(-2 * rr)} 0`;
+    if (reduzirUI.value) {
+      voo.value = withDelay(200, withTiming(1, { duration: 180 }, (fim) => { if (fim) runOnJS(aoSumir)(); }));
+      return;
     }
-    return d;
-  });
-  const poeiraProps = useAnimatedProps(() => ({ d: poeira.value, opacity: 0.9 * (1 - Math.max(0, juntar.value - 0.7) / 0.3) }));
-  const tracoTras = useAnimatedProps(() => ({ strokeDashoffset: meioAnel * (1 - anel.value) }));
-  const tracoFrente = useAnimatedProps(() => ({ strokeDashoffset: meioAnel * (1 - anel.value) }));
-  const corpo = useAnimatedStyle(() => ({
-    opacity: Math.min(1, Math.max(0, (juntar.value - 0.35) / 0.5)),
-    transform: [{ scale: 0.82 + 0.18 * juntar.value }],
-  }));
-  const camada = useAnimatedStyle(() => ({ opacity: 1 - saida.value }));
-  const planeta = useAnimatedStyle(() => ({ transform: [{ scale: 1 - saida.value * 0.45 }, { rotate: `${-6 * (1 - anel.value)}deg` }] }));
-  const nome = useAnimatedStyle(() => ({ opacity: anel.value * (1 - saida.value), transform: [{ translateY: (1 - anel.value) * 8 }] }));
+    acorda.value = withDelay(80, withTiming(1, { duration: ACORDA, easing: Easing.linear }));
+    volta.value = withDelay(80, withTiming(360, { duration: ACORDA + 260, easing: Easing.bezier(0.5, 0, 0.15, 1) }));
+    brilho.value = withDelay(180, withTiming(1, { duration: ACORDA, easing: Easing.inOut(Easing.quad) }));
+    voo.value = withDelay(ACORDA, withTiming(1, { duration: VOA, easing: Easing.linear }, (fim) => { if (fim) runOnJS(aoSumir)(); }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const corAnel = palette.claro ? OURO.anelNoClaro : OURO.anel;
-  const traco = Math.max(2, S * 0.018);
+  const ceu = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, voo.value * 1.25) }));
+  const estrelas = useAnimatedStyle(() => ({ opacity: Math.min(1, acorda.value * 2.5), transform: [{ scale: 1 + 0.05 * acorda.value + 0.5 * voo.value * voo.value }] }));
+  // Em arco: para os lados sai devagar, para baixo cai logo. Encolhe junto e assenta no tamanho da bolota.
+  const planeta = useAnimatedStyle(() => {
+    if (reduzirUI.value) return { opacity: 1 - voo.value, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
+    const k = voo.value;
+    const vx = k * k * (3 - 2 * k), vy = 1 - (1 - k) * (1 - k) * (1 - k);
+    const pulo = Math.sin(Math.min(1, acorda.value * 1.15) * Math.PI) * 0.09;
+    return {
+      opacity: some.value ? 1 - Math.min(1, k * 1.6) : 1,
+      transform: [{ translateX: ax.value * vx }, { translateY: ay.value * vy }, { scale: (1 + pulo) * (1 + (ae.value - 1) * (some.value ? k * k : vy)) }],
+    };
+  });
+  const pontos = useMemo(() => ESTRELAS.map((e, i) => (
+    <View key={i} style={{ position: 'absolute', left: `${e.x}%`, top: `${e.y}%`, width: e.t, height: e.t, borderRadius: e.t, backgroundColor: '#fff', opacity: e.o }} />
+  )), []);
+
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, styles.caixa, { backgroundColor: palette.background }, camada]} pointerEvents="none">
-      <Animated.View style={[{ width: S, height: S }, planeta]}>
-        <Svg width={S} height={S} style={StyleSheet.absoluteFill}>
-          <AnimatedPath fill="none" stroke={corAnel} strokeWidth={traco} strokeLinecap="round" d={meiaElipse(c, rx, ry, 18, true)}
-            strokeDasharray={`${meioAnel} ${meioAnel}`} animatedProps={tracoTras} />
-        </Svg>
-        <Animated.View style={[StyleSheet.absoluteFill, corpo]}>
-          <Svg width={S} height={S}>
-            <Defs>
-              <RadialGradient id="aberturaCorpo" cx="38%" cy="32%" r="72%">
-                <Stop offset="0" stopColor={OURO.claro} />
-                <Stop offset="0.45" stopColor={OURO.meio} />
-                <Stop offset="1" stopColor={OURO.fundo} />
-              </RadialGradient>
-            </Defs>
-            <Circle cx={c} cy={c} r={rEsfera} fill="url(#aberturaCorpo)" />
-          </Svg>
-        </Animated.View>
-        <Svg width={S} height={S} style={StyleSheet.absoluteFill}>
-          <AnimatedPath fill={OURO.meio} animatedProps={poeiraProps} />
-          <AnimatedPath fill="none" stroke={corAnel} strokeWidth={traco} strokeLinecap="round" d={meiaElipse(c, rx, ry, 18, false)}
-            strokeDasharray={`${meioAnel} ${meioAnel}`} animatedProps={tracoFrente} />
-        </Svg>
+    <View style={[StyleSheet.absoluteFill, styles.caixa]} pointerEvents="none">
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: FUNDO }, ceu]}>
+        <Animated.View style={[StyleSheet.absoluteFill, estrelas]}>{pontos}</Animated.View>
       </Animated.View>
-      <Animated.View style={nome}>
-        <Text variant="label" color={palette.textMuted} style={styles.nome}>ELYSIUM</Text>
+      <Animated.View style={planeta}>
+        <Planeta tamanho={TAM_ABERTURA} volta={volta} brilho={brilho} />
       </Animated.View>
-    </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  caixa: { alignItems: 'center', justifyContent: 'center', zIndex: 50, gap: 8 },
-  nome: { letterSpacing: 6, fontSize: 13 },
+  caixa: { alignItems: 'center', justifyContent: 'center', zIndex: 50 },
 });
