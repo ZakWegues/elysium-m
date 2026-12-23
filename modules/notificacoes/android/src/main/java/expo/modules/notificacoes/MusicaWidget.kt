@@ -14,6 +14,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
@@ -34,15 +35,17 @@ import java.util.concurrent.atomic.AtomicBoolean
  * O widget de música nativo (01/12; refeito em 02/12). O dono: "só identifica que troquei a música
  * se eu pausar e despausar; o texto não fica num carrosselzinho; não tem animaçãozinha nenhuma".
  *
- * Três tamanhos, cada um com o seu layout (escolhido pelo tamanho que o launcher informa):
- *  - 2×1 (`elysium_musica`): capa, carrossel nome ↔ artista, tempo e play;
- *  - 4×1 (`elysium_musica_largo`): + "1:23 / 3:45" e anterior/próxima;
- *  - 4×2 (`elysium_musica_grande`): capa grande, barra de progresso e os controles maiores.
+ * 23/12 ("mediano para baixo"): a capa enche o widget e se desfaz na cor dela, com botões cheios.
+ * Quatro tamanhos, cada um com o seu layout (escolhido pelo tamanho que o launcher informa):
+ *  - 2×1 (`elysium_musica`): a capa atrás, nome ↔ artista e play;
+ *  - 4×1 (`elysium_musica_largo`): capa à esquerda, barra, play e próxima;
+ *  - 2×2 (`elysium_musica_quadrado`): capa em cima, nome, artista, barra e os três botões;
+ *  - 4×2 (`elysium_musica_grande`): capa à esquerda, com o tempo.
+ * O texto encolhe para caber inteiro; sem capa, um disco.
  *
- * Animações (todas param quando pausa): o carrossel é um ViewFlipper que alterna o nome e
- * "artista · álbum" a cada 3,5 s (o marquee dependia de foco, que a tela do POCO não segura); a capa
- * cruza com a nova quando a faixa troca (ViewFlipper de duas capas); o tempo anda sozinho
- * (Chronometer) e a barra se acerta a cada 10 s com a tela ligada.
+ * Animações (todas param quando pausa): nos de uma linha, nome e artista alternam a cada 3,5 s; a
+ * capa cruza com a nova quando a faixa troca; o tempo anda sozinho (Chronometer) e a barra se acerta
+ * a cada 10 s com a tela ligada.
  *
  * A faixa: o Spotify do celular (`Midia.faixa`, com o aviso do próprio Spotify por cima); sem nada
  * nele, a conta Spotify pelo PC (pedido assinado como o do app, com o token guardado para a bolha).
@@ -103,14 +106,17 @@ class MusicaWidget : AppWidgetProvider() {
       val fonte: String, val duracaoMs: Long, val posicaoMs: Long,
     )
 
-    private enum class Tamanho(val layout: Int, val capaDp: Int, val temControles: Boolean, val temTotal: Boolean, val temBarra: Boolean) {
-      PEQUENO(R.layout.elysium_musica, 44, false, false, false),
-      LARGO(R.layout.elysium_musica_largo, 48, true, true, false),
-      GRANDE(R.layout.elysium_musica_grande, 112, true, true, true),
+    /** `capa`: até onde ela vai (do alto no quadrado, da esquerda nos deitados; 1 = o widget inteiro). */
+    private enum class Tamanho(val layout: Int, val capa: Float, val emPe: Boolean, val gira: Boolean, val temBarra: Boolean, val temTempo: Boolean) {
+      PEQUENO(R.layout.elysium_musica, 1f, false, true, false, false),
+      LARGO(R.layout.elysium_musica_largo, 0.34f, false, true, true, false),
+      QUADRADO(R.layout.elysium_musica_quadrado, 0.66f, true, false, true, false),
+      GRANDE(R.layout.elysium_musica_grande, 0.56f, false, false, true, true),
     }
 
     private fun tamanho(largDp: Int, altDp: Int) = when {
-      altDp >= 100 && largDp >= 200 -> Tamanho.GRANDE
+      altDp >= 145 && largDp >= 220 -> Tamanho.GRANDE
+      altDp >= 128 && largDp < 220 -> Tamanho.QUADRADO
       largDp >= 220 -> Tamanho.LARGO
       else -> Tamanho.PEQUENO
     }
@@ -125,50 +131,38 @@ class MusicaWidget : AppWidgetProvider() {
       val cores = coresDaCapa(t?.arte?.let(Midia::corDominante), t?.arte?.let(Midia::coresDominantes))
       val rv = RemoteViews(c.packageName, tam.layout)
 
-      // O fundo na cor da capa vai pequeno (até 360 px de largura, mesma proporção) e a tela estica:
-      // no tamanho real ele passava do limite do Android e a atualização inteira era recusada.
-      val escala = minOf(1f, 360f / (largDp * d))
-      rv.setImageViewBitmap(R.id.em_fundo, fundo((largDp * d * escala).toInt(), (altDp * d * escala).toInt(), 26 * d * escala, cores))
+      // O desenho vai menor que o real (até 540 px de largura, mesma proporção) e a tela estica: no
+      // tamanho real ele passava do limite do Android e a atualização inteira era recusada.
+      val escala = minOf(1f, 540f / (largDp * d))
+      val pintura = pintar((largDp * d * escala).toInt(), (altDp * d * escala).toInt(), 26 * d * escala, tam, t?.arte, cores)
 
       // A capa cruza com a nova quando a faixa troca: vai no lado escondido do ViewFlipper.
       val chave = t?.let { "${it.titulo}\u0000${it.artista}" } ?: ""
       val trocou = prefs.getString("faixa_$id", null) != chave
       var lado = prefs.getInt("lado_$id", 0)
       if (trocou) lado = 1 - lado
-      val alvo = if (lado == 0) R.id.em_capa_a else R.id.em_capa_b
-      if (t?.arte != null) {
-        rv.setImageViewBitmap(alvo, arredondada(t.arte, (tam.capaDp * d).toInt().coerceAtMost(260), (if (tam == Tamanho.GRANDE) 18 else 12) * d))
-        rv.setInt(alvo, "setBackgroundResource", 0)
-      } else {
-        rv.setImageViewResource(alvo, R.drawable.elysium_m_nota)
-        rv.setInt(alvo, "setBackgroundResource", R.drawable.elysium_circulo_fraco)
-      }
+      rv.setInt(R.id.em_capas, "setBackgroundResource", 0)
+      rv.setImageViewBitmap(if (lado == 0) R.id.em_capa_a else R.id.em_capa_b, pintura)
       rv.setDisplayedChild(R.id.em_capas, lado)
       prefs.edit().putString("faixa_$id", chave).putInt("lado_$id", lado).apply()
 
-      // O carrossel: nome ↔ "artista · álbum". Faixa nova ou pausado, volta para o nome.
-      rv.setTextViewText(R.id.em_titulo, t?.titulo ?: "Nada tocando")
-      rv.setTextViewText(R.id.em_artista, when {
-        t == null -> "dê play no Spotify"
-        t.album.isNotBlank() && tam != Tamanho.PEQUENO -> "${t.artista} · ${t.album}"
-        else -> t.artista.ifBlank { "Spotify" }
-      })
       val girando = t?.tocando == true
-      rv.setInt(R.id.em_textos, "setFlipInterval", if (girando) 3500 else 3_600_000)
-      if (trocou || !girando) rv.setDisplayedChild(R.id.em_textos, 0)
-
-      // O tempo anda sozinho (Chronometer); a barra, no 4×2.
-      val pos = t?.posicaoMs ?: 0L
-      rv.setChronometer(R.id.em_tempo, SystemClock.elapsedRealtime() - pos, null, girando)
-      rv.setViewVisibility(R.id.em_tempo, if (t != null) View.VISIBLE else View.GONE)
-      rv.setTextViewText(R.id.em_sub, when {
-        t == null -> ""
-        t.fonte == "pc" -> "no PC"
-        tam == Tamanho.PEQUENO -> ""
-        else -> "Spotify"
-      })
-      if (tam.temTotal) rv.setTextViewText(R.id.em_total, if (t != null && t.duracaoMs > 0) " / ${mmss(t.duracaoMs)}" else "")
-      if (tam.temBarra) rv.setProgressBar(R.id.em_barra, 1000, progresso(t), false)
+      rv.setTextViewText(R.id.em_titulo, t?.titulo ?: "Bora de música?")
+      rv.setTextViewText(R.id.em_artista, if (t == null) "Toque para escolher" else t.artista.ifBlank { "Spotify" })
+      if (tam.gira) {
+        // Nome ↔ artista. Faixa nova ou pausado, volta para o nome.
+        rv.setInt(R.id.em_textos, "setFlipInterval", if (girando) 3500 else 3_600_000)
+        if (trocou || !girando) rv.setDisplayedChild(R.id.em_textos, 0)
+      }
+      if (tam.temBarra) {
+        rv.setViewVisibility(R.id.em_barra, if (t != null && t.duracaoMs > 0) View.VISIBLE else View.GONE)
+        rv.setProgressBar(R.id.em_barra, 1000, progresso(t), false)
+      }
+      if (tam.temTempo) {
+        rv.setChronometer(R.id.em_tempo, SystemClock.elapsedRealtime() - (t?.posicaoMs ?: 0L), null, girando)
+        rv.setViewVisibility(R.id.em_tempo, if (t != null) View.VISIBLE else View.GONE)
+        rv.setTextViewText(R.id.em_total, if (t != null && t.duracaoMs > 0) mmss(t.duracaoMs) else "")
+      }
 
       // Toques: o texto e a capa abrem o player do ELYSIUM; os botões mexem direto no Spotify.
       rv.setOnClickPendingIntent(R.id.em_texto, abrir(c))
@@ -176,15 +170,16 @@ class MusicaWidget : AppWidgetProvider() {
       rv.setViewVisibility(R.id.em_play, if (t != null) View.VISIBLE else View.GONE)
       if (t != null) {
         rv.setImageViewResource(R.id.em_play, if (t.tocando) R.drawable.elysium_m_pause else R.drawable.elysium_m_play)
-        rv.setInt(R.id.em_play, "setColorFilter", cores.para)
+        rv.setInt(R.id.em_play, "setColorFilter", cores.tons[0])
         rv.setOnClickPendingIntent(R.id.em_play, botao(c, "play", t.fonte, 1))
       }
-      if (tam.temControles) {
+      if (tam != Tamanho.PEQUENO) {
         val vis = if (t != null) View.VISIBLE else View.GONE
-        rv.setViewVisibility(R.id.em_ant, vis); rv.setViewVisibility(R.id.em_prox, vis)
-        if (t != null) {
-          rv.setOnClickPendingIntent(R.id.em_ant, botao(c, "previous", t.fonte, 2))
-          rv.setOnClickPendingIntent(R.id.em_prox, botao(c, "skip", t.fonte, 3))
+        rv.setViewVisibility(R.id.em_prox, vis)
+        if (t != null) rv.setOnClickPendingIntent(R.id.em_prox, botao(c, "skip", t.fonte, 3))
+        if (tam != Tamanho.LARGO) {
+          rv.setViewVisibility(R.id.em_ant, vis)
+          if (t != null) rv.setOnClickPendingIntent(R.id.em_ant, botao(c, "previous", t.fonte, 2))
         }
       }
       return rv
@@ -229,7 +224,7 @@ class MusicaWidget : AppWidgetProvider() {
         val op = am.getAppWidgetOptions(id)
         val tam = tamanho(op.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180), op.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 60))
         val rv = RemoteViews(c.packageName, tam.layout)
-        rv.setChronometer(R.id.em_tempo, SystemClock.elapsedRealtime() - f.posicaoMs, null, true)
+        if (tam.temTempo) rv.setChronometer(R.id.em_tempo, SystemClock.elapsedRealtime() - f.posicaoMs, null, true)
         if (tam.temBarra) rv.setProgressBar(R.id.em_barra, 1000, progresso(t), false)
         am.partiallyUpdateAppWidget(id, rv)
       }
@@ -249,18 +244,16 @@ class MusicaWidget : AppWidgetProvider() {
 
     // ── cores e bitmaps ──────────────────────────────────────────────────────
 
-    private class Cores(val de: Int, val para: Int, val acento: Int, val tons: IntArray = intArrayOf(de, para, de, para))
+    private class Cores(val acento: Int, val tons: IntArray)
 
     /** A cor da capa "acesa" (o fundo rico vem dos `tons`, como o `paletaViva` de src/widgets/icones.ts). */
     private fun coresDaCapa(hex: String?, varias: List<String>? = null): Cores {
       val base = runCatching { Color.parseColor(hex) }.getOrNull()
-        ?: return Cores(Color.parseColor("#5B3FD6"), Color.parseColor("#1A1240"), Color.parseColor("#B9A6FF"))
+        ?: return Cores(Color.parseColor("#B9A6FF"), intArrayOf(Color.parseColor("#4F2FB0"), Color.parseColor("#7A2F96"), Color.parseColor("#5B3FD6"), Color.parseColor("#1A1240")))
       val hsv = FloatArray(3).also { Color.colorToHSV(base, it) }
       val h = hsv[0]
       val s = (hsv[1] * 1.25f).coerceIn(0.45f, 0.9f)
       return Cores(
-        Color.HSVToColor(floatArrayOf(h, s, 0.62f)),
-        Color.HSVToColor(floatArrayOf((h + 28f) % 360f, minOf(1f, s + 0.1f), 0.2f)),
         Color.HSVToColor(floatArrayOf(h, minOf(0.55f, s), 1f)),
         tons(varias?.mapNotNull { runCatching { Color.parseColor(it) }.getOrNull() }.orEmpty().ifEmpty { listOf(base) }),
       )
@@ -294,40 +287,59 @@ class MusicaWidget : AppWidgetProvider() {
 
     private fun comAlfa(cor: Int, a: Int) = Color.argb(a, Color.red(cor), Color.green(cor), Color.blue(cor))
 
-    private fun fundo(w: Int, h: Int, raio: Float, cores: Cores): Bitmap {
-      val b = Bitmap.createBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-      // 09/12: várias paradas da capa em diagonal + dois brilhos radiais + sombra embaixo — rico,
-      // mas parado (widget não anima; o app sim).
-      val t = cores.tons
-      val ret = RectF(0f, 0f, w.toFloat(), h.toFloat())
+    /** O widget inteiro: a cor da capa, a capa até a borda se desfazendo nela, e a borda de luz. */
+    private fun pintar(larg: Int, alt: Int, raio: Float, tam: Tamanho, arte: Bitmap?, cores: Cores): Bitmap {
+      val w = larg.coerceAtLeast(1).toFloat(); val h = alt.coerceAtLeast(1).toFloat()
+      val b = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
       val tela = Canvas(b)
-      val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(t[0], t[1], t[3]), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+      val chao = cores.tons[0]; val fim = cores.tons[1]
+      val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+      val tudo = RectF(0f, 0f, w, h)
+      fun veu(vararg paradas: Pair<Float, Int>) {
+        p.shader = LinearGradient(0f, 0f, if (tam.emPe) 0f else w, if (tam.emPe) h else 0f, paradas.map { it.second }.toIntArray(), paradas.map { it.first }.toFloatArray(), Shader.TileMode.CLAMP)
+        tela.drawRect(tudo, p); p.shader = null
       }
-      tela.drawRoundRect(ret, raio, raio, p)
-      val r = maxOf(w, h).toFloat()
-      p.shader = RadialGradient(w * 0.85f, h * 0.1f, r * 0.75f, comAlfa(t[2], 190), comAlfa(t[2], 0), Shader.TileMode.CLAMP)
-      tela.drawRoundRect(ret, raio, raio, p)
-      p.shader = RadialGradient(w * 0.1f, h * 0.95f, r * 0.6f, comAlfa(t[1], 150), comAlfa(t[1], 0), Shader.TileMode.CLAMP)
-      tela.drawRoundRect(ret, raio, raio, p)
-      p.shader = LinearGradient(0f, h * 0.35f, 0f, h.toFloat(), Color.argb(0, 0, 0, 0), Color.argb(70, 0, 0, 0), Shader.TileMode.CLAMP)
-      tela.drawRoundRect(ret, raio, raio, p)
-      // 07/12 (HyperOS 4): a borda de luz — 1 px por dentro, clara no alto, sumindo embaixo.
+      val ate = tam.capa
+      if (arte != null) {
+        val onde = if (tam.emPe) RectF(0f, 0f, w, h * ate) else RectF(0f, 0f, w * ate, h)
+        // Corta o meio da capa na proporção do lugar.
+        val prop = onde.width() / onde.height()
+        val cw = minOf(arte.width.toFloat(), arte.height * prop); val ch = cw / prop
+        val x = (arte.width - cw) / 2; val y = (arte.height - ch) / 2
+        tela.drawBitmap(arte, Rect(x.toInt(), y.toInt(), (x + cw).toInt(), (y + ch).toInt()), onde, p)
+        // O véu já está cheio antes da borda da capa: não sobra emenda.
+        if (ate >= 1f) veu(0f to comAlfa(chao, 205), 1f to comAlfa(chao, 150))
+        else veu(0f to comAlfa(chao, 0), ate * 0.25f to comAlfa(chao, 0), ate * 0.65f to comAlfa(chao, 128), ate * 0.93f to chao, 1f to fim)
+      } else {
+        veu(0f to chao, 1f to fim)
+        val r = if (tam.emPe) w * 0.5f else h * (if (tam == Tamanho.GRANDE) 0.6f else 0.85f)
+        if (tam.emPe) disco(tela, w - r * 0.55f, r * 0.55f, r, cores.acento, chao) else disco(tela, if (tam == Tamanho.PEQUENO) w * 0.8f else r * 0.55f, h / 2, r, cores.acento, chao)
+        if (tam == Tamanho.PEQUENO) veu(0f to comAlfa(chao, 255), 0.5f to comAlfa(chao, 200), 1f to comAlfa(chao, 60))
+      }
+      // A borda de luz: 1 px por dentro, clara no alto, sumindo embaixo.
       val aro = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = maxOf(1f, w / 360f)
-        shader = LinearGradient(0f, 0f, 0f, h.toFloat(), Color.argb(80, 255, 255, 255), Color.argb(14, 255, 255, 255), Shader.TileMode.CLAMP)
+        shader = LinearGradient(0f, 0f, 0f, h, Color.argb(90, 255, 255, 255), Color.argb(14, 255, 255, 255), Shader.TileMode.CLAMP)
       }
       val m = aro.strokeWidth / 2
       tela.drawRoundRect(RectF(m, m, w - m, h - m), raio - m, raio - m, aro)
-      return b
+      // Os cantos.
+      val pronto = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
+      Canvas(pronto).drawRoundRect(tudo, raio, raio, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) })
+      return pronto
     }
 
-    private fun arredondada(src: Bitmap, lado: Int, raio: Float): Bitmap {
-      val q = Bitmap.createScaledBitmap(src, lado, lado, true)
-      val b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
-      val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(q, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
-      Canvas(b).drawRoundRect(RectF(0f, 0f, lado.toFloat(), lado.toFloat()), raio, raio, p)
-      return b
+    /** Sem capa: um disco de vinil com o rótulo na cor. */
+    private fun disco(tela: Canvas, x: Float, y: Float, r: Float, claro: Int, escuro: Int) {
+      val p = Paint(Paint.ANTI_ALIAS_FLAG)
+      p.shader = RadialGradient(x - r * 0.3f, y - r * 0.4f, r * 1.6f, Color.parseColor("#4A4652"), Color.parseColor("#0B0A0E"), Shader.TileMode.CLAMP)
+      tela.drawCircle(x, y, r, p); p.shader = null
+      p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.014f; p.color = Color.argb(24, 255, 255, 255)
+      for (k in 1..5) tela.drawCircle(x, y, r * (0.45f + k * 0.09f), p)
+      p.style = Paint.Style.FILL
+      p.shader = LinearGradient(x - r * 0.4f, y - r * 0.4f, x + r * 0.4f, y + r * 0.4f, claro, escuro, Shader.TileMode.CLAMP)
+      tela.drawCircle(x, y, r * 0.4f, p); p.shader = null
+      p.color = Color.parseColor("#0B0A0E"); tela.drawCircle(x, y, r * 0.07f, p)
     }
 
     // ── o PC ─────────────────────────────────────────────────────────────────

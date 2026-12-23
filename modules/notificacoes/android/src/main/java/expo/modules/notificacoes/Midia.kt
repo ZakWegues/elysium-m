@@ -176,6 +176,8 @@ internal object Midia {
       "arte" to f.arte?.let(::dataUri),
       "cor" to f.arte?.let(::corDominante),
       "cores" to f.arte?.let(::coresDominantes),
+      "posMs" to f.posicaoMs.toDouble(),
+      "durMs" to f.duracaoMs.toDouble(),
     )
   }
 
