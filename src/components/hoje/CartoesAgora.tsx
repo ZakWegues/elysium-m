@@ -14,7 +14,9 @@ import { condicaoDoTempo, iconeTempo, paletaViva } from '../../widgets/icones';
  * abrem uma página (o player e a página de clima) e um leve afundar ao tocar.
  */
 
-export type MusicaAgora = { fonte: 'celular' | 'pc'; faixa: string; artista: string; tocando: boolean; arte?: string | null; cor?: string | null; cores?: string[] | null };
+export type MusicaAgora = { fonte: 'celular' | 'pc'; faixa: string; artista: string; tocando: boolean; arte?: string | null; cor?: string | null; cores?: string[] | null;
+  /** 23/12: onde a faixa está, quando se sabe: posição e duração na hora da leitura. */
+  posMs?: number; durMs?: number; lidoEm?: number };
 
 const afunda = ({ pressed }: { pressed: boolean }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }], opacity: pressed ? 0.92 : 1 });
 

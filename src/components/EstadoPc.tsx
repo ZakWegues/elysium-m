@@ -46,7 +46,7 @@ export function EstadoPcLinha({ extra }: { extra?: string }) {
       >
         <Ponto cor={cor} vivo={d.tom === 'ok'} />
         <Feather name={d.icone} size={13} color={cor} />
-        <Text variant="caption" color={palette.text} numberOfLines={1} style={{ flexShrink: 1 }}>
+        <Text variant="caption" color={palette.text} style={{ flexShrink: 1 }}>
           {d.titulo}
           <Text variant="caption" color={palette.textMuted}>{d.detalhe ? ` · ${d.detalhe}` : ''}{extra ?? ''}</Text>
         </Text>

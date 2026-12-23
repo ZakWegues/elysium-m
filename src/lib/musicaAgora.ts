@@ -11,13 +11,13 @@ export function useMusicaAgora(pairing: Pairing, ligado = true): { musica: Music
   const [doPc, setDoPc] = useState<MusicaAgora | null>(null);
   const { cel, controlar } = useMidiaDoCelular(useAVista() && ligado);
   const musica: MusicaAgora | null = cel && (cel.tocando || !doPc?.tocando)
-    ? { fonte: 'celular', faixa: cel.titulo, artista: cel.artista, tocando: cel.tocando, arte: cel.arte, cor: cel.cor, cores: cel.cores }
+    ? { fonte: 'celular', faixa: cel.titulo, artista: cel.artista, tocando: cel.tocando, arte: cel.arte, cor: cel.cor, cores: cel.cores, posMs: cel.posMs, durMs: cel.durMs, lidoEm: Date.now() }
     : doPc;
 
   const lerDoPc = useCallback(async () => {
     try {
       const { nowPlaying: n } = await callRpc(pairing, 'spotify.nowPlaying', {}, { timeoutMs: 8000 });
-      setDoPc(n?.track ? { fonte: 'pc', faixa: n.track, artista: n.artist, tocando: n.isPlaying, arte: n.albumArt, cor: n.cor, cores: n.cores } : null);
+      setDoPc(n?.track ? { fonte: 'pc', faixa: n.track, artista: n.artist, tocando: n.isPlaying, arte: n.albumArt, cor: n.cor, cores: n.cores, posMs: n.progressMs, durMs: n.durationMs, lidoEm: Date.now() } : null);
     } catch { setDoPc(null); }
   }, [pairing]);
 
@@ -25,7 +25,7 @@ export function useMusicaAgora(pairing: Pairing, ligado = true): { musica: Music
     if (!musica) return;
     void haptica.leve();
     if (musica.fonte === 'celular') { controlar('play'); return; }
-    setDoPc({ ...musica, tocando: !musica.tocando });
+    setDoPc({ ...musica, tocando: !musica.tocando, posMs: musica.posMs === undefined ? undefined : musica.posMs + (musica.tocando ? Date.now() - (musica.lidoEm ?? Date.now()) : 0), lidoEm: Date.now() });
     try { await callRpc(pairing, 'media.control', { operation: 'play' }, { timeoutMs: 8000 }); } catch { /* volta na próxima leitura */ }
     setTimeout(() => void lerDoPc(), 1200);
   }

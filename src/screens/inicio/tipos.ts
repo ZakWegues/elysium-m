@@ -4,6 +4,7 @@ import type { Pairing } from '../../lib/pairing';
 import type { Clima, DiskEntry, EstadoFoco, ItemSaude, Lista, PowerOperation, ProcessEntry, Reminder, Sugestao, TimerPc } from '../../lib/rpc';
 import type { TelemetryFrame } from '../../lib/telemetry';
 import type { MusicaAgora } from '../../components/hoje/CartoesAgora';
+import type { Tam } from '../../lib/gradeInicio';
 import type { EntradaPalco } from '../../lib/palco';
 
 /** Tipos e constantes da Início (bloco 81) — partilhados pela tela, pelos cards e pela busca. */
@@ -82,11 +83,13 @@ export type DefCard = {
   cresce?: boolean;
   /** 22/12: desenha a própria moldura (cor, canto, título): a tela não põe outra em volta. */
   cru?: boolean;
-  /** Largura de fábrica: 0,5 = meio card. */
-  col?: number;
   /** Sem novidade: em vez de um card vazio, entra na linha "Sem novidade" do fim. */
   vazio?: (d: Dados) => boolean;
-  corpo: (c: Ctx) => React.ReactNode;
+  /** 23/12: os tamanhos que tem na grade dos coloridos; o primeiro é o de fábrica. Sem nada: completo (e pequeno, se tiver `miudo`). */
+  tams?: readonly Tam[];
+  /** O card no tamanho pequeno: um dado, uma linha e para onde leva. */
+  miudo?: (c: Ctx) => { cores: readonly [string, string, string]; valor?: string; texto: string; ir: () => void };
+  corpo: (c: Ctx, tam: Tam) => React.ReactNode;
 };
 
 /**

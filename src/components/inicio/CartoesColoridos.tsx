@@ -1,137 +1,138 @@
 import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Path, SvgXml } from 'react-native-svg';
+import { StyleSheet, View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 import { useAcademia } from '../../lib/academiaLocal';
 import { posicaoDoSol } from '../../lib/ceu';
+import type { Tam } from '../../lib/gradeInicio';
 import { CORES_DA_CENA, LUZ_DA_CENA, type EntradaPalco } from '../../lib/palco';
 import { ARTES_DO_TEMPO, fundoDoTempo, tempoDaInicio } from '../../lib/palcoArte';
 import { parteDoTreino, type Parte } from '../../lib/partesDoCorpo';
 import type { Clima } from '../../lib/rpc';
 import { diasTreinados } from '../../lib/semanaDeTreino';
 import { marcadas, naoMarcadas } from '../../lib/treinoAtivo';
-import { useTheme } from '../../theme';
-import { paletaViva } from '../../widgets/icones';
-import type { MusicaAgora } from '../hoje/CartoesAgora';
 import { Text } from '../ui';
-import { BRANCO, BRANCO_FRACO, Colorido, CorpoSolto, Titulo } from './pecas';
+import { BRANCO, BRANCO_FRACO, Colorido, CorpoSolto } from './pecas';
 
-/** 22/12 — clima, música e academia dos "Widgets coloridos": cor cheia, desenho com volume e letra grossa. */
+/** 22/12 — clima e academia dos "Widgets coloridos": cor cheia, desenho com volume e letra grossa. */
+
+const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** O tempo desenhado, na cor da hora. A borda acompanha o sol, do nascer ao pôr. */
-export function ClimaColorido({ c, onAbrir }: { c: Clima | null; onAbrir: () => void }) {
+export function ClimaColorido({ c, tam, onAbrir }: { c: Clima | null; tam: Tam; onAbrir: () => void }) {
   if (!c) {
     return (
-      <Colorido cores={['#7FA6D2', '#5079AB', '#30527F']} luz="#FFE3A1" onPress={onAbrir} rotulo="Abrir a previsão do tempo" style={styles.meio}>
-        <Titulo texto="Lá fora" cor={BRANCO_FRACO} />
-        <Text variant="label" color={BRANCO}>Toque para ver o tempo</Text>
+      <Colorido cores={['#7FA6D2', '#5079AB', '#30527F']} luz="#FFE3A1" onPress={onAbrir} rotulo="Abrir a previsão do tempo" style={{ justifyContent: 'flex-end' }}
+        fundo={<View style={{ position: 'absolute', right: 2, top: 4 }} pointerEvents="none"><SvgXml xml={ARTES_DO_TEMPO.nuvem} width={tam === 'p' || tam === 'l' ? 72 : 100} height={tam === 'p' || tam === 'l' ? 72 : 100} /></View>}>
+        <Text variant="label" color={BRANCO} style={{ fontSize: 16, fontWeight: '700' }}>Ver o tempo</Text>
       </Colorido>
     );
   }
   const d = new Date(), min = d.getHours() * 60 + d.getMinutes(), t = tempoDaInicio(c.icone, c.descricao, min, c.nascer, c.porDoSol);
+  const graus = `${Math.round(c.temperatura)}°`, faixa = `${Math.round(c.max)}° · ${Math.round(c.min)}°`;
+  const lado = tam === 'g' ? 116 : tam === 'm' ? 88 : 68;
+  const horas = (n: number, icone: number) => (c.horas?.length ? (
+    <View style={styles.horas}>
+      {c.horas.slice(0, n).map((h) => (
+        <View key={h.hora} style={styles.hora}>
+          <Text variant="micro" color={BRANCO_FRACO}>{h.hora}h</Text>
+          <SvgXml xml={ARTES_DO_TEMPO[tempoDaInicio(h.icone, h.chuva ? 'chuva' : '', h.hora * 60, c.nascer, c.porDoSol).arte]} width={icone} height={icone} />
+          <Text variant="caption" color={BRANCO} style={{ fontWeight: '700' }}>{Math.round(h.temp)}°</Text>
+        </View>
+      ))}
+    </View>
+  ) : null);
   return (
-    <Colorido cores={t.cores} luz="#FFE3A1" medida={posicaoDoSol(min, c.nascer, c.porDoSol) ?? undefined} onPress={onAbrir} style={styles.meio}
-      rotulo={`Tempo: ${Math.round(c.temperatura)} graus, ${c.descricao}. Abrir a previsão`}
+    <Colorido cores={t.cores} luz="#FFE3A1" medida={posicaoDoSol(min, c.nascer, c.porDoSol) ?? undefined} onPress={onAbrir}
+      style={tam === 'l' ? { flexDirection: 'row', alignItems: 'center', gap: 14 } : { justifyContent: 'space-between' }}
+      rotulo={`Tempo: ${graus}, ${c.descricao}. Máxima ${Math.round(c.max)}, mínima ${Math.round(c.min)}. Abrir a previsão`}
       fundo={<>
         <View style={StyleSheet.absoluteFill} pointerEvents="none"><SvgXml xml={fundoDoTempo(t.arte)} width="100%" height="100%" /></View>
-        <View style={styles.arte} pointerEvents="none"><SvgXml xml={ARTES_DO_TEMPO[t.arte]} width={86} height={86} /></View>
+        {tam !== 'l' && <View style={{ position: 'absolute', right: tam === 'g' ? 16 : 4, top: tam === 'm' ? 20 : 8 }} pointerEvents="none"><SvgXml xml={ARTES_DO_TEMPO[t.arte]} width={lado} height={lado} /></View>}
       </>}>
-      <Titulo texto="Lá fora" cor={BRANCO_FRACO} />
-      <View>
-        <Text variant="display" color={BRANCO} style={styles.temp}>{Math.round(c.temperatura)}°</Text>
-        <Text variant="label" color={BRANCO} numberOfLines={1}>{c.descricao.charAt(0).toUpperCase() + c.descricao.slice(1)}</Text>
-        <Text variant="caption" color={BRANCO_FRACO} numberOfLines={1}>máx {Math.round(c.max)}° · mín {Math.round(c.min)}°</Text>
-      </View>
-      {c.horas?.length ? (
-        <View style={styles.horas}>
-          {c.horas.slice(0, 4).map((h) => (
-            <View key={h.hora} style={styles.hora}>
-              <Text variant="micro" color={BRANCO_FRACO}>{h.hora}h</Text>
-              <SvgXml xml={ARTES_DO_TEMPO[tempoDaInicio(h.icone, h.chuva ? 'chuva' : '', h.hora * 60, c.nascer, c.porDoSol).arte]} width={24} height={24} />
-              <Text variant="caption" color={BRANCO} style={{ fontWeight: '700' }}>{Math.round(h.temp)}°</Text>
+      {tam === 'l' ? (
+        <>
+          <View><SvgXml xml={ARTES_DO_TEMPO[t.arte]} width={lado} height={lado} /></View>
+          <View><Text variant="display" color={BRANCO} style={styles.temp}>{graus}</Text><Text variant="caption" color={BRANCO_FRACO}>{faixa}</Text></View>
+          <View style={{ flex: 1 }}>{horas(3, 26)}</View>
+        </>
+      ) : tam === 'p' ? (
+        <>
+          <Text variant="display" color={BRANCO} style={styles.temp}>{graus}</Text>
+          <Text variant="label" color={BRANCO}>{faixa}</Text>
+        </>
+      ) : (
+        <>
+          <View style={{ maxWidth: tam === 'g' ? '62%' : undefined }}>
+            <Text variant="display" color={BRANCO} style={tam === 'g' ? styles.tempG : styles.temp}>{graus}</Text>
+            <View style={tam === 'm' ? { marginTop: 34 } : undefined}>
+              <Text variant="label" color={BRANCO} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>{maiuscula(c.descricao)}</Text>
+              <Text variant="caption" color={BRANCO_FRACO}>{faixa}</Text>
             </View>
-          ))}
-        </View>
-      ) : null}
-    </Colorido>
-  );
-}
-
-/** A capa bem desfocada é o fundo. */
-export function MusicaColorida({ m, onAbrir, onPlay, onPular }: { m: MusicaAgora | null; onAbrir: () => void; onPlay: () => void; onPular: (op: 'skip' | 'previous') => void }) {
-  const { palette } = useTheme();
-  const cores = paletaViva(m?.cores?.length ? m.cores : [m?.cor], palette.primary).fundo;
-  return (
-    <Colorido cores={[cores[0]!, cores[1] ?? cores[0]!, cores[2] ?? cores[0]!]} luz={BRANCO} onPress={onAbrir} rotulo={m ? `Tocando ${m.faixa}, ${m.artista}. Abrir o player` : 'Abrir o player de música'} style={styles.meio}
-      fundo={m?.arte ? (
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Image source={{ uri: m.arte }} blurRadius={28} style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.5 }] }]} resizeMode="cover" />
-          <LinearGradient colors={['#0A081040', '#0A0810A6']} style={StyleSheet.absoluteFill} />
-        </View>
-      ) : null}>
-      {/* A capa com o disco saindo dela: para fora tocando, guardado parado. */}
-      <View style={styles.disco} pointerEvents="none">
-        <Svg width={72} height={72} viewBox="0 0 72 72" style={{ position: 'absolute', top: 4, left: m?.tocando ? 44 : 14 }}>
-          <Circle cx={36} cy={36} r={36} fill="#17141B" />
-          <Path d="M36 36L62 11A36 36 0 0 1 71 28zM36 36L10 61A36 36 0 0 1 1 44z" fill="#fff" opacity={0.16} />
-          {[29, 23].map((r) => <Circle key={r} cx={36} cy={36} r={r} fill="none" stroke="#fff" strokeOpacity={0.1} strokeWidth={1} />)}
-          <Circle cx={36} cy={36} r={13} fill={cores[1] ?? cores[0]} />
-          <Circle cx={36} cy={36} r={13} fill="#fff" opacity={0.45} />
-          <Circle cx={36} cy={36} r={3} fill="#17141B" />
-        </Svg>
-        {m?.arte ? <Image source={{ uri: m.arte }} style={styles.capa} /> : <View style={[styles.capa, { backgroundColor: cores[0], alignItems: 'center', justifyContent: 'center' }]}><Feather name="music" size={30} color={BRANCO} /></View>}
-      </View>
-      <View>
-        <Text variant="label" color={BRANCO} numberOfLines={1} style={{ fontSize: 16, lineHeight: 21, fontWeight: '700' }}>{m?.faixa ?? 'Nada tocando'}</Text>
-        <Text variant="caption" color={BRANCO_FRACO} numberOfLines={1}>{m ? `${m.artista}${m.fonte === 'pc' ? ', no PC' : ''}` : 'Toque para escolher'}</Text>
-      </View>
-      {m && (
-        <View style={styles.controles}>
-          <Pressable onPress={() => onPular('previous')} accessibilityRole="button" accessibilityLabel="Anterior" style={styles.pular}><Feather name="skip-back" size={23} color={BRANCO} /></Pressable>
-          <Pressable onPress={onPlay} accessibilityRole="button" accessibilityLabel={m.tocando ? 'Pausar' : 'Tocar'} style={({ pressed }) => [styles.play, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}><Feather name={m.tocando ? 'pause' : 'play'} size={23} color="#16181D" /></Pressable>
-          <Pressable onPress={() => onPular('skip')} accessibilityRole="button" accessibilityLabel="Próxima" style={styles.pular}><Feather name="skip-forward" size={23} color={BRANCO} /></Pressable>
-        </View>
+          </View>
+          {horas(tam === 'g' ? 6 : 4, tam === 'g' ? 32 : 24)}
+        </>
       )}
     </Colorido>
   );
 }
 
+const LETRAS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 /** O treino da vez ou o que está em andamento, com a semana embaixo. */
-export function AcademiaColorida({ entrada, onAbrir }: { entrada: EntradaPalco; onAbrir: () => void }) {
+export function AcademiaColorida({ entrada, tam, onAbrir }: { entrada: EntradaPalco; tam: Tam; onAbrir: () => void }) {
   const { copia, ativo } = useAcademia();
   const t = entrada.treino, feitas = ativo ? marcadas(ativo) : 0, total = ativo ? feitas + naoMarcadas(ativo) : 0;
   const parte = (ativo ? parteDoTreino(ativo, copia) : (t?.parte as Parte | null | undefined)) ?? null;
   const dias = diasTreinados(copia?.historico ?? [], entrada.agora), treinou = dias.filter((d) => d.treinou).length;
   const nome = ativo?.nome ?? t?.nome ?? 'Monte a sua ficha';
-  const detalhe = ativo ? `${feitas} de ${total} séries` : t ? (t.feito ? 'Treino de hoje feito' : `${t.exercicios} ${t.exercicios === 1 ? 'exercício' : 'exercícios'}`) : 'Mande a foto ou o texto dela';
+  const detalhe = ativo ? `${feitas} de ${total} séries` : t ? (t.feito ? 'Feito hoje' : `${t.exercicios} ${t.exercicios === 1 ? 'exercício' : 'exercícios'}`) : 'Pela foto ou pelo texto';
   const cores = CORES_DA_CENA.treino, luz = LUZ_DA_CENA.treino;
+  const p = tam === 'p', m = tam === 'm', g = tam === 'g', lado = g ? 232 : m ? 170 : p ? 128 : 140;
   return (
-    <Colorido cores={cores} luz={luz} medida={ativo ? feitas / Math.max(1, total) : undefined} onPress={onAbrir} rotulo={`Academia. ${nome}. ${detalhe}. ${treinou} dias treinados nesta semana. Abrir`} style={{ minHeight: 140, justifyContent: 'space-between' }}
-      fundo={parte ? <><CorpoSolto parte={parte} lado={166} style={{ right: -4, top: -4 }} /><LinearGradient pointerEvents="none" colors={[`${cores[1]}CC`, `${cores[1]}00`]} start={{ x: 0.4, y: 0 }} end={{ x: 0.75, y: 0 }} style={StyleSheet.absoluteFill} /></> : null}>
-      <Text variant="label" color={BRANCO_FRACO}>{ativo ? 'Treinando agora' : 'Academia'}</Text>
-      <View style={{ maxWidth: '58%', gap: 3 }}>
-        <Text variant="subheading" color={BRANCO} numberOfLines={2} style={{ fontSize: 19, lineHeight: 23, fontWeight: '700' }}>{nome}</Text>
-        <Text variant="caption" color={BRANCO_FRACO} numberOfLines={1}>{detalhe}</Text>
+    <Colorido cores={cores} luz={luz} medida={ativo ? feitas / Math.max(1, total) : undefined} onPress={onAbrir} rotulo={`Academia. ${nome}. ${detalhe}. ${treinou} dias treinados nesta semana. Abrir`}
+      style={{ justifyContent: m || g ? 'flex-end' : 'space-between', gap: 8 }}
+      fundo={parte ? <>
+        <CorpoSolto parte={parte} lado={lado} style={{ right: p ? -26 : m ? 0 : -4, top: p ? -14 : m ? -10 : -6 }} />
+        <LinearGradient pointerEvents="none" colors={[`${cores[1]}00`, `${cores[1]}F2`]} start={m ? { x: 0, y: 0.3 } : { x: p ? 1 : 0.8, y: 0 }} end={m ? { x: 0, y: 0.75 } : { x: p ? 0.25 : 0.42, y: 0 }} style={StyleSheet.absoluteFill} />
+      </> : null}>
+      <View style={{ maxWidth: m ? '100%' : p ? '78%' : '60%', gap: 2, flexGrow: p || tam === 'l' ? 1 : 0, justifyContent: 'center' }}>
+        <Text variant="subheading" color={BRANCO} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: g ? 24 : p ? 15 : 17.5, lineHeight: g ? 29 : p ? 19 : 22, fontWeight: '700' }}>{nome}</Text>
+        {!p && <Text variant="caption" color={BRANCO_FRACO}>{detalhe}</Text>}
       </View>
       {/* A semana: um traço por dia, cheio quando treinou. */}
-      <View style={styles.semana}>
-        {dias.map((d, i) => <View key={i} style={[styles.dia, { backgroundColor: d.treinou ? luz : d.hoje ? '#FFFFFF8C' : '#FFFFFF38' }]} />)}
+      <View style={[styles.semana, (tam === 'l' || g) && { maxWidth: '60%' }]}>
+        {dias.map((d, i) => (
+          <View key={i} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+            {g && <Text variant="micro" color={d.hoje ? BRANCO : BRANCO_FRACO}>{LETRAS[i]}</Text>}
+            <View style={[styles.dia, g && { height: 9, borderRadius: 5 }, { backgroundColor: d.treinou ? luz : d.hoje ? '#FFFFFF8C' : '#FFFFFF38' }]} />
+          </View>
+        ))}
       </View>
     </Colorido>
   );
 }
 
+/** Um card qualquer no tamanho pequeno: um dado, uma linha e o desenho, na cor dele. */
+export function Miudo({ icone, cores, valor, texto, onPress }: { icone: keyof typeof Feather.glyphMap; cores: readonly [string, string, string]; valor?: string; texto: string; onPress: () => void }) {
+  return (
+    <Colorido cores={cores} luz={BRANCO} onPress={onPress} rotulo={`${valor ? `${valor}, ` : ''}${texto}. Abrir`} style={{ justifyContent: 'flex-end', gap: 0, padding: 13 }}
+      fundo={<>
+        <View pointerEvents="none" style={styles.brilho} />
+        <Feather name={icone} size={62} color="#FFFFFF" style={styles.icone} />
+      </>}>
+      {valor ? <Text variant="numero" color={BRANCO} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 25, lineHeight: 30 }}>{valor}</Text> : null}
+      <Text variant="label" color={BRANCO} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={valor ? undefined : { fontSize: 16, lineHeight: 21, fontWeight: '700' }}>{texto}</Text>
+    </Colorido>
+  );
+}
+
 const styles = StyleSheet.create({
-  meio: { minHeight: 214, justifyContent: 'space-between' },
-  arte: { position: 'absolute', right: 2, top: 26 },
-  temp: { fontSize: 42, lineHeight: 47, fontWeight: '700' },
+  temp: { fontSize: 40, lineHeight: 46, fontWeight: '700' },
+  tempG: { fontSize: 56, lineHeight: 62, fontWeight: '700' },
   horas: { flexDirection: 'row', justifyContent: 'space-between' },
   hora: { alignItems: 'center' },
-  disco: { height: 80 },
-  capa: { width: 80, height: 80, borderRadius: 9 },
-  controles: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pular: { width: 42, height: 48, alignItems: 'center', justifyContent: 'center' },
-  play: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#FFFFFFE8', alignItems: 'center', justifyContent: 'center' },
-  semana: { flexDirection: 'row', gap: 5, maxWidth: '58%' },
-  dia: { flex: 1, height: 6, borderRadius: 3 },
+  semana: { flexDirection: 'row', gap: 5 },
+  dia: { alignSelf: 'stretch', height: 6, borderRadius: 3 },
+  brilho: { position: 'absolute', right: -34, top: -44, width: 130, height: 130, borderRadius: 65, backgroundColor: '#FFFFFF1F' },
+  icone: { position: 'absolute', right: -8, top: -6, opacity: 0.5 },
 });

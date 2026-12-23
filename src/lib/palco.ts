@@ -307,6 +307,16 @@ export function linhaDoDia(e: Pick<EntradaPalco, 'agora' | 'tarefas' | 'lembrete
   return { agora: lugar(e.agora), pontos, semHora: (e.tarefas ?? []).filter((x) => x.semHora ? x.prazo! < fim : !x.prazo).length };
 }
 
+/** O que tem hora hoje, um por um, na ordem do relógio (23/12: a Início mostra os nomes inteiros). */
+export function agendaDeHoje(e: Pick<EntradaPalco, 'agora' | 'tarefas' | 'lembretes' | 'rotinas'>): { id: string; em: number; hora: string; texto: string; area: AreaDoDia; passou: boolean }[] {
+  const ini = meiaNoite(e.agora), fim = ini + DIA;
+  return [
+    ...(e.tarefas ?? []).filter((x) => x.prazo && !x.semHora).map((x) => ({ id: `t${x.id}`, em: x.prazo!, texto: x.texto, area: 'hoje' as const })),
+    ...(e.lembretes ?? []).map((x) => ({ id: `l${x.id}`, em: x.em, texto: x.texto, area: 'planos' as const })),
+    ...(e.rotinas ?? []).map((x) => ({ id: `r${x.id}`, em: x.em, texto: x.nome, area: 'pc' as const })),
+  ].filter((x) => x.em >= ini && x.em < fim).sort((a, b) => a.em - b.em).map((x) => ({ ...x, hora: hhmm(x.em), passou: x.em < e.agora }));
+}
+
 /** A frase embaixo da saudação: a da Ely, se for de hoje e recente; senão, uma com o que está à mão. */
 export function fraseDoTopo(e: EntradaPalco, daEly?: { frase: string; geradoEm: number } | null): string {
   if (daEly?.frase && e.agora - daEly.geradoEm < 3 * HORA && faixaDe(daEly.geradoEm) === faixaDe(e.agora)) return daEly.frase;

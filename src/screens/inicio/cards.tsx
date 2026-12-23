@@ -17,7 +17,9 @@ import { SpotifyBar } from '../SpotifyPlayer';
 import { Sugestoes } from '../../components/musica/Sugestoes';
 import { MetricBar, Text, useVidroBotao, FundoVidro } from '../../components/ui';
 import type { DefCard } from './tipos';
-import { AcademiaColorida, ClimaColorido, MusicaColorida } from '../../components/inicio/CartoesColoridos';
+import { AcademiaColorida, ClimaColorido } from '../../components/inicio/CartoesColoridos';
+import { MusicaColorida } from '../../components/inicio/Musica';
+import type { Tam } from '../../lib/gradeInicio';
 import { Computador, SeuDia, UmaRapida } from '../../components/inicio/CartoesVivos';
 import { irPara } from '../../lib/irPara';
 
@@ -121,47 +123,78 @@ export const CARDS: Record<string, DefCard> = {
  * 22/12 — o catálogo com os "Widgets coloridos" ligados (Ajustes, Aparência): os mesmos cards, com os
  * seis vivos no lugar dos de sempre e "Para ouvir" à parte. Card vazio vai para a linha "Sem novidade".
  */
+const EM_PE = ['m', 'p', 'l', 'g'] as const;
+const AZUL = ['#4C8DF0', '#2F5BC4', '#1C2F78'] as const, VERDE = ['#36B37E', '#1B7A5A', '#0D4538'] as const, ROXO = ['#9A78EA', '#6345BE', '#33226E'] as const;
+const LARANJA = ['#F2994A', '#C9592F', '#6E2B2A'] as const, ROSA = ['#EC6C9A', '#B03A72', '#5A1E48'] as const, AGUA = ['#35B3C0', '#1B7488', '#0F3D50'] as const, CINZA = ['#7D8AA5', '#4F5A75', '#2A3145'] as const;
+const horaDe = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 export const CARDS_COLORIDOS: Record<string, DefCard> = {
   ...CARDS,
   computador: {
-    titulo: 'Computador', icone: 'monitor', precisa: [], cru: true,
-    corpo: ({ dados, online, acordar }) => <Computador frame={dados.telemetria} online={online} onAbrir={() => irPara('pc/monitor')} onAcordar={acordar} />,
+    titulo: 'Computador', icone: 'monitor', precisa: [], cru: true, tams: ['l', 'p', 'm'],
+    corpo: ({ dados, online, acordar }, tam) => <Computador frame={dados.telemetria} online={online} tam={tam} onAbrir={() => irPara('pc/monitor')} onAcordar={acordar} />,
   },
   musica: {
-    titulo: 'Tocando', icone: 'music', precisa: [], cru: true, col: 0.5, cresce: true,
-    corpo: ({ musica, tocarOuPausar, pularMusica, abrirPlayer }) => <MusicaColorida m={musica} onAbrir={abrirPlayer} onPlay={tocarOuPausar} onPular={pularMusica} />,
+    titulo: 'Música', icone: 'music', precisa: [], cru: true, tams: EM_PE,
+    corpo: ({ musica, tocarOuPausar, pularMusica, abrirPlayer }, tam) => <MusicaColorida m={musica} tam={tam} onAbrir={abrirPlayer} onPlay={tocarOuPausar} onPular={pularMusica} />,
   },
   ouvir: {
-    titulo: 'Para ouvir', icone: 'headphones', precisa: [], cresce: true,
+    titulo: 'Para ouvir', icone: 'headphones', precisa: [],
+    miudo: ({ abrirPlayer }) => ({ cores: ROSA, texto: 'Músicas para você', ir: abrirPlayer }),
     corpo: ({ pairing }) => <Sugestoes pairing={pairing} quantas={3} />,
   },
   dia: {
-    titulo: 'Seu dia', icone: 'sun', precisa: [], cru: true, cresce: true,
-    corpo: ({ entrada }) => <SeuDia entrada={entrada} onAbrir={() => irPara('hoje')} />,
+    titulo: 'Seu dia', icone: 'sun', precisa: [], cru: true, tams: ['a', 'l', 'm', 'p'],
+    corpo: ({ entrada }, tam) => <SeuDia entrada={entrada} tam={tam} onAbrir={() => irPara('hoje')} />,
   },
   academia: {
-    titulo: 'Academia', icone: 'activity', precisa: [], cru: true, cresce: true,
-    corpo: ({ entrada }) => <AcademiaColorida entrada={entrada} onAbrir={() => irPara('academia')} />,
+    titulo: 'Academia', icone: 'activity', precisa: [], cru: true, tams: ['l', 'g', 'm', 'p'],
+    corpo: ({ entrada }, tam) => <AcademiaColorida entrada={entrada} tam={tam} onAbrir={() => irPara('academia')} />,
   },
   rapida: {
-    titulo: 'Uma rápida', icone: 'help-circle', precisa: [], cru: true, cresce: true,
-    corpo: ({ pairing }) => <UmaRapida pairing={pairing} onAbrir={() => irPara('estudo')} />,
+    titulo: 'Uma rápida', icone: 'help-circle', precisa: [], cru: true, tams: ['a', 'p', 'm'],
+    corpo: ({ pairing }, tam) => <UmaRapida pairing={pairing} tam={tam} onAbrir={() => irPara('estudo')} />,
   },
   clima: {
-    titulo: 'Lá fora', icone: 'cloud', precisa: ['clima'], cru: true, col: 0.5, cresce: true,
-    corpo: ({ dados }) => <ClimaColorido c={dados.clima} onAbrir={() => irPara('clima')} />,
+    titulo: 'Clima', icone: 'cloud', precisa: ['clima'], cru: true, tams: EM_PE,
+    corpo: ({ dados }, tam) => <ClimaColorido c={dados.clima} tam={tam} onAbrir={() => irPara('clima')} />,
   },
   sugestoes: { ...CARDS.sugestoes!, vazio: (d) => !d.sugestoes.length },
-  processos: { ...CARDS.processos!, vazio: (d) => !d.processos.length },
-  listas: { ...CARDS.listas!, vazio: (d) => !d.listas && !copiaDoHoje().listas },
-  timers: { ...CARDS.timers!, vazio: (d) => !d.timers },
+  lembretes: {
+    ...CARDS.lembretes!,
+    miudo: ({ dados }) => { const r = dados.lembretes[0]; return { cores: LARANJA, valor: r && horaDe(r.dueAt), texto: r?.text ?? 'Sem lembretes', ir: () => irPara('hoje') }; },
+  },
+  processos: {
+    ...CARDS.processos!, vazio: (d) => !d.processos.length,
+    miudo: ({ dados }) => { const x = dados.processos[0]; return { cores: AZUL, valor: x && `${Math.round(x.cpu ?? 0)}%`, texto: x?.name ?? 'Programas', ir: () => irPara('pc/monitor') }; },
+  },
+  listas: {
+    ...CARDS.listas!, vazio: (d) => !d.listas && !copiaDoHoje().listas,
+    miudo: ({ dados }) => { const l = (copiaDoHoje().listas ?? dados.listas)?.[0]; return { cores: VERDE, valor: l && String(l.itens.filter((i) => !i.feito).length), texto: l?.nome ?? 'Listas', ir: () => irPara('hoje') }; },
+  },
+  timers: {
+    ...CARDS.timers!, vazio: (d) => !d.timers,
+    miudo: ({ dados }) => { const x = dados.timers?.lista.find((v) => v.fimEm - dados.timers!.diferenca > Date.now()); return { cores: AGUA, valor: x && horaDe(x.fimEm - dados.timers!.diferenca), texto: x ? x.nome || 'Timer' : 'Nenhum timer', ir: () => irPara('hoje') }; },
+  },
   hoje: { ...CARDS.hoje!, titulo: 'Resumo falado', icone: 'volume-2', vazio: (d) => !d.hoje },
   aprendi: { ...CARDS.aprendi!, vazio: (d) => !d.aprendi?.length },
-  foco: { ...CARDS.foco!, vazio: (d) => !d.foco },
-  saude: { ...CARDS.saude!, vazio: (d) => !d.saude?.some((i) => i.nivel !== 'ok') },
-  discos: { ...CARDS.discos!, vazio: (d) => !d.discos.length },
+  foco: {
+    ...CARDS.foco!, vazio: (d) => !d.foco,
+    miudo: ({ dados }) => { const f = dados.foco; return { cores: ROXO, valor: f?.ativo && f.ate ? `${Math.max(0, Math.ceil((f.ate - Date.now()) / 60000))} min` : undefined, texto: f?.ativo ? 'de foco' : 'Modo foco', ir: () => irPara('pc') }; },
+  },
+  saude: {
+    ...CARDS.saude!, vazio: (d) => !d.saude?.some((i) => i.nivel !== 'ok'),
+    miudo: ({ dados }) => { const n = dados.saude?.filter((i) => i.nivel !== 'ok').length ?? 0; return { cores: n ? LARANJA : VERDE, valor: n ? String(n) : undefined, texto: n ? (n === 1 ? 'aviso no PC' : 'avisos no PC') : 'PC em ordem', ir: () => irPara('pc') }; },
+  },
+  discos: {
+    ...CARDS.discos!, vazio: (d) => !d.discos.length,
+    miudo: ({ dados }) => { const x = [...dados.discos].sort((a, b) => b.usedPct - a.usedPct)[0]; return { cores: CINZA, valor: x && `${Math.round(x.freeGB)} GB`, texto: x ? `livres em ${x.name}` : 'Armazenamento', ir: () => irPara('pc/armazenamento') }; },
+  },
   transferencia: { ...CARDS.transferencia!, vazio: (d) => !d.transferencia },
+  atalhos: { ...CARDS.atalhos!, miudo: ({ navegar }) => ({ cores: AZUL, texto: 'Falar com a Ely', ir: () => navegar('chat') }) },
+  energia: { ...CARDS.energia!, miudo: ({ agendado }) => ({ cores: ROSA, valor: agendado ? horaDe(agendado) : undefined, texto: agendado ? 'O PC desliga' : 'Energia do PC', ir: () => irPara('pc') }) },
 };
+/** Os tamanhos de cada um, com o de fábrica na frente. */
+export const TAMS_COLORIDOS: Record<string, readonly Tam[]> = Object.fromEntries(Object.entries(CARDS_COLORIDOS).map(([id, d]) => [id, d.tams ?? (d.miudo ? ['a', 'p'] : ['a'])]));
 
 // ─────────────────────────────────────────────────
 // CORPOS

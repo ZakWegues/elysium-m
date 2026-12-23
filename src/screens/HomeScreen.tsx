@@ -6,9 +6,10 @@ import { lembrado, lembrar } from '../lib/conexao/cache';
 import { AtualizadoHa } from '../components/ui/AtualizadoHa';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Pressable, RefreshControl, ScrollView,
+  Alert, BackHandler, Pressable, RefreshControl,
   StyleSheet, View,
 } from 'react-native';
+import Animated, { FadeInDown, FadeOut, useAnimatedRef } from 'react-native-reanimated';
 import Feather from '@expo/vector-icons/Feather';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pairing } from '../lib/pairing';
@@ -20,15 +21,18 @@ import { confirmDestructive } from '../lib/confirm';
 import { errMessage } from '../lib/errors';
 import { openTelemetryStream, TelemetryFrame, TelemetryStatus } from '../lib/telemetry';
 import { useTheme } from '../theme';
-import { Card, Esqueleto, GlassCircle, ScreenHeader, Text, useFolgaDoTopo } from '../components/ui';
+import { Card, Esqueleto, GlassCircle, ScreenHeader, Sheet, Text, useFolgaDoTopo } from '../components/ui';
 import { haptica } from '../lib/haptica';
 import BuscaPanel from './BuscaPanel';
 import AvisoAtualizacao from '../components/AvisoAtualizacao';
-import { CARDS as CARDS_DE_SEMPRE, CARDS_COLORIDOS } from './inicio/cards';
+import { CARDS as CARDS_DE_SEMPRE, CARDS_COLORIDOS, TAMS_COLORIDOS } from './inicio/cards';
 import CardArrastavel from './inicio/CardArrastavel';
 import { CARDS_PADRAO as PADRAO_DE_SEMPRE, CARDS_PADRAO_COLORIDOS, CHAVE_AGENDAMENTO, CHAVE_CARDS, CHAVE_CARDS_COLORIDOS, Ctx, Dados } from './inicio/tipos';
 import { CHAVE_LAYOUT_V2, layoutV3, migrarLayout, resumoDaInicio } from '../lib/layoutInicio';
 import { Palco } from '../components/inicio/Palco';
+import { Grade } from '../components/inicio/Grade';
+import { Miudo } from '../components/inicio/CartoesColoridos';
+import { lerArranjo, type Tam } from '../lib/gradeInicio';
 import { useEntradaPalco } from '../components/inicio/useEntradaPalco';
 import { carregarAcademia, definirAtivo, useAcademia } from '../lib/academiaLocal';
 import { instalarNoPc } from '../lib/atualizacao';
@@ -124,6 +128,15 @@ function Inicio({
    * Card sem entrada aqui é inteiro e acompanha o conteúdo, que é o comportamento antigo.
    */
   const [tamanhos, setTamanhos] = useState<Record<string, { col?: number; alt?: number }>>({});
+  /** 23/12: o tamanho de cada widget na grade dos coloridos; sem entrada, o de fábrica. */
+  const [tams, setTams] = useState<Record<string, Tam>>({});
+  const [escolhendo, setEscolhendo] = useState(false);
+  const rolagem = useAnimatedRef<Animated.ScrollView>();
+  useEffect(() => {
+    if (!coloridos || !editando) return;
+    const s = BackHandler.addEventListener('hardwareBackPress', () => { setEditando(false); return true; });
+    return () => s.remove();
+  }, [coloridos, editando]);
   /** Verdadeiro só enquanto um dedo está de fato arrastando um card. Ver `CardArrastavel`. */
   const [arrastando, setArrastando] = useState(false);
   /** Epoch ms do desligamento marcado, ou `null`. Ver `gravarAgendamento`. */
@@ -173,8 +186,14 @@ function Inicio({
         const bruto = (coloridos ? await AsyncStorage.getItem(CHAVE_CARDS_COLORIDOS) : null) ?? mig.usar;
         if (!bruto) return;
         const lido = JSON.parse(bruto) as { ordem?: string[]; ocultos?: string[]; fixos?: string[]; tamanhos?: Record<string, { col?: number; alt?: number }>; versao?: number };
-        // 22/12: a colorida nasce do arranjo dele e, daí em diante, tem o seu.
-        const salvo = coloridos ? layoutV3({ ...lido, ordem: lido.ordem ?? [], ocultos: lido.ocultos ?? [] }) : lido;
+        if (coloridos) {
+          // 22/12: a colorida nasce do arranjo dele e, daí em diante, tem o seu. 23/12: na grade.
+          const antes = (lido.versao ?? 0) >= 3 ? lido : layoutV3({ ...lido, ordem: lido.ordem ?? [], ocultos: lido.ocultos ?? [] });
+          const a = lerArranjo(antes, TAMS_COLORIDOS, CARDS_PADRAO);
+          setOrdem(a.ordem); setOcultos(a.ocultos); setFixos([]); setTams(a.tam);
+          return;
+        }
+        const salvo = lido;
         const conhecidos = (salvo.ordem ?? []).filter(id => id in CARDS);
         // Card novo numa versão futura precisa aparecer para quem já tinha configuração
         // gravada — senão nasce invisível e ninguém descobre que existe.
@@ -207,12 +226,13 @@ function Inicio({
 
   const gravar = useCallback(async (
     o: string[], oc: string[], fx: string[] = fixos,
-    tm: Record<string, { col?: number; alt?: number }> = tamanhos,
+    tm: Record<string, { col?: number; alt?: number }> = tamanhos, tg: Record<string, Tam> = tams,
   ) => {
     try {
-      await AsyncStorage.setItem(coloridos ? CHAVE_CARDS_COLORIDOS : CHAVE_CARDS, JSON.stringify({ ordem: o, ocultos: oc, fixos: fx, tamanhos: tm, ...(coloridos ? { versao: 3 } : {}) }));
+      if (coloridos) { await AsyncStorage.setItem(CHAVE_CARDS_COLORIDOS, JSON.stringify({ versao: 4, ordem: o, ocultos: oc, tam: tg })); return; }
+      await AsyncStorage.setItem(CHAVE_CARDS, JSON.stringify({ ordem: o, ocultos: oc, fixos: fx, tamanhos: tm }));
     } catch { /* segue com o que está na tela */ }
-  }, [coloridos, fixos, tamanhos]);
+  }, [coloridos, fixos, tamanhos, tams]);
 
   // Nada de `animarProximoLayout` antes do `setState`: o `LayoutAnimation` era no-op na
   // Nova Arquitetura (§14) e nenhuma destas transições chegava a acontecer. Quem anima
@@ -271,7 +291,7 @@ function Inicio({
     setOrdem(CARDS_PADRAO.concat(Object.keys(CARDS).filter(id => !CARDS_PADRAO.includes(id))));
     setOcultos(Object.keys(CARDS).filter(id => !CARDS_PADRAO.includes(id)));
     setFixos([]);
-    setTamanhos({});
+    setTamanhos({}); setTams({});
     AsyncStorage.removeItem(coloridos ? CHAVE_CARDS_COLORIDOS : CHAVE_CARDS).catch(() => { /* best-effort */ });
   }
 
@@ -508,7 +528,7 @@ function Inicio({
     }
   }
 
-  const quietos = !coloridos || editando || !primeiraLeitura ? [] : visiveis.filter((id) => CARDS[id].vazio?.(dados));
+  const quietos = !coloridos || !primeiraLeitura ? [] : visiveis.filter((id) => CARDS[id].vazio?.(dados));
   const [verQuietos, setVerQuietos] = useState(false);
   const naGrade = verQuietos ? visiveis : visiveis.filter((id) => !quietos.includes(id));
 
@@ -533,11 +553,28 @@ function Inicio({
     // ordem antiga e, a cada posição que era de um card visível, encaixa o próximo da
     // sequência nova. Reordenar só a lista visível e concatenar o resto jogaria todo card
     // desligado para o fim — e ligar um de volta o faria reaparecer no lugar errado.
-    let i = 0;
-    const nova = ordem.map(id => (visiveis.includes(id) ? novaVisivel[i++] : id));
+    gravar(porNaOrdem(novaVisivel), ocultos);
+  }
 
+  /** Encaixa a sequência nova dos que estão na tela; quem não está fica onde estava. Devolve a ordem inteira. */
+  function porNaOrdem(ids: string[]): string[] {
+    let i = 0;
+    const nova = ordem.map((id) => (ids.includes(id) ? ids[i++]! : id));
     setOrdem(nova);
-    gravar(nova, ocultos);
+    return nova;
+  }
+  function trocarTam(id: string, tam: Tam) {
+    const novos = { ...tams, [id]: tam };
+    setTams(novos);
+    void gravar(ordem, ocultos, fixos, tamanhos, novos);
+  }
+  function porWidget(id: string) {
+    // Entra no fim da tela, onde ele vê aparecer.
+    const nova = [...ordem.filter((x) => x !== id), id], oc = ocultos.filter((x) => x !== id);
+    void haptica.leve();
+    setOrdem(nova); setOcultos(oc); setEscolhendo(false); setEditando(true);
+    void gravar(nova, oc);
+    setTimeout(() => rolagem.current?.scrollToEnd({ animated: true }), 350);
   }
 
   const folgaTopo = useFolgaDoTopo();
@@ -557,7 +594,8 @@ function Inicio({
         }
       />
 
-      <ScrollView
+      <Animated.ScrollView
+        ref={rolagem}
         onScroll={aoRolar}
         scrollEventThrottle={32}
         contentContainerStyle={{ padding: tokens.spacing.lg, paddingTop: folgaTopo, gap: tokens.spacing.md, paddingBottom: tokens.spacing.lg + folgaDaBarra }}
@@ -570,34 +608,52 @@ function Inicio({
       >
         {/* A saudação do desktop (bloco 33), aqui também: a Início precisa dizer de cara
             que é a Início, e o estado do PC merece uma frase, não só um ponto no canto. */}
-        {!editando && (
+        {(coloridos || !editando) && (
           <View style={{ paddingBottom: 2 }}>
             {/* 08/10: o estado do ELYSIUM no PC (na tela, minimizado, bandeja, fechado,
                 desligado), com os detalhes num toque. */}
             {/* Fase 22: uma linha só — PC, lembretes e clima juntos. */}
-            <EstadoPcLinha extra={resumoDaInicio(dados.lembretes.length, dados.clima ? dados.clima.temperatura : null)} />
+            <EstadoPcLinha extra={coloridos ? undefined : resumoDaInicio(dados.lembretes.length, dados.clima ? dados.clima.temperatura : null)} />
             {!online && <AtualizadoHa em={guardadoEm} />}
           </View>
         )}
-        {!editando && coloridos && <Palco entrada={entrada} ativo={ativo} abertura={abertura} chegou={chegou} onAcao={(a) => void agirNoPalco(a)} />}
+        {/* Arrumando, o destaque fica apagado no lugar: nada pula debaixo do dedo. */}
+        {coloridos && <View style={{ opacity: editando ? 0.35 : 1 }} pointerEvents={editando ? 'none' : 'auto'}><Palco entrada={entrada} ativo={ativo} abertura={abertura} chegou={chegou} onAcao={(a) => void agirNoPalco(a)} /></View>}
 
         {/* Versão nova do app guardada no PC (bloco 95). Some sozinho quando não há. */}
-        {!editando && online && <AvisoAtualizacao pairing={pairing} modo="inicio" />}
+        {(coloridos || !editando) && online && <AvisoAtualizacao pairing={pairing} modo="inicio" />}
 
         {/* Linha que embrulha: é o que permite dois meios-cards lado a lado. Com todos os
             cards inteiros, o resultado é idêntico à pilha de antes. */}
-        <View style={styles.grelha}>
+        {coloridos ? (
+          <Grade
+            itens={naGrade.map((id) => ({ id, tam: tams[id] ?? TAMS_COLORIDOS[id]![0]!, permitidos: TAMS_COLORIDOS[id]!, nome: CARDS[id]!.titulo }))}
+            editando={editando} rolagem={rolagem} onEditar={() => setEditando(true)} onArrastando={setArrastando}
+            onOrdem={(ids, soltou) => { const nova = porNaOrdem(ids); if (soltou) void gravar(nova, ocultos); }}
+            onTam={trocarTam} onTirar={(id) => alternarCard(id, true)}
+            desenhar={(id, tam) => {
+              const def = CARDS[id]!, mi = tam === 'p' ? def.miudo?.(ctx) : undefined;
+              if (def.cru) return def.corpo(ctx, tam);
+              if (mi) return <Miudo icone={def.icone} cores={mi.cores} valor={mi.valor} texto={mi.texto} onPress={mi.ir} />;
+              return (
+                <Card glass style={{ gap: tokens.spacing.sm, borderRadius: 24 }}>
+                  <View style={styles.cabecalho}><Feather name={def.icone} size={14} color={palette.textMuted} /><Text variant="label" color={palette.textMuted}>{def.titulo}</Text></View>
+                  {!primeiraLeitura && def.precisa.length ? <Esqueleto /> : def.corpo(ctx, tam)}
+                </Card>
+              );
+            }}
+          />
+        ) : <View style={styles.grelha}>
           {naGrade.map((id) => {
             const t = tamanhos[id];
             const def = CARDS[id];
-            const alca = editando && !fixos.includes(id);
             return (
               <CardArrastavel
                 key={id}
                 indice={visiveis.indexOf(id)}
                 ativo={editando && !fixos.includes(id)}
                 editando={editando}
-                largura={t?.col ?? def.col ?? 1}
+                largura={t?.col ?? 1}
                 alturaFixa={t?.alt ?? null}
                 cresce={CARDS[id].cresce}
                 onMover={mover}
@@ -605,17 +661,7 @@ function Inicio({
                 onRedimensionar={(alt, col) => redimensionar(id, alt, col)}
                 onFimRedimensionar={fimDoRedimensionamento}
               >
-                {Alca => def.cru ? (
-                  <View style={{ gap: 6 }}>
-                    {editando && (
-                      <View style={styles.cabecalho}>
-                        <Text variant="label" color={palette.textMuted} numberOfLines={1} style={{ flexShrink: 1 }}>{def.titulo}</Text>
-                        {alca && <Alca><Feather name="menu" size={16} color={palette.primary} /></Alca>}
-                      </View>
-                    )}
-                    {def.corpo(ctx)}
-                  </View>
-                ) : (
+                {Alca => (
                   <Card glass style={{ gap: tokens.spacing.sm, flex: t?.alt && !CARDS[id].cresce ? 1 : undefined }}>
                     <View style={styles.cabecalho}>
                       <Feather name={CARDS[id].icone} size={14} color={palette.textMuted} />
@@ -626,17 +672,17 @@ function Inicio({
                         </Alca>
                       )}
                     </View>
-                    {!primeiraLeitura && CARDS[id].precisa.length ? <Esqueleto /> : CARDS[id].corpo(ctx)}
+                    {!primeiraLeitura && CARDS[id].precisa.length ? <Esqueleto /> : def.corpo(ctx, 'a')}
                   </Card>
                 )}
               </CardArrastavel>
             );
           })}
-        </View>
+        </View>}
 
         {quietos.length > 0 && (
           <Pressable onPress={() => { void haptica.leve(); setVerQuietos((v) => !v); }} accessibilityRole="button" hitSlop={8} style={styles.quietos}>
-            <Text variant="caption" color={palette.textMuted} numberOfLines={1} style={{ flex: 1 }}>Sem novidade: {quietos.map((id) => CARDS[id].titulo).join(', ')}</Text>
+            <Text variant="caption" color={palette.textMuted} style={{ flex: 1 }}>{quietos.length === 1 ? '1 widget sem novidade' : `${quietos.length} widgets sem novidade`}</Text>
             <Text variant="label" color={palette.primary}>{verQuietos ? 'Esconder' : 'Ver'}</Text>
           </Pressable>
         )}
@@ -648,12 +694,13 @@ function Inicio({
         )}
 
         {/* Fase 22: o editor saiu do cabeçalho — fica aqui no fim, atrás deste botão. */}
-        <Pressable onPress={() => { haptica.leve(); setEditando(v => !v); }} accessibilityRole="button" hitSlop={6}
+        {!(coloridos && editando) && <Pressable onPress={() => { haptica.leve(); setEditando(v => !v); }} accessibilityRole="button" hitSlop={6}
           style={[styles.personalizar, { borderColor: palette.glassBorder, borderRadius: tokens.radii.full }]}>
           <Feather name={editando ? 'check' : 'sliders'} size={14} color={palette.primary} />
           <Text variant="label" color={palette.primary}>{editando ? 'Pronto' : 'Personalizar'}</Text>
-        </Pressable>
-        {editando && (
+        </Pressable>}
+        {coloridos && editando && <Text variant="caption" style={{ textAlign: 'center' }}>Segure e leve. Toque ou puxe o canto para mudar o tamanho.</Text>}
+        {editando && !coloridos && (
           <Card glass style={{ gap: tokens.spacing.sm }}>
             <View style={styles.cabecalho}>
               <Text variant="label">Cards da tela</Text>
@@ -721,7 +768,32 @@ function Inicio({
           </Card>
         )}
 
-      </ScrollView>
+      </Animated.ScrollView>
+
+      {coloridos && editando && (
+        <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOut.duration(140)} pointerEvents="box-none" style={[styles.arrumando, { bottom: folgaDaBarra + 12 }]}>
+          <Pressable onPress={() => setEscolhendo(true)} accessibilityRole="button" style={[styles.acaoArrumar, { backgroundColor: palette.surface, borderColor: palette.border, borderWidth: 1 }]}>
+            <Feather name="plus" size={18} color={palette.text} /><Text variant="label" color={palette.text} style={{ fontSize: 15 }}>Widgets</Text>
+          </Pressable>
+          <Pressable onPress={() => { void haptica.sucesso(); setEditando(false); }} accessibilityRole="button" style={[styles.acaoArrumar, { backgroundColor: palette.primary }]}>
+            <Feather name="check" size={18} color={palette.onPrimary} /><Text variant="label" color={palette.onPrimary} style={{ fontSize: 15 }}>Pronto</Text>
+          </Pressable>
+        </Animated.View>
+      )}
+      {coloridos && (
+        <Sheet visivel={escolhendo} onFechar={() => setEscolhendo(false)} titulo="Pôr na Início">
+          {ordem.filter((id) => ocultos.includes(id)).map((id) => (
+            <Pressable key={id} onPress={() => porWidget(id)} accessibilityRole="button" accessibilityLabel={`Pôr ${CARDS[id]!.titulo}`} style={({ pressed }) => [styles.linhaPor, { borderTopColor: palette.divisor, opacity: pressed ? 0.7 : 1 }]}>
+              <Feather name={CARDS[id]!.icone} size={19} color={palette.primary} />
+              <Text variant="body" style={{ flex: 1 }}>{CARDS[id]!.titulo}</Text>
+              <Feather name="plus" size={19} color={palette.textMuted} />
+            </Pressable>
+          ))}
+          <Pressable onPress={() => { voltarAoPadrao(); setEscolhendo(false); }} accessibilityRole="button" style={[styles.linhaPor, { borderTopColor: palette.divisor }]}>
+            <Feather name="rotate-ccw" size={19} color={palette.textMuted} /><Text variant="body" color={palette.textMuted} style={{ flex: 1 }}>Voltar ao arranjo de fábrica</Text>
+          </Pressable>
+        </Sheet>
+      )}
 
       <BuscaPanel
         pairing={pairing}
@@ -747,6 +819,9 @@ const styles = StyleSheet.create({
   linhaCfg: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   linhaCfgAlvo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7 },
   iconeCfg: { paddingHorizontal: 6, paddingVertical: 7 },
+  arrumando: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 10 },
+  acaoArrumar: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 22, borderRadius: 24, elevation: 6 },
+  linhaPor: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 4, borderTopWidth: 1 },
   quietos: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32, paddingHorizontal: 4 },
   grelha: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' },
   personalizar: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 9, borderWidth: StyleSheet.hairlineWidth, marginTop: 4 },

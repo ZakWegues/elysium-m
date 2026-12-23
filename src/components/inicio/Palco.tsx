@@ -135,7 +135,7 @@ function Barra({ opcoes, pagina, x, passo, rolagem, onPegar }: {
           <Pressable key={o.tipo} accessibilityRole="tab" accessibilityLabel={NOME_DO_PALCO[o.tipo]} accessibilityState={{ selected: i === pagina }}
             onPress={() => { onPegar(); rolagem.current?.scrollTo({ x: i * passo, animated: true }); }} style={({ pressed }) => [styles.aba, { opacity: pressed ? 0.8 : 1 }]}>
             <Mini o={o} />
-            <Text variant="label" color={i === pagina ? '#fff' : palette.textMuted} numberOfLines={1} style={{ flexShrink: 1, fontSize: 13.5 }}>{NOME_DO_PALCO[o.tipo]}</Text>
+            <Text variant="label" color={i === pagina ? '#fff' : palette.textMuted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, fontSize: 13.5 }}>{NOME_DO_PALCO[o.tipo]}</Text>
           </Pressable>
         ))}
       </View>
@@ -177,7 +177,7 @@ function Cena({ o, i, x, largura, ativo, escondida, onAcao, onMenu }: {
             <LinearGradient colors={['#8F79DB', '#5B46AD']} style={[styles.carta, { transform: [{ translateX: 13 }, { rotate: '13deg' }] }]} />
             <LinearGradient colors={['#C3B4F7', '#8F79DB']} style={[styles.carta, { transform: [{ translateX: 6 }, { rotate: '5deg' }] }]} />
             <LinearGradient colors={['#FFFFFF', '#DDD4FA']} style={[styles.carta, { transform: [{ rotate: '-4deg' }] }]}>
-              <Text variant="label" color="#34246F" numberOfLines={5} style={{ textAlign: 'center', fontSize: 13.5, lineHeight: 18 }}>{o.trecho}</Text>
+              <Text variant="label" color="#34246F" numberOfLines={5} adjustsFontSizeToFit minimumFontScale={0.7} style={{ textAlign: 'center', fontSize: 13.5, lineHeight: 18 }}>{o.trecho}</Text>
             </LinearGradient>
           </View>
         ) : null}
@@ -189,7 +189,7 @@ function Cena({ o, i, x, largura, ativo, escondida, onAcao, onMenu }: {
       {/* O cartão inteiro abre a área; o botão faz. */}
       <Pressable onPress={() => onAcao(toqueDoPalco(o))} accessibilityRole="button" accessibilityLabel={`Abrir ${NOME_DO_PALCO[o.tipo]}`} style={StyleSheet.absoluteFill} />
       <View style={styles.topo} pointerEvents="box-none">
-        <View style={{ flex: 1 }} pointerEvents="none"><Text variant="label" color="#FFFFFFE0" numberOfLines={1}>{treinando && !o.grande ? (esquecido(treinando, Date.now()) ? 'Esqueceu de terminar?' : treinando.nome) : o.porque}</Text></View>
+        <View style={{ flex: 1 }} pointerEvents="none"><Text variant="label" color="#FFFFFFE0" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{treinando && !o.grande ? (esquecido(treinando, Date.now()) ? 'Esqueceu de terminar?' : treinando.nome) : o.porque}</Text></View>
         <Pressable onPress={onMenu} hitSlop={12} accessibilityRole="button" accessibilityLabel="Mais opções deste destaque" style={styles.menu}>
           <Feather name="more-horizontal" size={20} color="#FFFFFFE6" />
         </Pressable>
@@ -198,13 +198,13 @@ function Cena({ o, i, x, largura, ativo, escondida, onAcao, onMenu }: {
         <>
           <View pointerEvents="none" style={{ marginTop: 'auto', gap: 3, maxWidth: parte || arte || o.trecho ? '60%' : '100%' }}>
             {o.grande ? <Text variant="display" color="#fff" numberOfLines={1} adjustsFontSizeToFit style={styles.grande}>{o.grande}</Text> : null}
-            <Text variant="display" color="#fff" numberOfLines={o.grande ? 2 : 3} style={o.grande ? styles.titulo : styles.tituloSo} accessibilityRole="header">{o.titulo.charAt(0).toUpperCase() + o.titulo.slice(1)}</Text>
-            {o.detalhe ? <Text variant="body" color="#FFFFFFDB" numberOfLines={2} style={{ lineHeight: 19, fontSize: 14 }}>{o.detalhe}</Text> : null}
+            <Text variant="display" color="#fff" numberOfLines={o.grande ? 2 : 3} adjustsFontSizeToFit minimumFontScale={0.65} style={o.grande ? styles.titulo : styles.tituloSo} accessibilityRole="header">{o.titulo.charAt(0).toUpperCase() + o.titulo.slice(1)}</Text>
+            {o.detalhe ? <Text variant="body" color="#FFFFFFDB" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75} style={{ lineHeight: 19, fontSize: 14 }}>{o.detalhe}</Text> : null}
           </View>
           <View style={{ flexDirection: 'row', marginTop: 6, marginBottom: 'auto' }} pointerEvents="box-none">
             {o.botoes.map((b) => (
               <Pressable key={b.texto} onPress={() => onAcao(b.acao)} accessibilityRole="button" style={({ pressed }) => [styles.botao, { backgroundColor: luz, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
-                <Text variant="label" color="#16181D" numberOfLines={1}>{b.texto}</Text>
+                <Text variant="label" color="#16181D" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{b.texto}</Text>
               </Pressable>
             ))}
           </View>

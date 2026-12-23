@@ -57,7 +57,7 @@ export function Treinando({ ativo, luz, escuro }: { ativo: TreinoAtivo; luz: str
       </View>
       <View style={{ gap: 8 }} pointerEvents="box-none">
         <View style={styles.linha} pointerEvents="box-none">
-          <Text variant="subheading" color="#fff" numberOfLines={2} style={styles.nome} accessibilityRole="header">{p.exercicio}</Text>
+          <Text variant="subheading" color="#fff" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.nome} accessibilityRole="header">{p.exercicio}</Text>
           {([[-1, 'chevron-left', 'Exercício anterior', p.ex === 0], [1, 'chevron-right', 'Próximo exercício', p.ex >= p.nExercicios - 1]] as const).map(([d, icone, rotulo, fim]) => (
             <Pressable key={icone} onPress={() => ver(d)} disabled={fim} hitSlop={8} accessibilityRole="button" accessibilityLabel={rotulo} style={{ opacity: fim ? 0.3 : 0.9 }}><Feather name={icone} size={22} color="#fff" /></Pressable>
           ))}
