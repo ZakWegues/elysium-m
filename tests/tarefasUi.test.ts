@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparTarefas, atrasada, filtrarTarefas, mascaraHora, montarQuando, proximosDias, quandoTarefa, validarHora } from "../src/lib/tarefasUi";
+import { agruparTarefas, atrasada, detalheDaTarefa, filtrarTarefas, mascaraHora, montarQuando, proximosDias, quandoTarefa, validarHora } from "../src/lib/tarefasUi";
 import type { Tarefa } from "../src/lib/rpc";
 
 // 08/10/2026, quinta, 10h.
@@ -49,5 +49,11 @@ describe("tarefas no celular (fase 18)", () => {
     const ds = proximosDias(3, new Date(AGORA));
     expect(ds.map(d => d.rotulo)).toEqual(["Hoje", "Amanhã", "sáb 10"]);
     expect(filtrarTarefas([t("Prova de cálculo"), t("pão")], "calculo").map(x => x.id)).toEqual(["Prova de cálculo"]);
+  });
+  it("a linha miúda não deixa ponto solto (23/12)", () => {
+    expect(detalheDaTarefa(t("a"), false)).toBe("");
+    expect(detalheDaTarefa(t("a", { repete: "diaria" }), false)).toBe("todo dia");
+    expect(detalheDaTarefa(t("a", { prazo: em(1) }), true)).toMatch(/^atrasada · \S/);
+    expect(detalheDaTarefa(t("a", { prazo: em(1), repete: "diaria" }), false)).toMatch(/\S · todo dia$/);
   });
 });

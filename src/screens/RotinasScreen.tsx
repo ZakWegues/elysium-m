@@ -9,8 +9,12 @@ import { callRpc, Entrega, Reminder, Rotina } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { useTheme } from '../theme';
-import { Button, Card, GlassCircle, GlassModal, ListGroup, ListRow, ScreenHeader, SectionHeader, Text, Toque, useFolgaDoTopo, VidroSwitch, FundoVidro } from '../components/ui';
+import { Button, Card, GlassCircle, GlassModal, ScreenHeader, SectionHeader, Text, Toque, useFolgaDoTopo, VidroSwitch, FundoVidro } from '../components/ui';
 import { notificacoesAtivas, definirNotificacoesAtivas, pedirPermissao, sincronizarNotificacoes } from '../lib/notificacoes';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Figura } from '../components/Desenho';
+import { desenhoDaRotina } from '../lib/desenhos';
+import { CORES_TECLA, type CorTecla } from '../lib/teclas';
 import { useAoReativar } from '../components/AbaViva';
 import { comConfirmacao } from '../lib/confirm';
 import { avisarTokenRecusado } from '../lib/erroRpc';
@@ -158,6 +162,8 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
   }
 
   const folgaTopo = useFolgaDoTopo();
+  const nomes = new Set(rotinas.map(x => x.nome.toLowerCase()));
+  const livres = MODELOS.filter(m => !nomes.has((m.nome ?? '').toLowerCase()));
   return (
     <View style={{ flex: 1 }}>
       {naGaveta ? (
@@ -198,30 +204,12 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
             <View style={{ flex: 1 }}>
               <Text variant="label">Avisar neste celular</Text>
               <Text variant="caption" color={palette.textMuted}>
-                Rotinas e lembretes viram notificação — com o app fechado, pelo menos a cada 15 min.
+                Rotinas e lembretes viram notificação, mesmo com o app fechado.
               </Text>
             </View>
             <VidroSwitch value={avisos} onValueChange={mudarAvisos} accessibilityLabel="Avisar neste celular" />
           </View>
         </Card>
-
-        {/* Modelos prontos (fase 16): somem os que já viraram rotina, pelo nome. */}
-        {(() => {
-          const nomes = new Set(rotinas.map(x => x.nome.toLowerCase()));
-          const livres = MODELOS.filter(m => !nomes.has((m.nome ?? '').toLowerCase()));
-          if (carregando || !livres.length) return null;
-          return (
-            <>
-              <SectionHeader titulo="Modelos prontos" />
-              {/* 21/12: linhas em vez de pílulas douradas empilhadas — o dourado fica para a ação. */}
-              <ListGroup>
-                {livres.map((m, i) => (
-                  <ListRow key={i} divisor={i > 0} icone="plus" area="hoje" titulo={m.nome ?? ''} valor={m.hora} onPress={() => setEditando(m)} />
-                ))}
-              </ListGroup>
-            </>
-          );
-        })()}
 
         {/* Rotinas */}
         <SectionHeader titulo="Rotinas" />
@@ -231,64 +219,58 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
             <Text variant="caption" color={palette.textMuted} style={{ marginTop: 4 }}>
               Uma rotina é um pedido que o ELYSIUM faz sozinho, na hora marcada. A resposta chega aqui.
             </Text>
-            <View style={[styles.chips, { marginTop: tokens.spacing.md }]}>
-              {EXEMPLOS.map((ex, i) => (
-                <Toque key={i} onPress={() => setEditando(ex)} style={[styles.chip, { backgroundColor: palette.primarySoft }]}>
-                <FundoVidro cor={palette.primarySoft} />
-                  <Text variant="caption" color={palette.primary}>{ex.nome} · {ex.hora}</Text>
-                </Toque>
-              ))}
-            </View>
           </Card>
         )}
         {rotinas.map((r, i) => (
           <Animated.View key={r.id} entering={FadeInDown.delay(i * 30).duration(MOV.base).reduceMotion(ReduceMotion.System)}>
           <Card glass style={{ opacity: r.ativa ? 1 : 0.7 }}>
             <View style={styles.linha}>
-              <View style={{ width: 64 }}>
-                {r.gatilho?.tipo === 'evento'
-                  ? <Feather name="zap" size={26} color={palette.primary} />
-                  : <Text variant="heading" color={palette.primary}>{r.hora}</Text>}
-                <Text variant="caption" color={palette.textMuted}>
-                  {!r.ativa ? 'pausada' : r.gatilho?.tipo === 'evento' ? (r.quando ?? 'por evento') : r.proxima ? quando(r.proxima) : ''}
+              <Emblema {...desenhoDaRotina(r.nome, r.texto)} lado={52} />
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text variant="subheading" numberOfLines={2}>{r.nome}</Text>
+                <Text variant="caption" color={r.ativa ? palette.primary : palette.textMuted} numberOfLines={1}>
+                  {!r.ativa ? 'Pausada' : r.gatilho?.tipo === 'evento' ? (r.quando ?? 'Por evento') : `${r.hora} · ${diasTexto(r.dias)}`}
                 </Text>
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="label">{r.nome}</Text>
-                <Text variant="caption" color={palette.textMuted} numberOfLines={1}>“{r.texto}”</Text>
-                {!!r.condicao && <Text variant="caption" color={palette.textMuted} numberOfLines={1}>só {r.condicao}</Text>}
-                {r.gatilho?.tipo !== 'evento' && <View style={styles.dias}>
-                  {DIAS_CURTOS.map((d, i) => {
-                    const on = !r.dias.length || r.dias.includes(i);
-                    return (
-                      <View key={i} style={[styles.dia, { backgroundColor: on ? palette.primarySoft : 'transparent' }]}>
-                        <Text variant="caption" color={on ? palette.primary : palette.textMuted} style={{ fontSize: 11, fontWeight: '700' }}>{d}</Text>
-                      </View>
-                    );
-                  })}
-                  <View style={{ flexDirection: 'row', gap: 4, marginLeft: 6 }}>
-                    {r.entregar.includes('pc') && <Feather name="monitor" size={12} color={palette.textMuted} />}
-                    {r.entregar.includes('celular') && <Feather name="smartphone" size={12} color={palette.textMuted} />}
-                    {r.falar && <Feather name="mic" size={12} color={palette.textMuted} />}
-                  </View>
-                </View>}
               </View>
               <VidroSwitch value={r.ativa} onValueChange={(v) => alternar(r, v)} accessibilityLabel={`Rotina ${r.nome} ligada`} />
             </View>
+            <Text variant="caption" color={palette.textMuted} numberOfLines={2} style={{ marginTop: 10 }}>{r.texto}{r.condicao ? ` (só ${r.condicao})` : ''}</Text>
             {!!r.ultimoResultado && (
               <View style={[styles.resultado, { borderLeftColor: palette.primary, backgroundColor: palette.primarySoft }]}>
-                <Text variant="caption" color={palette.textMuted}>última vez, {r.ultimaExecucao ? quando(r.ultimaExecucao) : ''}</Text>
-                <Text variant="caption" color={palette.text}>{r.ultimoResultado}</Text>
+                {r.ultimaExecucao ? <Text variant="caption" color={palette.textMuted}>Última vez: {quando(r.ultimaExecucao)}</Text> : null}
+                <Text variant="caption" color={palette.text} numberOfLines={3}>{r.ultimoResultado}</Text>
               </View>
             )}
             <View style={[styles.acoes, { marginTop: tokens.spacing.sm }]}>
-              <Button title="Rodar agora" variant="secondary" onPress={() => rodar(r)} />
-              <Button title="Editar" variant="ghost" onPress={() => setEditando(r)} />
-              <Button title="Apagar" variant="ghost" onPress={() => apagar(r)} />
+              <View style={{ flex: 1 }}><Button title="Rodar agora" variant="secondary" onPress={() => rodar(r)} /></View>
+              <View style={{ flex: 1 }}><Button title="Editar" variant="ghost" onPress={() => setEditando(r)} /></View>
             </View>
           </Card>
           </Animated.View>
         ))}
+
+        {/* Modelos prontos (fase 16): somem os que já viraram rotina, pelo nome. 23/12: cartões com desenho. */}
+        {!carregando && livres.length ? (
+          <>
+            <SectionHeader titulo="Modelos prontos" />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -tokens.spacing.lg }} contentContainerStyle={{ gap: 10, paddingHorizontal: tokens.spacing.lg }}>
+              {livres.map((m) => {
+                const d = desenhoDaRotina(m.nome ?? '', m.texto);
+                return (
+                  <Pressable key={m.nome} onPress={() => { haptica.leve(); setEditando(m); }} accessibilityRole="button" accessibilityLabel={`Usar o modelo ${m.nome}, às ${m.hora}`}
+                    style={({ pressed }) => [styles.modelo, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+                    <LinearGradient colors={CORES_TECLA[d.cor]} style={StyleSheet.absoluteFill} />
+                    <Figura nome={d.figura as 'sino'} lado={52} />
+                    <View>
+                      <Text variant="label" color="#fff" numberOfLines={2} style={{ fontWeight: '700' }}>{m.nome}</Text>
+                      <Text variant="caption" color="#FFFFFFE0">{m.hora}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        ) : null}
 
         {/* Lembretes */}
         <SectionHeader titulo="Lembretes" />
@@ -296,13 +278,13 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
           {lembretes.length === 0 && <Text variant="caption" color={palette.textMuted}>Nada agendado. Diga “me lembra às 15h de…” no Chat.</Text>}
           {lembretes.map(l => (
             <View key={l.id} style={[styles.linha, { paddingVertical: 6 }]}>
-              <Feather name={l.kind === 'weekly' ? 'repeat' : 'bell'} size={16} color={palette.textMuted} />
+              <Figura nome={l.kind === 'weekly' ? 'calendario' : 'sino'} lado={34} />
               <View style={{ flex: 1 }}>
                 <Text variant="body">{l.text}</Text>
                 <Text variant="caption" color={palette.textMuted}>{quando(l.dueAt)}{l.kind === 'weekly' ? ' · toda semana' : ''}</Text>
               </View>
               <Pressable onPress={() => cancelarLembrete(l)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Cancelar o lembrete ${l.text}`} style={{ minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
-                <Feather name="x-circle" size={20} color={palette.error} />
+                <Feather name="x" size={20} color={palette.textMuted} />
               </Pressable>
             </View>
           ))}
@@ -314,7 +296,7 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
           {entregas.length === 0 && <Text variant="caption" color={palette.textMuted}>Nada ainda. Rotinas com destino “celular” e lembretes aparecem aqui.</Text>}
           {entregas.slice(0, 12).map(e => (
             <View key={e.id} style={[styles.linha, { paddingVertical: 6, alignItems: 'flex-start' }]}>
-              <Feather name={e.tipo === 'lembrete' ? 'bell' : e.tipo === 'rotina' ? 'calendar' : 'info'} size={16} color={palette.textMuted} style={{ marginTop: 2 }} />
+              <Figura nome={e.tipo === 'lembrete' ? 'sino' : e.tipo === 'rotina' ? 'calendario' : 'mensagem'} lado={34} />
               <View style={{ flex: 1 }}>
                 <Text variant="label">{e.titulo}</Text>
                 <Text variant="caption" color={palette.text} numberOfLines={3}>{e.corpo}</Text>
@@ -333,6 +315,7 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
             base={editando}
             eventos={eventos}
             onCancelar={() => setEditando(null)}
+            onApagar={editando.id ? () => { const alvo = editando as Rotina; setEditando(null); apagar(alvo); } : undefined}
             onSalvar={async (dados) => {
               try {
                 // Rotina que desliga, reinicia ou apaga: o PC pede confirmação (08/10).
@@ -350,11 +333,22 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
   );
 }
 
-function FormRotina({ base, eventos, onSalvar, onCancelar }: {
+/** O desenho da rotina num quadradinho da cor dela. */
+function Emblema({ figura, cor, lado }: { figura: string; cor: CorTecla; lado: number }) {
+  return (
+    <View style={{ width: lado, height: lado, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+      <LinearGradient colors={CORES_TECLA[cor]} style={StyleSheet.absoluteFill} />
+      <Figura nome={figura as 'sino'} lado={lado * 0.76} />
+    </View>
+  );
+}
+
+function FormRotina({ base, eventos, onSalvar, onCancelar, onApagar }: {
   base: Partial<Rotina>;
   eventos: { id: string; rotulo: string }[];
   onSalvar: (dados: Record<string, unknown>) => Promise<void>;
   onCancelar: () => void;
+  onApagar?: () => void;
 }) {
   const { palette, tokens } = useTheme();
   const [nome, setNome] = useState(base.nome ?? '');
@@ -483,6 +477,7 @@ function FormRotina({ base, eventos, onSalvar, onCancelar }: {
           }}
         />
         <Button title="Cancelar" variant="ghost" onPress={onCancelar} />
+        {onApagar ? <Button title="Apagar" variant="ghost" onPress={onApagar} /> : null}
       </View>
     </View>
   );
@@ -493,7 +488,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 999 },
   dias: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 6 },
-  dia: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  modelo: { width: 138, height: 148, borderRadius: 20, overflow: 'hidden', padding: 12, justifyContent: 'space-between' },
   diaGrande: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   resultado: { marginTop: 10, padding: 10, borderRadius: 10, borderLeftWidth: 2, gap: 2 },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

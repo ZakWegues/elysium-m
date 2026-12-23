@@ -100,3 +100,9 @@ export function filtrarTarefas(ts: Tarefa[], busca: string): Tarefa[] {
   if (!q) return ts;
   return ts.filter(t => sem(`${t.texto} ${t.ressalva ?? ''}`).includes(q));
 }
+
+/** A linha miúda da tarefa: quando e de quanto em quanto. Sem prazo, só a repetição (antes sobrava um ponto solto). Pura. */
+export function detalheDaTarefa(t: Pick<Tarefa, 'prazo' | 'semHora' | 'feita' | 'feitaEm' | 'repete'>, late: boolean): string {
+  const quando = t.feita && t.feitaEm ? `feita ${quandoTarefa(t.feitaEm)}` : t.prazo !== undefined ? `${late ? 'atrasada · ' : ''}${quandoTarefa(t.prazo, t.semHora)}` : '';
+  return [quando, t.repete === 'diaria' ? 'todo dia' : t.repete ? 'toda semana' : ''].filter(Boolean).join(' · ');
+}

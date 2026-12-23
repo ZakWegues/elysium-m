@@ -9,8 +9,9 @@ import { mudarHoje, sincronizarHoje, useHoje } from '../lib/hojeOffline';
 import { callRpc, Tarefa } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
-import { agruparTarefas, atrasada, filtrarTarefas, mascaraHora, montarQuando, proximosDias, quandoTarefa, validarHora } from '../lib/tarefasUi';
+import { agruparTarefas, atrasada, detalheDaTarefa, filtrarTarefas, mascaraHora, montarQuando, proximosDias, quandoTarefa, validarHora } from '../lib/tarefasUi';
 import { useTheme } from '../theme';
+import { Figura } from '../components/Desenho';
 import { Button, GlassModal, Snackbar, SobreposicaoContext, Text, useDesfazer, FundoVidro } from '../components/ui';
 import { estourarNoToque } from '../components/Estouros';
 import { useAbaAtiva } from '../components/AbaViva';
@@ -155,12 +156,9 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
           <Feather name="arrow-left" size={22} color={palette.text} />
         </Pressable>
         <Text variant="heading" style={{ flex: 1 }}>Tarefas</Text>
-        <Pressable onPress={() => setEditando('nova')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Nova tarefa" style={styles.icone}>
-          <Feather name="plus" size={22} color={palette.primary} />
-        </Pressable>
       </View>
 
-      <QuickAdd pairing={pairing} aoCriar={aposMudar} />
+      <QuickAdd pairing={pairing} aoCriar={aposMudar} aoAbrir={() => setEditando('nova')} />
 
       {/* Filtros e busca */}
       <View style={[styles.linha, { paddingHorizontal: tokens.spacing.lg, paddingBottom: 8, flexWrap: 'wrap' }]}>
@@ -276,6 +274,7 @@ function LinhaTarefa({ t, aoTocarCirculo, aoEditar, aoConcluirRapido, aoAdiar, a
   const { palette } = useTheme();
   const ref = useRef<SwipeableMethods>(null);
   const late = atrasada(t);
+  const detalhe = detalheDaTarefa(t, late);
   const fechar = () => ref.current?.close();
   return (
     <ReanimatedSwipeable
@@ -316,16 +315,17 @@ function LinhaTarefa({ t, aoTocarCirculo, aoEditar, aoConcluirRapido, aoAdiar, a
           {t.feita && <Feather name="check" size={15} color={palette.background} />}
         </Pressable>
         <Pressable onPress={aoEditar} accessibilityRole="button" accessibilityHint="Toque para editar; deslize para concluir, adiar ou apagar" style={{ flex: 1, gap: 2, paddingVertical: 2, minHeight: 44, justifyContent: 'center' }}>
-          <Text variant="body" color={t.feita ? palette.textMuted : palette.text} style={t.feita ? { textDecorationLine: 'line-through' } : undefined}>
-            {t.prioridade === 'alta' ? '★ ' : ''}{t.texto}
-          </Text>
-          {(t.prazo !== undefined || t.repete) && (
-            <Text variant="caption" color={late ? palette.error : palette.textMuted} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-              {t.feita && t.feitaEm ? `feita ${quandoTarefa(t.feitaEm)}` : t.prazo !== undefined ? `${late ? 'atrasada · ' : ''}${quandoTarefa(t.prazo, t.semHora)}` : ''}
-              {t.repete ? ` · ↻ ${t.repete === 'diaria' ? 'todo dia' : 'toda semana'}` : ''}
-            </Text>
-          )}
-          {t.ressalva ? <Text variant="caption" color={palette.accent} numberOfLines={2}>✎ {t.ressalva}</Text> : null}
+          <View style={styles.tituloDaLinha}>
+            {t.prioridade === 'alta' ? <Figura nome="estrela" lado={20} /> : null}
+            <Text variant="body" color={t.feita ? palette.textMuted : palette.text} style={[{ flex: 1 }, t.feita && { textDecorationLine: 'line-through' }]}>{t.texto}</Text>
+          </View>
+          {detalhe ? (
+            <View style={styles.tituloDaLinha}>
+              {t.repete ? <Feather name="repeat" size={12} color={late ? palette.error : palette.textMuted} /> : null}
+              <Text variant="caption" color={late ? palette.error : palette.textMuted} numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ flex: 1 }}>{detalhe}</Text>
+            </View>
+          ) : null}
+          {t.ressalva ? <Text variant="caption" color={palette.accent} numberOfLines={2}>{t.ressalva}</Text> : null}
         </Pressable>
       </View>
     </ReanimatedSwipeable>
@@ -333,7 +333,7 @@ function LinhaTarefa({ t, aoTocarCirculo, aoEditar, aoConcluirRapido, aoAdiar, a
 }
 
 /** O campo do topo: escreve do jeito que fala; a prévia mostra o que a Ely entendeu. */
-function QuickAdd({ pairing, aoCriar }: { pairing: Pairing; aoCriar: (doHoje?: Tarefa[]) => Promise<void> }) {
+function QuickAdd({ pairing, aoCriar, aoAbrir }: { pairing: Pairing; aoCriar: (doHoje?: Tarefa[]) => Promise<void>; /** 23/12: um + só. Vazio, ele abre o editor com dia e hora. */ aoAbrir: () => void }) {
   const { palette, tokens } = useTheme();
   const [texto, setTexto] = useState('');
   const [previa, setPrevia] = useState<{ texto: string; rotulo: string | null; vespera?: boolean; passou?: boolean } | null>(null);
@@ -379,7 +379,7 @@ function QuickAdd({ pairing, aoCriar }: { pairing: Pairing; aoCriar: (doHoje?: T
           returnKeyType="done"
           style={[styles.campo, { flex: 1, borderColor: palette.border, color: palette.text, borderRadius: tokens.radii.md }]}
         />
-        <Pressable onPress={() => void criar()} disabled={enviando} accessibilityLabel="Adicionar tarefa" style={[styles.redondo, { backgroundColor: palette.primary, opacity: enviando ? 0.6 : 1 }]}>
+        <Pressable onPress={() => { if (texto.trim()) void criar(); else { haptica.leve(); aoAbrir(); } }} disabled={enviando} accessibilityRole="button" accessibilityLabel={texto.trim() ? 'Adicionar tarefa' : 'Nova tarefa com dia e hora'} style={[styles.redondo, { backgroundColor: palette.primary, opacity: enviando ? 0.6 : 1 }]}>
           {enviando ? <ActivityIndicator size="small" color={palette.background} /> : <Feather name="plus" size={20} color={palette.background} />}
         </Pressable>
       </View>
@@ -481,6 +481,7 @@ function EditorTarefa({ pairing, base, aoTerminar, aoApagar }: {
 
 
 const styles = StyleSheet.create({
+  tituloDaLinha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   camada: { zIndex: 25, elevation: 25 },
   topo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   icone: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
