@@ -3,7 +3,8 @@ import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, interpolate, ReduceMotion, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { FadeInDown, interpolate, interpolateColor, ReduceMotion, runOnJS, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
 import { SvgXml } from 'react-native-svg';
 import { haptica } from '../../lib/haptica';
 import {
@@ -43,7 +44,7 @@ export function Palco({ entrada, ativo, abertura, chegou, onAcao }: {
   const [pagina, setPagina] = useState(0);
   const [menu, setMenu] = useState<OpcaoPalco | null>(null);
   const tocou = useRef(false);
-  const rolagem = useRef<Animated.ScrollView>(null);
+  const rolagem = useAnimatedRef<Animated.ScrollView>();
   const x = useSharedValue(0);
 
   useEffect(() => { AsyncStorage.getItem(CHAVE).then((b) => setMemoria(lerMemoria(b)), () => setMemoria(MEMORIA_VAZIA)); }, []);
@@ -91,18 +92,9 @@ export function Palco({ entrada, ativo, abertura, chegou, onAcao }: {
           <Cena key={o.tipo} o={o} i={i} x={x} largura={largura} ativo={ativo} escondida={i !== pagina} onAcao={(a) => agir(o, a)} onMenu={() => { void haptica.leve(); tocou.current = true; setMenu(o); }} />
         ))}
       </Animated.ScrollView>
-      {/* A barra de trocar: o desenho e o nome de cada destaque; o aberto fica na cor dele. */}
       {opcoes.length > 1 && (
-        <View style={[styles.barra, { backgroundColor: palette.surface, borderColor: palette.border }]} accessibilityRole="tablist">
-          {opcoes.map((o, i) => (
-            <Pressable key={o.tipo} accessibilityRole="tab" accessibilityLabel={NOME_DO_PALCO[o.tipo]} accessibilityState={{ selected: i === pagina }}
-              onPress={() => { void haptica.leve(); tocou.current = true; rolagem.current?.scrollTo({ x: i * (largura + VAO), animated: true }); }}
-              style={({ pressed }) => [styles.aba, { backgroundColor: i === pagina ? CORES_DA_CENA[o.cena][0] : 'transparent', opacity: pressed ? 0.8 : 1 }]}>
-              <Mini o={o} />
-              <Text variant="label" color={i === pagina ? '#fff' : palette.textMuted} numberOfLines={1} style={{ flexShrink: 1, fontSize: 13.5 }}>{NOME_DO_PALCO[o.tipo]}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <Barra opcoes={opcoes} pagina={pagina} x={x} passo={largura + VAO} rolagem={rolagem}
+          onPegar={() => { void haptica.leve(); tocou.current = true; }} />
       )}
       <ActionSheet visivel={!!menu} onFechar={() => setMenu(null)} titulo={menu?.titulo} opcoes={menu && memoria ? [
         { rotulo: memoria.fixo === menu.tipo ? 'Soltar' : 'Fixar na frente', icone: 'bookmark', detalhe: memoria.fixo === menu.tipo ? 'Volta a mudar com o seu dia' : 'Aparece primeiro sempre que tiver algo', onPress: () => { const m = fixarPalco(memoria, menu.tipo); guardar(m); arrumar(m); } },
@@ -110,6 +102,44 @@ export function Palco({ entrada, ativo, abertura, chegou, onAcao }: {
         { rotulo: 'Esquecer o que aprendeu', icone: 'rotate-ccw', detalhe: 'Só este celular guarda o que você usa aqui', onPress: () => { guardar(MEMORIA_VAZIA); arrumar(MEMORIA_VAZIA); } },
       ] : []} />
     </View>
+  );
+}
+
+/**
+ * A barra de trocar: o desenho e o nome de cada destaque. A pílula colorida anda junto com o cartão;
+ * arrastar a pílula leva o cartão, soltar encaixa no mais perto, e tocar num nome vai direto.
+ */
+function Barra({ opcoes, pagina, x, passo, rolagem, onPegar }: {
+  opcoes: OpcaoPalco[]; pagina: number; x: SharedValue<number>; passo: number; rolagem: AnimatedRef<Animated.ScrollView>; onPegar: () => void;
+}) {
+  const { palette } = useTheme();
+  const [larg, setLarg] = useState(0);
+  const n = opcoes.length, aba = (larg - 12) / n, inicio = useSharedValue(0);
+  const cores = opcoes.map((o) => CORES_DA_CENA[o.cena][0]);
+  const pilula = useAnimatedStyle(() => {
+    const p = Math.min(n - 1, Math.max(0, passo > 0 ? x.value / passo : 0));
+    return { transform: [{ translateX: p * aba }], backgroundColor: interpolateColor(p, cores.map((_, i) => i), cores) };
+  }, [aba, passo, n, cores.join()]);
+  const arrastar = Gesture.Pan().activeOffsetX([-6, 6]).failOffsetY([-14, 14])
+    .onStart(() => { inicio.value = x.value; runOnJS(onPegar)(); })
+    .onUpdate((e) => { scrollTo(rolagem, Math.min((n - 1) * passo, Math.max(0, inicio.value + (e.translationX / aba) * passo)), 0, false); })
+    .onEnd((e) => {
+      const alvo = Math.round((inicio.value + ((e.translationX + e.velocityX * 0.08) / aba) * passo) / passo);
+      scrollTo(rolagem, Math.min(n - 1, Math.max(0, alvo)) * passo, 0, true);
+    });
+  return (
+    <GestureDetector gesture={arrastar}>
+      <View onLayout={(e) => setLarg(e.nativeEvent.layout.width)} style={[styles.barra, { backgroundColor: palette.surface, borderColor: palette.border }]} accessibilityRole="tablist">
+        {larg > 0 && <Animated.View pointerEvents="none" style={[styles.pilula, { width: aba }, pilula]} />}
+        {opcoes.map((o, i) => (
+          <Pressable key={o.tipo} accessibilityRole="tab" accessibilityLabel={NOME_DO_PALCO[o.tipo]} accessibilityState={{ selected: i === pagina }}
+            onPress={() => { onPegar(); rolagem.current?.scrollTo({ x: i * passo, animated: true }); }} style={({ pressed }) => [styles.aba, { opacity: pressed ? 0.8 : 1 }]}>
+            <Mini o={o} />
+            <Text variant="label" color={i === pagina ? '#fff' : palette.textMuted} numberOfLines={1} style={{ flexShrink: 1, fontSize: 13.5 }}>{NOME_DO_PALCO[o.tipo]}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </GestureDetector>
   );
 }
 
@@ -196,7 +226,8 @@ const styles = StyleSheet.create({
   titulo: { fontSize: 18, lineHeight: 23, fontWeight: '700' },
   tituloSo: { fontSize: 25, lineHeight: 30, fontWeight: '700' },
   botao: { minWidth: 148, minHeight: 50, paddingHorizontal: 22, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  barra: { flexDirection: 'row', gap: 4, padding: 5, borderRadius: 20, borderWidth: 1 },
+  barra: { flexDirection: 'row', padding: 5, borderRadius: 20, borderWidth: 1 },
+  pilula: { position: 'absolute', left: 5, top: 5, bottom: 5, borderRadius: 15 },
   aba: { flex: 1, minHeight: 46, borderRadius: 15, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   mini: { width: 28, height: 28 },
 });
