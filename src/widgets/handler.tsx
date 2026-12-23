@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FlexWidget, registerWidgetTaskHandler, requestWidgetUpdate, TextWidget, type ColorProp, type WidgetInfo, type WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { loadPairing, Pairing, resolveActiveEndpoint } from '../lib/pairing';
 import { callRpc } from '../lib/rpc';
+import { climaDoAparelho, lerClima } from '../lib/clima';
 import { paletaDosWidgets } from './tema';
 import { corComAlfa, tamanhoDoWidget, type Tamanho } from './medidas';
 import {
@@ -99,11 +100,11 @@ async function lerPc(pairing: Pairing | null, t: Tamanho, aviso?: string): Promi
   }
 }
 
-async function lerClima(pairing: Pairing | null): Promise<ClimaWidget> {
-  if (!pairing) return { online: false, quando: agora() };
+async function climaDoWidget(pairing: Pairing | null): Promise<ClimaWidget> {
   try {
-    const cl = await callRpc(pairing, 'weather.now', {}, { timeoutMs: 8000 });
-    if (!cl || typeof (cl as { temperatura?: unknown }).temperatura !== 'number') return { online: false, quando: agora() };
+    // 22/12: PC fechado ou sem internet não apaga o widget: consulta direta e, por fim, a última leitura.
+    const cl = await lerClima(pairing).catch(climaDoAparelho);
+    if (!cl) return { online: false, quando: agora() };
     return { online: true, cidade: cl.cidade, temperatura: cl.temperatura, descricao: cl.descricao, icone: cl.icone, max: cl.max, min: cl.min, horas: cl.horas, nascer: cl.nascer, porDoSol: cl.porDoSol, quando: agora() };
   } catch {
     return { online: false, quando: agora() };
@@ -185,7 +186,7 @@ async function lerDados(nome: string, t: Tamanho, aviso?: string): Promise<Dados
   switch (nome) {
     case WIDGET_PC: return lerPc(pairing, t, aviso);
     case WIDGET_HOJE: return lerHoje(pairing, aviso);
-    case WIDGET_CLIMA: return lerClima(pairing);
+    case WIDGET_CLIMA: return climaDoWidget(pairing);
     default: return null;
   }
 }

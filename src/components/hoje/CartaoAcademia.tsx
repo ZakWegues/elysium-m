@@ -8,7 +8,9 @@ import { diasTreinados } from '../../lib/semanaDeTreino';
 import { esquecido, marcadas, naoMarcadas, relogio } from '../../lib/treinoAtivo';
 import { corDaArea, useTheme } from '../../theme';
 import { useAoReativar } from '../AbaViva';
+import { parteDoTexto, parteDoTreino } from '../../lib/partesDoCorpo';
 import { GradienteVivo, Text } from '../ui';
+import { IconeDoCorpo } from '../academia/IconeDoCorpo';
 
 /**
  * 22/12 — a Academia embaixo da música e do clima, na largura dos dois (o dono: "um bloco estilizado…
@@ -55,6 +57,8 @@ export function CartaoAcademia({ pairing, treino, onAbrir, onMarcar }: {
   const detalhe = ativo
     ? resta > 0 ? `Descanso ${relogio(resta)}` : parado ? 'Esqueceu de terminar?' : `${feitas} de ${total} séries`
     : treino?.feito ? 'Treino de hoje feito' : nomes ?? (treino ? `${treino.exercicios} exercício${treino.exercicios === 1 ? '' : 's'}` : 'Mande a foto ou o texto dela');
+  const daVez = ativo ?? daFicha ?? (treino ? null : vez);
+  const parte = daVez ? parteDoTreino(daVez, copia) : treino ? parteDoTexto(treino.nome) : null;
   const botao = ativo ? 'Continuar' : treino && !treino.feito ? 'Treinar' : null;
 
   return (
@@ -63,7 +67,7 @@ export function CartaoAcademia({ pairing, treino, onAbrir, onMarcar }: {
         style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }], opacity: pressed ? 0.94 : 1 })}>
         <GradienteVivo fundo={fundo} brilho={[cor, claro ? '#8FD0AE' : '#3E8A68']} forca={claro ? 0.22 : 0.16} duracaoMs={14_000} ativo={!!ativo} style={[styles.cartao, { borderColor: suave }]}>
           <View style={styles.topo}>
-            <View style={[styles.icone, { backgroundColor: suave }]}><Feather name="activity" size={16} color={cor} /></View>
+            {parte ? null : <View style={[styles.icone, { backgroundColor: suave }]}><Feather name="activity" size={16} color={cor} /></View>}
             <Text variant="overline" color={cor} numberOfLines={1} style={{ flex: 1 }}>{ativo ? 'Treinando agora' : 'Academia'}</Text>
             {ativo ? <Text variant="numero" color={texto} style={{ fontSize: 20 }}>{relogio(agora - ativo.inicio)}</Text>
               : <Feather name="chevron-right" size={18} color={fraco} />}
@@ -76,6 +80,7 @@ export function CartaoAcademia({ pairing, treino, onAbrir, onMarcar }: {
                 {treino.feito && <Feather name="check" size={15} color={sobre} />}
               </Pressable>
             ) : null}
+            {parte ? <IconeDoCorpo parte={parte} lado={48} /> : null}
             <View style={{ flex: 1, gap: 2 }}>
               <Text variant="subheading" color={texto} numberOfLines={1}>{titulo}</Text>
               <Text variant="caption" color={fraco} numberOfLines={1}>{detalhe}</Text>

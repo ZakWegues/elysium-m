@@ -6,6 +6,7 @@
  * Todo botão do app usa RPC; a voz e o campo de texto continuam no /api/command.
  */
 
+import type { Clima, Lugar } from './tempo';
 import type { ControleDosAvisos } from './iniciativas';
 import { baseUrl, Pairing } from './pairing';
 import { desligarTlsNestaSessao } from './tls';
@@ -268,6 +269,8 @@ export type RpcMethod =
   | 'presets.delete'
   | 'suggestions.list'
   | 'weather.now'
+  | 'clima.lugares'
+  | 'clima.lugares.guardar'
   | 'rotinas.list'
   | 'rotinas.save'
   | 'rotinas.delete'
@@ -502,30 +505,7 @@ export type Sugestao = {
   };
 };
 
-export type Clima = {
-  cidade: string;
-  temperatura: number;
-  max: number;
-  min: number;
-  descricao: string;
-  icone: string;
-  chuvaHoje: boolean;
-  /** Desde o bloco 67 do desktop; opcionais para um PC antigo. */
-  sensacao?: number;
-  horas?: { hora: number; temp: number; icone: string; chuva: boolean }[];
-  amanha?: { max: number; min: number; icone: string };
-  umidade?: number;
-  ventoKmh?: number;
-  /** 09/12 (PC 2.75.0+): índice UV agora e de onde vem o vento (graus). */
-  uv?: number;
-  ventoDir?: number;
-  /** Os próximos dias (até 6), data local "AAAA-MM-DD". */
-  dias?: { data: string; max: number; min: number; icone: string; chuvaProb?: number }[];
-  /** 02/12 (PC 2.72.0+): as próximas 24 horas com a chance de chuva (%). */
-  dia24?: { hora: number; temp: number; icone: string; chuva: boolean; chuvaProb?: number }[];
-  nascer?: string;
-  porDoSol?: string;
-};
+export type { Clima } from './tempo';
 
 /** Uma versão publicada como release no GitHub e guardada pelo PC (bloco 95). */
 export type PacoteAtualizacao = {
@@ -1009,6 +989,9 @@ export type RpcResults = {
   'estudo.planejar': { itens: ItemDespejo[]; prova: { texto: string; dia: string } | null; resumo: string };
   /** `null` quando não há cidade configurada ou a consulta falhou — ver `clima.ts`. */
   'weather.now': Clima | null;
+  /** 22/12 (PC 2.99.3+): o lugar do clima e os salvos, os mesmos nos dois. */
+  'clima.lugares': { atual: Lugar | null; salvos: Lugar[] };
+  'clima.lugares.guardar': { atual: Lugar | null; salvos: Lugar[] };
   'rotinas.list': { rotinas: Rotina[]; eventos?: { id: string; rotulo: string }[] };
   'rotinas.save': { rotina: Rotina };
   'rotinas.delete': { deleted: boolean };

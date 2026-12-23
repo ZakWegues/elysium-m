@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { alvoPadrao, type SeriesDoMusculo } from '../../lib/academiaExtras';
 import { lerNumero, mostrarNumero } from '../../lib/numeros';
+import { parteDoTexto } from '../../lib/partesDoCorpo';
 import { corDaArea, useTheme } from '../../theme';
 import { Button, NumberField, Text, Toque } from '../ui';
+import { IconeDoCorpo } from './IconeDoCorpo';
 
 /**
  * 21/12 — séries por músculo: cada barra vai até o fim da faixa dele; o traço marca onde a faixa
@@ -16,12 +18,13 @@ function Barra({ m }: { m: SeriesDoMusculo }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessible
       accessibilityLabel={`${m.musculo}: ${mostrarNumero(m.series)} séries, faixa de ${m.alvo[0]} a ${m.alvo[1]}, ${m.falta ? `faltam ${mostrarNumero(m.falta)}` : m.estado}`}>
-      <Text variant="label" numberOfLines={1} style={{ width: 92, textTransform: 'capitalize' }}>{m.musculo}</Text>
+      <IconeDoCorpo parte={parteDoTexto(m.musculo)} lado={32} />
+      <Text variant="label" numberOfLines={1} style={{ width: 86, textTransform: 'capitalize' }}>{m.musculo}</Text>
       <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: palette.selecao }}>
         <View style={{ width: p(m.series), height: 8, borderRadius: 4, backgroundColor: cor }} />
         <View style={{ position: 'absolute', left: p(m.alvo[0]), top: -3, width: 2, height: 14, borderRadius: 1, backgroundColor: palette.textMuted }} />
       </View>
-      <Text variant="micro" style={{ width: 62, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
+      <Text variant="micro" numberOfLines={1} style={{ width: 72, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
         <Text variant="label" color={palette.text}>{mostrarNumero(m.series)}</Text> / {m.alvo[0]}–{m.alvo[1]}
       </Text>
     </View>
@@ -32,7 +35,7 @@ function Barra({ m }: { m: SeriesDoMusculo }) {
 export function Musculos({ lista, onAlvo }: { lista: SeriesDoMusculo[]; onAlvo?: (musculo: string, alvo: [number, number] | null) => void }) {
   const { palette } = useTheme();
   const [aberto, setAberto] = useState<string | null>(null);
-  if (!onAlvo) return <View style={{ gap: 14 }}>{lista.map((m) => <Barra key={m.musculo} m={m} />)}</View>;
+  if (!onAlvo) return <View style={{ gap: 10 }}>{lista.map((m) => <Barra key={m.musculo} m={m} />)}</View>;
   return (
     <View>
       {lista.map((m, i) => (

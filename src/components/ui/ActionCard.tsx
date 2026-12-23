@@ -12,9 +12,11 @@ import { Toque } from './Toque';
  * dourada (o "da vez"); `selo` é a etiqueta pequena ao lado do título ("Hoje"); `rodape` aceita um
  * botão de largura toda (o "Começar" do cartão do treino).
  */
-export function ActionCard({ area, icone, titulo, detalhe, onPress, destaque, selo, rodape, compacto, style }: {
+export function ActionCard({ area, icone, figura, titulo, detalhe, onPress, destaque, selo, rodape, compacto, style }: {
   area?: Area;
   icone?: keyof typeof Feather.glyphMap;
+  /** 22/12: um desenho no lugar do ícone de linha (a parte do corpo do treino). */
+  figura?: ReactNode;
   titulo: string;
   detalhe?: string;
   onPress?: () => void;
@@ -28,11 +30,11 @@ export function ActionCard({ area, icone, titulo, detalhe, onPress, destaque, se
   const a = area ? corDaArea(area, palette) : { cor: palette.primary, suave: palette.primarySoft };
   const corpo = (
     <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: compacto ? 'flex-start' : 'center', gap: 12 }}>
-      {icone && (
+      {figura ?? (icone && (
         <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: a.suave }}>
           <Feather name={icone} size={19} color={a.cor} />
         </View>
-      )}
+      ))}
       <View style={{ flex: compacto ? undefined : 1, gap: 2, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text variant="bodyStrong" numberOfLines={2} style={{ flexShrink: 1 }}>{titulo}</Text>

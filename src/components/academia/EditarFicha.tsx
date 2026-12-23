@@ -181,7 +181,7 @@ function Linha({ e, i, total, aberta, de, para, dy, pairing, copia, onArrastando
           </View>
         </GestureDetector>
         <Toque onPress={() => setAberto(aberta ? null : i)} escala={0.985} accessibilityRole="button" accessibilityState={{ expanded: aberta }} style={{ flex: 1, height: ALTO, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Miniatura pairing={pairing} guia={guia} />
+          <Miniatura pairing={pairing} nome={e.nome} guia={guia} />
           <View style={{ flex: 1 }}>
             <Text variant="bodyStrong" numberOfLines={1}>{e.nome}</Text>
             <Text variant="caption" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>{resumoDoExercicio(e)}</Text>

@@ -32,7 +32,9 @@ import { SomEVibracao } from '../components/academia/SomEVibracao';
 import { MusicaDoTreino } from '../components/academia/MusicaDoTreino';
 import { FichaNova } from '../components/academia/FichaNova';
 import { EditarFicha } from '../components/academia/EditarFicha';
-import { Biblioteca } from '../components/academia/Biblioteca';
+import { Biblioteca, Miniatura } from '../components/academia/Biblioteca';
+import { IconeDoCorpo } from '../components/academia/IconeDoCorpo';
+import { parteDoTreino } from '../lib/partesDoCorpo';
 import { Musculos } from '../components/academia/Musculos';
 import { Anilhas } from '../components/academia/Anilhas';
 import { useImagem } from '../components/academia/imagens';
@@ -322,7 +324,10 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
           </View>
           {h.exercicios.map((e) => (
             <View key={e.nome} style={[styles.bloco, { backgroundColor: palette.surface }]}>
-              <Text variant="bodyStrong" color={palette.primary}>{e.nome}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Miniatura pairing={pairing} nome={e.nome} guia={guiaDe(copia, e.nome)} lado={40} />
+                <Text variant="bodyStrong" color={palette.primary} style={{ flex: 1 }}>{e.nome}</Text>
+              </View>
               {e.nota ? <Text variant="caption">{e.nota}</Text> : null}
               {e.series.map((s, i) => (
                 <View key={i} style={styles.linhaHist}>
@@ -373,7 +378,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
             <Text variant="micro">{fila ? `${fila} mudança${fila === 1 ? '' : 's'} esperando o PC` : 'Sem o PC agora: usando a cópia do celular'}</Text>
           ) : null}
           {ativo ? (
-            <ActionCard area="academia" icone="play-circle" titulo={ativo.nome} detalhe={`Em andamento · ${relogio(Date.now() - ativo.inicio)}`} destaque onPress={() => setTela({ t: 'treino' })} />
+            <ActionCard area="academia" figura={<IconeDoCorpo parte={parteDoTreino(ativo, copia)} lado={48} />} titulo={ativo.nome} detalhe={`Em andamento · ${relogio(Date.now() - ativo.inicio)}`} destaque onPress={() => setTela({ t: 'treino' })} />
           ) : null}
           {!copia ? (
             <EmptyState icone="wifi-off" texto="Abra a Academia uma vez com o PC ligado para guardar a ficha no celular." acao={{ rotulo: 'Tentar de novo', onPress: () => void sincronizarAcademia(pairing) }} />
@@ -387,7 +392,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
               </View>
               <SectionHeader titulo="Treinos" acao={{ rotulo: 'Editar', onPress: () => editarFicha(copia?.vez ?? null) }} />
               {treinosOrdenados.map((t) => (
-                <ActionCard key={t.id} area="academia" icone="activity" titulo={t.nome} destaque={t.id === vez?.id} selo={t.id === vez?.id ? 'Hoje' : undefined}
+                <ActionCard key={t.id} area="academia" figura={<IconeDoCorpo parte={parteDoTreino(t, copia)} lado={56} />} titulo={t.nome} destaque={t.id === vez?.id} selo={t.id === vez?.id ? 'Hoje' : undefined}
                   detalhe={t.exercicios.map((e) => e.nome).join(' · ')} onPress={() => setPrevia(t)}
                   rodape={ativo ? undefined : <Button title="Começar" size="m" largo variant={t.id === vez?.id ? 'primary' : 'secondary'} onPress={() => comecar(t)} />} />
               ))}
@@ -409,7 +414,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
               <SectionHeader titulo="Histórico" />
               <ListGroup>
                 {copia.historico.slice(0, 15).map((h, i) => (
-                  <ListRow key={h.id} titulo={h.nome} detalhe={`${dataCurta(h.inicio)} · ${Math.max(1, Math.round((h.fim - h.inicio) / 60000))} min · ${h.series} ${h.series === 1 ? 'série' : 'séries'}`}
+                  <ListRow key={h.id} esquerda={<IconeDoCorpo parte={parteDoTreino(h, copia)} lado={40} />} titulo={h.nome} detalhe={`${dataCurta(h.inicio)} · ${Math.max(1, Math.round((h.fim - h.inicio) / 60000))} min · ${h.series} ${h.series === 1 ? 'série' : 'séries'}`}
                     valor={kgTxt(h.volume)} acessorio="seta" divisor={i > 0} onPress={() => setTela({ t: 'historico', h })} />
                 ))}
               </ListGroup>
@@ -436,7 +441,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
               {previa.exercicios.map((e, i) => {
                 const ant = anteriorDoExercicio(copia, e.nome).filter((s) => s.tipo !== 'aquecimento');
                 const melhor = ant.reduce<typeof ant[number] | null>((m, s) => (!m || (s.kg ?? 0) > (m.kg ?? 0) ? s : m), null);
-                return <ListRow key={e.nome} titulo={e.nome} detalhe={resumoDoExercicio(e)} valor={melhor ? `${melhor.kg !== undefined ? `${mostrarNumero(melhor.kg)} kg × ` : ''}${melhor.reps}` : undefined} divisor={i > 0} />;
+                return <ListRow key={e.nome} esquerda={<Miniatura pairing={pairing} nome={e.nome} guia={guiaDe(copia, e.nome)} lado={40} />} titulo={e.nome} detalhe={resumoDoExercicio(e)} valor={melhor ? `${melhor.kg !== undefined ? `${mostrarNumero(melhor.kg)} kg × ` : ''}${melhor.reps}` : undefined} divisor={i > 0} />;
               })}
             </ListGroup>
             <Button title={ativo ? 'Voltar ao treino aberto' : 'Começar treino'} size="g" largo onPress={() => comecar(previa)} />

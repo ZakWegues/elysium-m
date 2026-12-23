@@ -8,9 +8,12 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Line, LinearGradient as SvgGradiente, Path, Stop, SvgXml } from 'react-native-svg';
 import Feather from '@expo/vector-icons/Feather';
-import { GradienteVivo, Text } from '../components/ui';
+import { Button, GradienteVivo, Text } from '../components/ui';
 import { ceuDaHora, nivelUv, pontoCardeal, posicaoDoSol } from '../lib/ceu';
-import { callRpc, type Clima } from '../lib/rpc';
+import { LugaresDoClima } from '../components/clima/Lugares';
+import { climaDireto, climaDoAparelho, lerClima, SemClima, usarLugar } from '../lib/clima';
+import type { Clima } from '../lib/rpc';
+import type { Lugar } from '../lib/tempo';
 import type { Pairing } from '../lib/pairing';
 import { condicaoDoTempo, iconeTempo, type CondicaoTempo } from '../widgets/icones';
 
@@ -30,17 +33,35 @@ const OCIOSO_MS = 20_000;
 export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pairing; visible: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const [c, setC] = useState<Clima | null>(null);
-  const [erro, setErro] = useState(false);
+  const [erro, setErro] = useState<'sem-cidade' | 'sem-rede' | null>(null);
   const [vivo, setVivo] = useState(true);
+  const [lugares, setLugares] = useState(false);
   const ocioso = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!visible) return;
-    setErro(false);
-    callRpc(pairing, 'weather.now', {}, { timeoutMs: 12000 })
-      .then((r) => { if (r && typeof r.temperatura === 'number') setC(r); else setErro(true); })
-      .catch(() => setErro(true));
+    if (visible) void carregar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, pairing]);
+
+  // 22/12: abre com a última leitura e troca pela nova quando ela chega (do PC ou direto da internet).
+  const vez = useRef(0);
+  const carregar = async () => {
+    const n = ++vez.current;
+    setErro(null);
+    const guardado = await climaDoAparelho();
+    if (guardado && n === vez.current) setC((x) => ((x?.em ?? 0) > guardado.em! ? x : guardado));
+    try { const novo = await lerClima(pairing); if (n === vez.current) setC(novo); } catch (e) { if (n === vez.current) setErro(e instanceof SemClima ? e.motivo : 'sem-rede'); }
+  };
+  // Trocar de lugar responde na hora com a internet; o PC confirma por trás, com a medição das estações.
+  const trocar = async (l: Lugar) => {
+    const n = ++vez.current;
+    setLugares(false); setErro(null); setC(null);
+    await usarLugar(l);
+    const direto = await climaDireto().catch(() => null);
+    if (n !== vez.current) return;
+    if (direto) setC(direto);
+    void carregar();
+  };
 
   // O fundo anima enquanto ele mexe; 20 s parado, para.
   const mexeu = () => {
@@ -65,8 +86,14 @@ export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pa
         {c && <FundoDoTempo cond={cond} ativo={visible && vivo} cor={v.texto} />}
 
         <View style={[styles.cabeca, { paddingTop: insets.top + 8 }]}>
-          <Feather name="map-pin" size={15} color={v.suave} />
-          <Text variant="label" color={v.texto} style={{ flex: 1 }} numberOfLines={1}>{c?.cidade ?? 'Clima'}</Text>
+          <View style={{ flex: 1, flexDirection: 'row' }}>
+            <Pressable onPress={() => setLugares(true)} accessibilityRole="button" accessibilityLabel={`${c?.cidade ?? 'Clima'}. Trocar de lugar`}
+              style={({ pressed }) => [styles.lugar, { backgroundColor: vidro, opacity: pressed ? 0.7 : 1 }]}>
+              <Feather name="map-pin" size={15} color={v.suave} />
+              <Text variant="label" color={v.texto} style={{ flexShrink: 1 }} numberOfLines={1}>{c?.cidade ?? 'Escolher lugar'}</Text>
+              <Feather name="repeat" size={13} color={v.suave} />
+            </Pressable>
+          </View>
           <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Fechar a previsão">
             <Feather name="chevron-down" size={28} color={v.texto} />
           </Pressable>
@@ -74,7 +101,9 @@ export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pa
 
         {!c ? (
           <View style={styles.centro}>
-            {erro ? <Text variant="body" color={v.texto}>Não consegui o tempo agora. Confira o PC.</Text> : <ActivityIndicator color={v.texto} />}
+            {erro === 'sem-cidade' ? <SemLugar texto={v.texto} suave={v.suave} onEscolher={() => setLugares(true)} />
+              : erro ? <SemInternet texto={v.texto} suave={v.suave} onTentar={() => { void carregar(); }} />
+                : <ActivityIndicator color={v.texto} />}
           </View>
         ) : (
           <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 32, gap: 16 }} showsVerticalScrollIndicator={false}>
@@ -85,6 +114,12 @@ export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pa
               <Text variant="body" color={v.suave}>
                 máx {Math.round(c.max)}° · mín {Math.round(c.min)}°{typeof c.sensacao === 'number' ? ` · sensação ${Math.round(c.sensacao)}°` : ''}
               </Text>
+              {c.em ? (
+                <Pressable onPress={() => { void carregar(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Atualizar o clima" style={[styles.linha, { marginTop: 6 }]}>
+                  <Feather name={erro ? 'cloud-off' : 'refresh-cw'} size={12} color={v.suave} />
+                  <Text variant="caption" color={v.suave}>{erro ? 'Sem internet · ' : ''}Atualizado às {horaDe(c.em)}</Text>
+                </Pressable>
+              ) : null}
             </Animated.View>
 
             <Animated.View entering={FadeInDown.duration(380).delay(80)} style={[styles.cartao, { backgroundColor: vidro }]}>
@@ -132,7 +167,34 @@ export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pa
           </ScrollView>
         )}
       </View>
+      <LugaresDoClima pairing={pairing} visivel={lugares} onFechar={() => setLugares(false)} onUsar={(l) => { void trocar(l); }} />
     </Modal>
+  );
+}
+
+const horaDe = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+// ── quando falta alguma coisa ───────────────────────────────────────────────────
+
+function SemInternet({ texto, suave, onTentar }: { texto: string; suave: string; onTentar: () => void }) {
+  return (
+    <View style={styles.aviso}>
+      <SvgXml xml={iconeTempo('nublado', texto, 72)} width={72} height={72} />
+      <Text variant="heading" color={texto} style={styles.meio}>Não consegui o tempo agora</Text>
+      <Text variant="body" color={suave} style={styles.meio}>Confira a internet do celular e tente de novo.</Text>
+      <Button title="Tentar de novo" onPress={onTentar} />
+    </View>
+  );
+}
+
+/** Ninguém contou o lugar ainda: ele escolhe aqui e o clima passa a funcionar sozinho. */
+function SemLugar({ texto, suave, onEscolher }: { texto: string; suave: string; onEscolher: () => void }) {
+  return (
+    <View style={styles.aviso}>
+      <Text variant="heading" color={texto} style={styles.meio}>De onde você quer ver o tempo?</Text>
+      <Text variant="body" color={suave} style={styles.meio}>Escolha o bairro ou a cidade. Funciona mesmo com o PC desligado.</Text>
+      <Button title="Escolher lugar" icone="map-pin" onPress={onEscolher} />
+    </View>
   );
 }
 
@@ -412,6 +474,9 @@ function Relampago({ ativo }: { ativo: boolean }) {
 const styles = StyleSheet.create({
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingBottom: 8 },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  aviso: { alignItems: 'center', gap: 12 },
+  meio: { textAlign: 'center' },
+  lugar: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, borderRadius: 20, paddingHorizontal: 14, flexShrink: 1 },
   agora: { alignItems: 'center', paddingVertical: 12, gap: 2 },
   graus: { fontSize: 84, lineHeight: 92, fontWeight: '200' },
   cartao: { borderRadius: 24, padding: 16, gap: 12 },

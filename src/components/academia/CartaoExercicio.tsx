@@ -56,7 +56,7 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
     <View style={[styles.cartao, { backgroundColor: palette.surface, borderRadius: 16 }]}>
       <View style={styles.cabeca}>
         <Pressable onPress={onGuia} accessibilityRole="button" accessibilityLabel={`Como fazer ${e.nome}`} hitSlop={4}>
-          <Miniatura pairing={pairing} guia={guia} />
+          <Miniatura pairing={pairing} nome={e.nome} guia={guia} />
         </Pressable>
         <Pressable onPress={onGuia} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`Como fazer ${e.nome}`}>
           <Text variant="bodyStrong" color={palette.primary} numberOfLines={2}>{e.nome}</Text>

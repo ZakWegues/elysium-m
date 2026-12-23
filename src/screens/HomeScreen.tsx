@@ -1,4 +1,5 @@
 import { avisar } from '../lib/aviso';
+import { climaDoAparelho, lerClima } from '../lib/clima';
 import { useFolgaDaBarra } from '../lib/folgaBarra';
 import { useRolagemDaBarra } from '../lib/barraRolagem';
 import { lembrado, lembrar } from '../lib/conexao/cache';
@@ -277,8 +278,7 @@ export default function HomeScreen({
         .sort((a, b) => a.dueAt - b.dueAt)));
     if (precisa.has('sugestoes')) jobs.push(puxar('sugestoes', async () =>
       (await callRpc(pairing, 'suggestions.list')).suggestions));
-    if (precisa.has('clima')) jobs.push(puxar('clima', async () =>
-      await callRpc(pairing, 'weather.now')));
+    if (precisa.has('clima')) jobs.push(puxar('clima', async () => await lerClima(pairing).catch(climaDoAparelho)));
     if (precisa.has('processos')) jobs.push(puxar('processos', async () =>
       (await callRpc(pairing, 'system.processes')).processes
         .slice().sort((a, b) => (b.cpu ?? 0) - (a.cpu ?? 0))));

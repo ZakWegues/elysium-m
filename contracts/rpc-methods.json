@@ -205,6 +205,14 @@
       "destructive": false
     },
     {
+      "method": "clima.lugares",
+      "destructive": false
+    },
+    {
+      "method": "clima.lugares.guardar",
+      "destructive": false
+    },
+    {
       "method": "clipboard.get",
       "destructive": false
     },

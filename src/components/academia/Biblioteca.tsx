@@ -8,17 +8,17 @@ import { musculosDaBiblioteca, opcoesDeExercicio } from '../../lib/academiaExtra
 import { norm } from '../../lib/treinoAtivo';
 import { corDaArea, useTheme } from '../../theme';
 import { Button, Chip, ListRow, Sheet, Text, TextField } from '../ui';
+import { parteDoExercicio } from '../../lib/partesDoCorpo';
+import { IconeDoCorpo } from './IconeDoCorpo';
 import { useImagem } from './imagens';
 
-/** O exercício num quadrinho: a imagem, o mapa dos músculos ou o ícone, nesta ordem. */
-export function Miniatura({ pairing, guia, lado = 44 }: { pairing: Pairing; guia?: GuiaExercicio | null; lado?: number }) {
-  const { palette } = useTheme();
+/** O exercício num quadrinho: a imagem dele ou, sem ela, a parte do corpo que ele trabalha. */
+export function Miniatura({ pairing, nome, guia, lado = 44 }: { pairing: Pairing; nome: string; guia?: GuiaExercicio | null; lado?: number }) {
   const img = useImagem(pairing, guia?.id);
+  if (!img) return <IconeDoCorpo parte={parteDoExercicio(nome, guia?.primarios[0])} lado={lado} />;
   return (
-    <View style={{ width: lado, height: lado, borderRadius: 10, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: img ? '#fff' : palette.surface3 }}>
-      {img ? <Image source={{ uri: img }} style={{ width: lado, height: lado }} resizeMode="contain" />
-        : guia?.mapa ? <SvgXml xml={guia.mapa} width={lado - 4} height={lado - 5} color={corDaArea('musculo', palette).cor} />
-          : <Feather name="activity" size={18} color={palette.textMuted} />}
+    <View style={{ width: lado, height: lado, borderRadius: Math.round(lado * 0.28), overflow: 'hidden', backgroundColor: '#fff' }}>
+      <Image source={{ uri: img }} style={{ width: lado, height: lado }} resizeMode="contain" />
     </View>
   );
 }
@@ -54,7 +54,7 @@ function Lista({ pairing, copia, fora, onEscolher }: { pairing: Pairing; copia: 
       <View>
         {(todos ? opcoes : opcoes.slice(0, DE_CARA)).map((o, i) => (
           <ListRow key={o.nome} titulo={o.nome} detalhe={o.guia?.primarios.join(', ')} valor={o.meu ? 'você já faz' : undefined} divisor={i > 0} linhas={2}
-            esquerda={<Miniatura pairing={pairing} guia={o.guia} />} onPress={() => onEscolher(o.nome)} />
+            esquerda={<Miniatura pairing={pairing} nome={o.nome} guia={o.guia} />} onPress={() => onEscolher(o.nome)} />
         ))}
         {!todos && opcoes.length > DE_CARA ? <Button title={`Ver todos (${opcoes.length})`} variant="ghost" onPress={() => setTodos(true)} /> : null}
         {livre && !opcoes.some((o) => norm(o.nome) === norm(livre)) ? (

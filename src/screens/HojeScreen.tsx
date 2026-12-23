@@ -7,6 +7,7 @@ import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollVi
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import Feather from '@expo/vector-icons/Feather';
 import { Pairing } from '../lib/pairing';
+import { aoMudarClima, climaDoAparelho, lerClima } from '../lib/clima';
 import { callRpc, Clima, Habito, Notado, PainelHoje, Plano, Revisao, Tarefa } from '../lib/rpc';
 import { CartaoClima, MiniPlayer, type MusicaAgora } from '../components/hoje/CartoesAgora';
 import { CartaoEscola } from '../components/hoje/CartaoEscola';
@@ -99,6 +100,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
   const carregar = useCallback(async () => {
     setVersaoEscola((v) => v + 1);
     await carregarHojeOffline();
+    void climaDoAparelho().then((c) => { if (c) setClima((x) => x ?? c); });
     // A fila sobe primeiro e depois relê tudo; sem o PC a cópia continua na tela.
     const [ok, no] = await Promise.allSettled([
       sincronizarHoje(pairing),
@@ -106,9 +108,11 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
     ]);
     setErro(ok.status === 'fulfilled' && ok.value ? null : 'sem conexão');
     if (no.status === 'fulfilled') setNotados(no.value.notados);
-    void callRpc(pairing, 'weather.now', {}, { timeoutMs: 10000 }).then((c) => setClima(c && typeof c.temperatura === 'number' ? c : null)).catch(() => {});
+    void lerClima(pairing).catch(climaDoAparelho).then((c) => { if (c) setClima(c); });
     void lerMusicaDoPc();
   }, [pairing]);
+
+  useEffect(() => aoMudarClima(setClima), []);
 
   const lerMusicaDoPc = useCallback(async () => {
     try {

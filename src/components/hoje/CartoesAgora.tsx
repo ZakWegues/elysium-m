@@ -59,7 +59,7 @@ export function CartaoClima({ c, onAbrir }: { c: Clima | null; onAbrir: () => vo
       <Pressable onPress={onAbrir} accessibilityRole="button" accessibilityLabel="Abrir a previsão do tempo" style={(e) => [{ flex: 1 }, afunda(e)]}>
         <View style={[styles.cartao, { backgroundColor: palette.surface, borderColor: palette.border, borderWidth: StyleSheet.hairlineWidth }]}>
           <Feather name="cloud" size={22} color={palette.textMuted} />
-          <Text variant="caption" color={palette.textMuted}>Tempo indisponível</Text>
+          <Text variant="caption" color={palette.textMuted}>Toque para ver o tempo</Text>
         </View>
       </Pressable>
     );
