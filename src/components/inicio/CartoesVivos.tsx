@@ -12,7 +12,6 @@ import { corDaMateria } from '../../lib/palcoArte';
 import type { Pairing } from '../../lib/pairing';
 import type { TelemetryFrame } from '../../lib/telemetry';
 import { corDaArea, useTheme } from '../../theme';
-import { EstadoPcLinha } from '../EstadoPc';
 import { Card, Text } from '../ui';
 import { RAIO, Titulo } from './pecas';
 
@@ -135,7 +134,6 @@ export function Computador({ frame, online, onAbrir, onAcordar }: { frame: Telem
   return (
     <Vivo>
       <Titulo texto="Computador" cor={palette.textMuted} direita={temp === null ? undefined : `${temp}°C`} />
-      <EstadoPcLinha />
       {cpu !== null || ram !== null ? (
         <Pressable onPress={onAbrir} accessibilityRole="button" accessibilityLabel={`Processador ${cpu ?? 0}%, memória ${ram ?? 0}%. Abrir a aba PC`} style={{ flexDirection: 'row', gap: 14 }}>
           <Medida nome="Processador" v={cpu ?? 0} />

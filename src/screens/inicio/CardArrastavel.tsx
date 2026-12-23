@@ -167,8 +167,10 @@ export default function CardArrastavel({
       // tamanho da tela e o "Personalizar" por cima do card de baixo). Ela só serve para a troca de
       // lugar — fica ligada só editando.
       layout={editando ? LAYOUT : undefined}
-      entering={ENTRA}
-      exiting={SAI}
+      // 23/12: a entrada também. A barra do destaque aparece logo depois dos cards e empurra tudo para
+      // baixo; quem ainda estava entrando ficava preso na posição de antes, por cima do vizinho.
+      entering={editando ? ENTRA : undefined}
+      exiting={editando ? SAI : undefined}
       onLayout={e => { altura.value = e.nativeEvent.layout.height + 12; }}
       style={[
         {

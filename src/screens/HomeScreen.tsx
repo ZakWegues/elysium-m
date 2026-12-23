@@ -36,8 +36,7 @@ import { carregarEstudo } from '../lib/estudoLocal';
 import { carregarHojeOffline, mudarHoje, sincronizarHoje } from '../lib/hojeOffline';
 import { irPara } from '../lib/irPara';
 import { useMusicaAgora } from '../lib/musicaAgora';
-import { fraseDoTopo, type AcaoPalco } from '../lib/palco';
-import { useHoje } from '../lib/hojeOffline';
+import type { AcaoPalco } from '../lib/palco';
 import { montarAtivo } from '../lib/treinoAtivo';
 import { useWidgetsColoridos } from '../lib/widgetsColoridos';
 import { EstadoPcLinha } from '../components/EstadoPc';
@@ -484,7 +483,6 @@ function Inicio({
 
   const online = status === 'open';
   const { copia: academia, ativo } = useAcademia();
-  const painel = useHoje().copia.painel;
   const entrada = useEntradaPalco({ clima: dados.clima, sugestoes: dados.sugestoes, telaCheiaDesde: dados.telaCheiaDesde, ligado: coloridos });
 
   /** Os botões do palco: o que dá para fazer ali acontece ali; o resto abre no lugar certo. */
@@ -572,19 +570,12 @@ function Inicio({
       >
         {/* A saudação do desktop (bloco 33), aqui também: a Início precisa dizer de cara
             que é a Início, e o estado do PC merece uma frase, não só um ponto no canto. */}
-        {!editando && !coloridos && (
+        {!editando && (
           <View style={{ paddingBottom: 2 }}>
             {/* 08/10: o estado do ELYSIUM no PC (na tela, minimizado, bandeja, fechado,
                 desligado), com os detalhes num toque. */}
             {/* Fase 22: uma linha só — PC, lembretes e clima juntos. */}
             <EstadoPcLinha extra={resumoDaInicio(dados.lembretes.length, dados.clima ? dados.clima.temperatura : null)} />
-            {!online && <AtualizadoHa em={guardadoEm} />}
-          </View>
-        )}
-        {/* 22/12: nos coloridos, uma frase do dia e o destaque; o estado do PC está no card Computador. */}
-        {!editando && coloridos && (
-          <View style={{ gap: 2, paddingHorizontal: 4 }}>
-            <Text variant="body" color={palette.textMuted} numberOfLines={2}>{fraseDoTopo(entrada, painel)}</Text>
             {!online && <AtualizadoHa em={guardadoEm} />}
           </View>
         )}
