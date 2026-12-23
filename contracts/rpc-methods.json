@@ -473,6 +473,10 @@
       "destructive": false
     },
     {
+      "method": "inicio.agora",
+      "destructive": false
+    },
+    {
       "method": "input.buttonDown",
       "destructive": false
     },

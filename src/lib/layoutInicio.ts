@@ -8,6 +8,28 @@
 
 export const CARDS_PADRAO_V2 = ['sugestoes', 'hoje', 'computador', 'musica', 'atalhos'] as const;
 
+/**
+ * 22/12 — a Início dos "Widgets coloridos": o palco no topo e estes cards vivos embaixo. "Para agora" virou o palco e o
+ * "Hoje" em texto virou "Seu dia"; os dois continuam em Personalizar, desligados.
+ */
+export const CARDS_PADRAO_V3 = ['clima', 'musica', 'dia', 'academia', 'rapida', 'computador'] as const;
+const TROCADOS: readonly string[] = ['sugestoes', 'hoje'];
+export type LayoutInicio = { ordem: string[]; ocultos: string[]; fixos?: string[]; tamanhos?: Record<string, { col?: number; alt?: number }>; versao?: number };
+
+/** O arranjo gravado passa para a Início nova: os vivos entram na frente e o que ele tinha ligado segue, na ordem dele. Pura.
+ *  O PC usa a mesma regra com os cards dele. */
+export function layoutV3(salvo: LayoutInicio, padrao: readonly string[] = CARDS_PADRAO_V3, trocados: readonly string[] = TROCADOS): LayoutInicio {
+  if (salvo.versao === 3) return salvo;
+  const novos = [...padrao];
+  const { clima: _c, musica: _m, ...tamanhos } = salvo.tamanhos ?? {};
+  return {
+    ordem: [...novos, ...salvo.ordem.filter((id) => !novos.includes(id))],
+    ocultos: [...new Set([...salvo.ocultos.filter((id) => !novos.includes(id)), ...trocados])],
+    fixos: (salvo.fixos ?? []).filter((id) => !novos.includes(id) && !trocados.includes(id)),
+    tamanhos, versao: 3,
+  };
+}
+
 /** Flag da migração única do layout (AsyncStorage). */
 export const CHAVE_LAYOUT_V2 = 'inicio.layoutV2Aplicado';
 

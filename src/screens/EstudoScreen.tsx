@@ -35,7 +35,11 @@ import { ComoCorrigem, Correcao, Escrever, Redacao } from './estudo/Redacao';
  */
 const MIN_POR_QUESTAO = 3;
 
-export default function EstudoScreen({ pairing, onPedir }: { pairing: Pairing; onPedir: (texto: string) => void }) {
+export default function EstudoScreen({ pairing, onPedir, pedido }: {
+  pairing: Pairing; onPedir: (texto: string) => void;
+  /** 22/12: o palco da Início abre direto nos cartões ou nas questões em andamento. */
+  pedido?: { rota: 'cartoes' | 'quiz'; n: number } | null;
+}) {
   const { palette, tokens } = useTheme();
   const folgaDaBarra = useFolgaDaBarra();
   const folgaTopo = useFolgaDoTopo();
@@ -76,6 +80,11 @@ export default function EstudoScreen({ pairing, onPedir }: { pairing: Pairing; o
     definirSessao({ id: `c-${agora.toString(36)}${Math.random().toString(36).slice(2, 6)}`, tipo, titulo, prova, questoes, i: 0, resp: {}, inicio: agora, fimEm: comTempo ? agora + questoes.length * MIN_POR_QUESTAO * 60_000 : null });
     ir({ nome: 'quiz' });
   }, [ir, prova]);
+
+  useEffect(() => {
+    if (!pedido) return;
+    void carregarEstudo().then(() => { if (pedido.rota !== 'quiz' || estudoAgora().sessao) { setPilha([{ nome: 'inicio' }, { nome: pedido.rota }]); subir(); } });
+  }, [pedido, subir]);
 
   const nav: Nav = useMemo(() => {
     /** Se há questões respondidas pela metade, pergunta antes de trocar por outras. */

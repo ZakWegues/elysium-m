@@ -130,6 +130,21 @@ function completarMat(tema: string, qs: QuestaoPronta[], n: number, sorteio: () 
 }
 const tiposDoTema = (tema: string): string[] => TIPOS_MAT.filter((t) => t.tema === tema).map((t) => t.id);
 
+/**
+ * 22/12 — "Uma rápida", na Início: uma questão curta que dá para responder ali, com 3 alternativas.
+ * As que ele viu menos vêm antes; no empate, a do tema em que erra mais. `n` troca a pergunta.
+ */
+export function perguntaRapida(c: CopiaEstudo, n = 0): (QuestaoPronta & { opcoes: number[] }) | null {
+  const acerto = (t: string) => { const p = c.temas[t]; return p?.n ? p.ok / p.n : 0.6; };
+  const curtas = TEMAS.flatMap((t) => (PACOTE.temas[t.id]?.q ?? []).map((q) => ({ ...q, tema: t.id })))
+    .filter((q) => q.e.length <= 150 && q.a.every((a) => a.length <= 26));
+  if (!curtas.length) return null;
+  const giro = (id: string) => { let h = 7; for (const x of `${id}${c.dia}`) h = (h * 31 + x.charCodeAt(0)) >>> 0; return h; };
+  const q = curtas.sort((a, b) => (c.vistas[a.id] ?? 0) - (c.vistas[b.id] ?? 0) || acerto(a.tema) - acerto(b.tema) || giro(a.id) - giro(b.id))[n % curtas.length]!;
+  const erradas = q.a.map((_, i) => i).filter((i) => i !== q.c).sort((a, b) => giro(`${q.id}${a}`) - giro(`${q.id}${b}`)).slice(0, 2);
+  return { ...q, opcoes: [q.c, ...erradas].sort((a, b) => giro(`${q.id}o${a}`) - giro(`${q.id}o${b}`)) };
+}
+
 // ---------- corrigir ----------
 
 export interface SessaoFeita { id: string; tipo: TipoSessaoEstudo; prova: ProvaEstudo; em: number; respostas: { id: string; tema: string; acertou: boolean; questao?: Pick<QuestaoPronta, 'e' | 'a' | 'c' | 'x'> }[] }

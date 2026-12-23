@@ -9,16 +9,16 @@ import Feather from '@expo/vector-icons/Feather';
 import { Pairing } from '../lib/pairing';
 import { aoMudarClima, climaDoAparelho, lerClima } from '../lib/clima';
 import { callRpc, Clima, Habito, Notado, PainelHoje, Plano, Revisao, Tarefa } from '../lib/rpc';
-import { CartaoClima, MiniPlayer, type MusicaAgora } from '../components/hoje/CartoesAgora';
+import { CartaoClima, MiniPlayer } from '../components/hoje/CartoesAgora';
 import { CartaoEscola } from '../components/hoje/CartaoEscola';
 import { CartaoAcademia } from '../components/hoje/CartaoAcademia';
-import { useMidiaDoCelular } from '../lib/midiaCelular';
+import { useMusicaAgora } from '../lib/musicaAgora';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { useTheme } from '../theme';
 import { Button, GlassModal, ScreenHeader, SectionHeader, Text, useFolgaDoTopo } from '../components/ui';
 import { estourarNoToque, fogos } from '../components/Estouros';
-import { useAbaAtiva, useAoReativar, useAVista } from '../components/AbaViva';
+import { useAbaAtiva, useAoReativar } from '../components/AbaViva';
 import TarefasScreen from './TarefasScreen';
 import PlanoScreen from './PlanoScreen';
 import AvisoPcNovo from '../components/AvisoPcNovo';
@@ -76,11 +76,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
   const [revisao, setRevisao] = useState<Revisao | null>(null);
   // 02/12 (o dono: "volta àquela simplicidade, com o mini player à esquerda e o clima à direita").
   const [clima, setClima] = useState<Clima | null>(null);
-  const [musicaPc, setMusicaPc] = useState<MusicaAgora | null>(null);
-  const { cel, controlar } = useMidiaDoCelular(useAVista());
-  const musica: MusicaAgora | null = cel && (cel.tocando || !musicaPc?.tocando)
-    ? { fonte: 'celular', faixa: cel.titulo, artista: cel.artista, tocando: cel.tocando, arte: cel.arte, cor: cel.cor, cores: cel.cores }
-    : musicaPc;
+  const { musica, lerDoPc, tocarOuPausar } = useMusicaAgora(pairing);
   useEffect(() => { if (pedidoTarefas) setTarefasAbertas(true); }, [pedidoTarefas]);
   // 15/12: "Abrir" no cartão do chat — o plano pode ter acabado de nascer, então lê de novo do PC.
   useEffect(() => {
@@ -109,26 +105,10 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
     setErro(ok.status === 'fulfilled' && ok.value ? null : 'sem conexão');
     if (no.status === 'fulfilled') setNotados(no.value.notados);
     void lerClima(pairing).catch(climaDoAparelho).then((c) => { if (c) setClima(c); });
-    void lerMusicaDoPc();
-  }, [pairing]);
+    void lerDoPc();
+  }, [pairing, lerDoPc]);
 
   useEffect(() => aoMudarClima(setClima), []);
-
-  const lerMusicaDoPc = useCallback(async () => {
-    try {
-      const { nowPlaying: n } = await callRpc(pairing, 'spotify.nowPlaying', {}, { timeoutMs: 8000 });
-      setMusicaPc(n?.track ? { fonte: 'pc', faixa: n.track, artista: n.artist, tocando: n.isPlaying, arte: n.albumArt, cor: n.cor, cores: n.cores } : null);
-    } catch { setMusicaPc(null); }
-  }, [pairing]);
-
-  async function tocarOuPausar() {
-    if (!musica) return;
-    void haptica.leve();
-    if (musica.fonte === 'celular') { controlar('play'); return; }
-    setMusicaPc({ ...musica, tocando: !musica.tocando });
-    try { await callRpc(pairing, 'media.control', { operation: 'play' }, { timeoutMs: 8000 }); } catch { /* volta na próxima leitura */ }
-    setTimeout(() => void lerMusicaDoPc(), 1200);
-  }
 
   const ativaRef = useRef(true);
   useEffect(() => {

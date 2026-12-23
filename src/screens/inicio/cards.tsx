@@ -2,7 +2,7 @@ import { avisar } from '../../lib/aviso';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { carregarHojeOffline, mudarHoje, useHoje } from '../../lib/hojeOffline';
+import { carregarHojeOffline, copiaDoHoje, mudarHoje, useHoje } from '../../lib/hojeOffline';
 import { callRpc, Clima, DiskEntry, EstadoFoco, ItemSaude, Lista as ListaPc, PowerOperation, Reminder, Sugestao, TimerPc } from '../../lib/rpc';
 import type { Pairing } from '../../lib/pairing';
 import { confirmDestructive } from '../../lib/confirm';
@@ -17,6 +17,9 @@ import { SpotifyBar } from '../SpotifyPlayer';
 import { Sugestoes } from '../../components/musica/Sugestoes';
 import { MetricBar, Text, useVidroBotao, FundoVidro } from '../../components/ui';
 import type { DefCard } from './tipos';
+import { AcademiaColorida, ClimaColorido, MusicaColorida } from '../../components/inicio/CartoesColoridos';
+import { Computador, SeuDia, UmaRapida } from '../../components/inicio/CartoesVivos';
+import { irPara } from '../../lib/irPara';
 
 /**
  * O catálogo de cards da Início e os corpos de cada um (bloco 81: saíram do HomeScreen).
@@ -112,6 +115,52 @@ export const CARDS: Record<string, DefCard> = {
       />
     ),
   },
+};
+
+/**
+ * 22/12 — o catálogo com os "Widgets coloridos" ligados (Ajustes, Aparência): os mesmos cards, com os
+ * seis vivos no lugar dos de sempre e "Para ouvir" à parte. Card vazio vai para a linha "Sem novidade".
+ */
+export const CARDS_COLORIDOS: Record<string, DefCard> = {
+  ...CARDS,
+  computador: {
+    titulo: 'Computador', icone: 'monitor', precisa: [], cru: true,
+    corpo: ({ dados, online, acordar }) => <Computador frame={dados.telemetria} online={online} onAbrir={() => irPara('pc/monitor')} onAcordar={acordar} />,
+  },
+  musica: {
+    titulo: 'Tocando', icone: 'music', precisa: [], cru: true, col: 0.5, cresce: true,
+    corpo: ({ musica, tocarOuPausar, pularMusica, abrirPlayer }) => <MusicaColorida m={musica} onAbrir={abrirPlayer} onPlay={tocarOuPausar} onPular={pularMusica} />,
+  },
+  ouvir: {
+    titulo: 'Para ouvir', icone: 'headphones', precisa: [], cresce: true,
+    corpo: ({ pairing }) => <Sugestoes pairing={pairing} quantas={3} />,
+  },
+  dia: {
+    titulo: 'Seu dia', icone: 'sun', precisa: [], cru: true, cresce: true,
+    corpo: ({ entrada }) => <SeuDia entrada={entrada} onAbrir={() => irPara('hoje')} />,
+  },
+  academia: {
+    titulo: 'Academia', icone: 'activity', precisa: [], cru: true, cresce: true,
+    corpo: ({ entrada }) => <AcademiaColorida entrada={entrada} onAbrir={() => irPara('academia')} />,
+  },
+  rapida: {
+    titulo: 'Uma rápida', icone: 'help-circle', precisa: [], cru: true, cresce: true,
+    corpo: ({ pairing }) => <UmaRapida pairing={pairing} onAbrir={() => irPara('estudo')} />,
+  },
+  clima: {
+    titulo: 'Lá fora', icone: 'cloud', precisa: ['clima'], cru: true, col: 0.5, cresce: true,
+    corpo: ({ dados }) => <ClimaColorido c={dados.clima} onAbrir={() => irPara('clima')} />,
+  },
+  sugestoes: { ...CARDS.sugestoes!, vazio: (d) => !d.sugestoes.length },
+  processos: { ...CARDS.processos!, vazio: (d) => !d.processos.length },
+  listas: { ...CARDS.listas!, vazio: (d) => !d.listas && !copiaDoHoje().listas },
+  timers: { ...CARDS.timers!, vazio: (d) => !d.timers },
+  hoje: { ...CARDS.hoje!, titulo: 'Resumo falado', icone: 'volume-2', vazio: (d) => !d.hoje },
+  aprendi: { ...CARDS.aprendi!, vazio: (d) => !d.aprendi?.length },
+  foco: { ...CARDS.foco!, vazio: (d) => !d.foco },
+  saude: { ...CARDS.saude!, vazio: (d) => !d.saude?.some((i) => i.nivel !== 'ok') },
+  discos: { ...CARDS.discos!, vazio: (d) => !d.discos.length },
+  transferencia: { ...CARDS.transferencia!, vazio: (d) => !d.transferencia },
 };
 
 // ─────────────────────────────────────────────────

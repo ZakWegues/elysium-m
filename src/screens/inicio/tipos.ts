@@ -3,10 +3,14 @@ import { chavePorPc } from '../../lib/pcAtivo';
 import type { Pairing } from '../../lib/pairing';
 import type { Clima, DiskEntry, EstadoFoco, ItemSaude, Lista, PowerOperation, ProcessEntry, Reminder, Sugestao, TimerPc } from '../../lib/rpc';
 import type { TelemetryFrame } from '../../lib/telemetry';
+import type { MusicaAgora } from '../../components/hoje/CartoesAgora';
+import type { EntradaPalco } from '../../lib/palco';
 
 /** Tipos e constantes da Início (bloco 81) — partilhados pela tela, pelos cards e pela busca. */
 
 export const CHAVE_CARDS = 'elysium_home_cards';
+/** O arranjo dos "Widgets coloridos": separado, para o de sempre voltar intacto ao desligar. */
+export const CHAVE_CARDS_COLORIDOS = 'elysium_home_cards_coloridos';
 
 /** O nome do dono, guardado pela Início (o Chat usa na saudação sob a esfera). */
 export const CHAVE_NOME = 'elysium_nome_do_usuario_v1';
@@ -40,9 +44,11 @@ export type Dados = {
   /** Blocos 135/136; `null` = PC anterior à 1.8.0 ou fora de alcance. */
   listas: Lista[] | null;
   timers: { lista: TimerPc[]; diferenca: number } | null;
+  /** 22/12: desde quando há um jogo em tela cheia no PC; `null` = nenhum. */
+  telaCheiaDesde: number | null;
 };
 
-import { CARDS_PADRAO_V2 } from '../../lib/layoutInicio';
+import { CARDS_PADRAO_V2, CARDS_PADRAO_V3 } from '../../lib/layoutInicio';
 
 export type Ctx = {
   dados: Dados;
@@ -58,6 +64,13 @@ export type Ctx = {
   executarSugestao: (s: Sugestao) => void;
   criarLembrete: (texto: string, hora: Date) => Promise<void>;
   recarregar: () => void;
+  /** O que o palco e o "Seu dia" sabem do agora. */
+  entrada: EntradaPalco;
+  online: boolean;
+  musica: MusicaAgora | null;
+  tocarOuPausar: () => void;
+  pularMusica: (op: 'skip' | 'previous') => void;
+  acordar: () => void;
 };
 
 export type DefCard = {
@@ -67,6 +80,12 @@ export type DefCard = {
   precisa: (keyof Dados)[];
   /** A altura escolhida é o mínimo: o conteúdo varia e não pode ser cortado. */
   cresce?: boolean;
+  /** 22/12: desenha a própria moldura (cor, canto, título): a tela não põe outra em volta. */
+  cru?: boolean;
+  /** Largura de fábrica: 0,5 = meio card. */
+  col?: number;
+  /** Sem novidade: em vez de um card vazio, entra na linha "Sem novidade" do fim. */
+  vazio?: (d: Dados) => boolean;
   corpo: (c: Ctx) => React.ReactNode;
 };
 
@@ -75,3 +94,5 @@ export type DefCard = {
  * de onze (lib/layoutInicio.ts) — o resto fica em "Personalizar".
  */
 export const CARDS_PADRAO: string[] = [...CARDS_PADRAO_V2];
+/** 22/12: com os "Widgets coloridos", os seis cards vivos embaixo do destaque. */
+export const CARDS_PADRAO_COLORIDOS: string[] = [...CARDS_PADRAO_V3];

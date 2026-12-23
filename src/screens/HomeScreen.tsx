@@ -24,13 +24,25 @@ import { Card, Esqueleto, GlassCircle, ScreenHeader, Text, useFolgaDoTopo } from
 import { haptica } from '../lib/haptica';
 import BuscaPanel from './BuscaPanel';
 import AvisoAtualizacao from '../components/AvisoAtualizacao';
-import { CARDS } from './inicio/cards';
+import { CARDS as CARDS_DE_SEMPRE, CARDS_COLORIDOS } from './inicio/cards';
 import CardArrastavel from './inicio/CardArrastavel';
-import { CARDS_PADRAO, CHAVE_AGENDAMENTO, CHAVE_CARDS, Ctx, Dados } from './inicio/tipos';
-import { CHAVE_LAYOUT_V2, migrarLayout, resumoDaInicio } from '../lib/layoutInicio';
+import { CARDS_PADRAO as PADRAO_DE_SEMPRE, CARDS_PADRAO_COLORIDOS, CHAVE_AGENDAMENTO, CHAVE_CARDS, CHAVE_CARDS_COLORIDOS, Ctx, Dados } from './inicio/tipos';
+import { CHAVE_LAYOUT_V2, layoutV3, migrarLayout, resumoDaInicio } from '../lib/layoutInicio';
+import { Palco } from '../components/inicio/Palco';
+import { useEntradaPalco } from '../components/inicio/useEntradaPalco';
+import { carregarAcademia, definirAtivo, useAcademia } from '../lib/academiaLocal';
+import { instalarNoPc } from '../lib/atualizacao';
+import { carregarEstudo } from '../lib/estudoLocal';
+import { carregarHojeOffline, mudarHoje, sincronizarHoje } from '../lib/hojeOffline';
+import { irPara } from '../lib/irPara';
+import { useMusicaAgora } from '../lib/musicaAgora';
+import { fraseDoTopo, type AcaoPalco } from '../lib/palco';
+import { useHoje } from '../lib/hojeOffline';
+import { montarAtivo } from '../lib/treinoAtivo';
+import { useWidgetsColoridos } from '../lib/widgetsColoridos';
+import { EstadoPcLinha } from '../components/EstadoPc';
 import { useAoReativar, useAVista } from '../components/AbaViva';
 import { avisarTokenRecusado } from '../lib/erroRpc';
-import { EstadoPcLinha } from '../components/EstadoPc';
 
 /** O nome do dono, copiado da config do PC (fase 13). Chave nova, nada renomeado. */
 import { CHAVE_NOME } from './inicio/tipos';
@@ -52,16 +64,7 @@ import { CHAVE_NOME } from './inicio/tipos';
  * cada 120 ms e o tique do Spotify a cada 400 ms, todos disparando `setState`.
  */
 
-export default function HomeScreen({
-  pairing,
-  onNavigate,
-  onOpenPlayer,
-  onOpenConversation,
-  onPerguntar,
-  onAbrirCaixa,
-  onUnpair,
-  pedidoBusca,
-}: {
+type Props = {
   pairing: Pairing;
   onNavigate: (screen: 'chat' | 'control' | 'rotinas') => void;
   onOpenPlayer: () => void;
@@ -69,10 +72,33 @@ export default function HomeScreen({
   onOpenConversation: (id: string) => void;
   onPerguntar: (texto: string) => void;
   onAbrirCaixa?: () => void;
+  /** Abre o ELYSIUM no PC, com a ilha contando o tempo. */
+  onAcordarPc?: () => void;
   onUnpair: () => void;
   /** Muda quando um widget pede a lupa (elysium://busca); zero na montagem. */
   pedidoBusca?: number;
-}) {
+};
+
+/** A de sempre ou a dos "Widgets coloridos" (Ajustes, Aparência). A chave remonta ao trocar: cada uma tem o seu arranjo. */
+export default function HomeScreen(props: Props) {
+  const coloridos = useWidgetsColoridos();
+  return <Inicio key={coloridos ? 'coloridos' : 'de sempre'} coloridos={coloridos} {...props} />;
+}
+
+function Inicio({
+  coloridos,
+  pairing,
+  onNavigate,
+  onOpenPlayer,
+  onOpenConversation,
+  onPerguntar,
+  onAbrirCaixa,
+  onAcordarPc,
+  onUnpair,
+  pedidoBusca,
+}: Props & { coloridos: boolean }) {
+  const CARDS = coloridos ? CARDS_COLORIDOS : CARDS_DE_SEMPRE;
+  const CARDS_PADRAO = coloridos ? CARDS_PADRAO_COLORIDOS : PADRAO_DE_SEMPRE;
   const { palette, tokens } = useTheme();
   const folgaDaBarra = useFolgaDaBarra();
   // 30/10: rolar para baixo esconde os nomes da barra de abas (como no Nuvio).
@@ -85,14 +111,14 @@ export default function HomeScreen({
   const guardadoJson = useRef("");
   const [dados, setDados] = useState<Dados>({
     telemetria: null, lembretes: [], sugestoes: [], clima: null,
-    processos: [], discos: [], transferencia: '', saude: null, foco: null, aprendi: null, hoje: null, listas: null, timers: null,
+    processos: [], discos: [], transferencia: '', saude: null, foco: null, aprendi: null, hoje: null, listas: null, timers: null, telaCheiaDesde: null,
   });
   const [ocupado, setOcupado] = useState(false);
   // Os cards fora do padrão entram na ordem já desligados — senão ligá-los em Personalizar não os mostraria.
   const [ordem, setOrdem] = useState<string[]>(() => CARDS_PADRAO.concat(Object.keys(CARDS).filter(id => !CARDS_PADRAO.includes(id))));
   const [ocultos, setOcultos] = useState<string[]>(() => Object.keys(CARDS).filter(id => !CARDS_PADRAO.includes(id)));
   /** Fixos ficam no topo e não saem do lugar quando os outros são arrastados. */
-  const [fixos, setFixos] = useState<string[]>(['clima']);
+  const [fixos, setFixos] = useState<string[]>(coloridos ? [] : ['clima']);
   const [editando, setEditando] = useState(false);
   /**
    * Tamanho por card: `col` é a fração da linha (1 ou 0,5) e `alt` a altura travada.
@@ -145,12 +171,11 @@ export default function HomeScreen({
         const mig = migrarLayout(flag, salvoBruto);
         if (mig.apagarSalvo) await AsyncStorage.removeItem(CHAVE_CARDS);
         if (mig.gravarFlag) await AsyncStorage.setItem(CHAVE_LAYOUT_V2, '1');
-        const bruto = mig.usar;
+        const bruto = (coloridos ? await AsyncStorage.getItem(CHAVE_CARDS_COLORIDOS) : null) ?? mig.usar;
         if (!bruto) return;
-        const salvo = JSON.parse(bruto) as {
-          ordem?: string[]; ocultos?: string[]; fixos?: string[];
-          tamanhos?: Record<string, { col?: number; alt?: number }>;
-        };
+        const lido = JSON.parse(bruto) as { ordem?: string[]; ocultos?: string[]; fixos?: string[]; tamanhos?: Record<string, { col?: number; alt?: number }>; versao?: number };
+        // 22/12: a colorida nasce do arranjo dele e, daí em diante, tem o seu.
+        const salvo = coloridos ? layoutV3({ ...lido, ordem: lido.ordem ?? [], ocultos: lido.ocultos ?? [] }) : lido;
         const conhecidos = (salvo.ordem ?? []).filter(id => id in CARDS);
         // Card novo numa versão futura precisa aparecer para quem já tinha configuração
         // gravada — senão nasce invisível e ninguém descobre que existe.
@@ -186,9 +211,9 @@ export default function HomeScreen({
     tm: Record<string, { col?: number; alt?: number }> = tamanhos,
   ) => {
     try {
-      await AsyncStorage.setItem(CHAVE_CARDS, JSON.stringify({ ordem: o, ocultos: oc, fixos: fx, tamanhos: tm }));
+      await AsyncStorage.setItem(coloridos ? CHAVE_CARDS_COLORIDOS : CHAVE_CARDS, JSON.stringify({ ordem: o, ocultos: oc, fixos: fx, tamanhos: tm, ...(coloridos ? { versao: 3 } : {}) }));
     } catch { /* segue com o que está na tela */ }
-  }, [fixos, tamanhos]);
+  }, [coloridos, fixos, tamanhos]);
 
   // Nada de `animarProximoLayout` antes do `setState`: o `LayoutAnimation` era no-op na
   // Nova Arquitetura (§14) e nenhuma destas transições chegava a acontecer. Quem anima
@@ -248,7 +273,7 @@ export default function HomeScreen({
     setOcultos(Object.keys(CARDS).filter(id => !CARDS_PADRAO.includes(id)));
     setFixos([]);
     setTamanhos({});
-    AsyncStorage.removeItem(CHAVE_CARDS).catch(() => { /* best-effort */ });
+    AsyncStorage.removeItem(coloridos ? CHAVE_CARDS_COLORIDOS : CHAVE_CARDS).catch(() => { /* best-effort */ });
   }
 
   const visiveis = useMemo(() => {
@@ -262,6 +287,7 @@ export default function HomeScreen({
   const [primeiraLeitura, setPrimeiraLeitura] = useState(false);
 
   // ── busca: só o que os cards visíveis pedem
+  const { musica, lerDoPc, tocarOuPausar, pular } = useMusicaAgora(pairing, coloridos);
   const carregar = useCallback(async () => {
     const precisa = new Set(visiveis.flatMap(id => CARDS[id].precisa));
     const d: Partial<Dados> = {};
@@ -276,9 +302,12 @@ export default function HomeScreen({
       (await callRpc(pairing, 'reminders.list')).reminders
         .filter(r => !r.firedAt && r.dueAt > Date.now())
         .sort((a, b) => a.dueAt - b.dueAt)));
-    if (precisa.has('sugestoes')) jobs.push(puxar('sugestoes', async () =>
+    // O destaque usa o clima, a conversa para continuar e a tela cheia do PC, com ou sem card deles.
+    if (coloridos || precisa.has('sugestoes')) jobs.push(puxar('sugestoes', async () =>
       (await callRpc(pairing, 'suggestions.list')).suggestions));
-    if (precisa.has('clima')) jobs.push(puxar('clima', async () => await lerClima(pairing).catch(climaDoAparelho)));
+    if (coloridos) jobs.push(puxar('telaCheiaDesde', async () => (await callRpc(pairing, 'inicio.agora', {}, { timeoutMs: 9000 })).telaCheiaDesde));
+    if (coloridos) void lerDoPc();
+    if (coloridos || precisa.has('clima')) jobs.push(puxar('clima', async () => await lerClima(pairing).catch(climaDoAparelho)));
     if (precisa.has('processos')) jobs.push(puxar('processos', async () =>
       (await callRpc(pairing, 'system.processes')).processes
         .slice().sort((a, b) => (b.cpu ?? 0) - (a.cpu ?? 0))));
@@ -308,7 +337,7 @@ export default function HomeScreen({
       return novo;
     });
     setPrimeiraLeitura(true);
-  }, [pairing, visiveis]);
+  }, [pairing, visiveis, lerDoPc, coloridos, CARDS]);
 
   // 26/10: abre com o último estado guardado (sem esqueleto e sem tela vazia fora de casa).
   const [guardadoEm, setGuardadoEm] = useState<number | null>(null);
@@ -321,11 +350,27 @@ export default function HomeScreen({
     });
   }, [pairing]);
 
-  useEffect(() => { carregar(); }, [carregar]);
+  // 22/12: o palco escolhe com o que o celular já guarda e refaz uma vez quando a rede responde.
+  const [abertura, setAbertura] = useState(0);
+  const [chegou, setChegou] = useState(0);
+  const abrir = useCallback(async () => {
+    if (!coloridos) { await carregar(); return; }
+    await Promise.allSettled([carregarHojeOffline(), carregarAcademia(), carregarEstudo()]);
+    setAbertura((v) => v + 1);
+    const em = Date.now();
+    await Promise.allSettled([carregar(), sincronizarHoje(pairing)]);
+    if (Date.now() - em < 4000) setChegou((v) => v + 1);
+  }, [carregar, pairing, coloridos]);
+  const abrirRef = useRef(abrir);
+  abrirRef.current = abrir;
+  useEffect(() => { void abrirRef.current(); }, [pairing]);
+  // Ligou ou desligou um card: busca o que ele pede (a primeira leitura é a da abertura).
+  const primeira = useRef(true);
+  useEffect(() => { if (primeira.current) { primeira.current = false; return; } void carregar(); }, [carregar]);
   // Puxar para atualizar com o círculo de verdade (08/10): antes ficava fixo em "parado".
   const [puxando, setPuxando] = useState(false);
   // Voltou à Início: os cards se atualizam por trás, sem sumir.
-  useAoReativar(() => { void carregar(); });
+  useAoReativar(() => { void abrir(); });
 
   // O nome vem da config do PC (fase 13): dado pessoal fica nos dados do app, nunca no
   // código. Guardado no aparelho para a saudação do Chat funcionar sem rede (01/11: a Início
@@ -437,7 +482,40 @@ export default function HomeScreen({
     await carregar();
   }
 
+  const online = status === 'open';
+  const { copia: academia, ativo } = useAcademia();
+  const painel = useHoje().copia.painel;
+  const entrada = useEntradaPalco({ clima: dados.clima, sugestoes: dados.sugestoes, telaCheiaDesde: dados.telaCheiaDesde, ligado: coloridos });
+
+  /** Os botões do palco: o que dá para fazer ali acontece ali; o resto abre no lugar certo. */
+  async function agirNoPalco(acao: AcaoPalco) {
+    const [tipo, ...resto] = acao.split(':');
+    const alvo = resto.join(':');
+    if (tipo === 'abrir') {
+      if (alvo === 'saude') onPerguntar('O que está errado no meu PC?');
+      else irPara({ cartoes: 'estudo/cartoes', sessao: 'estudo/quiz', espelho: 'pc' }[alvo] ?? alvo);
+    } else if (tipo === 'conversa') onOpenConversation(alvo);
+    else if (tipo === 'concluir') {
+      const [etec, plano, item] = alvo.split('/');
+      void haptica.sucesso();
+      try { await (etec === 'etec' ? mudarHoje(pairing, 'planos.marcar', { plano, item, feito: true }) : mudarHoje(pairing, 'tarefas.concluir', { id: alvo })); }
+      catch (e) { tratarErro(e, 'Não consegui marcar'); }
+    } else if (tipo === 'comecar') {
+      const treino = academia?.treinos.find((x) => x.id === alvo);
+      if (treino && !ativo) { void haptica.sucesso(); definirAtivo(montarAtivo(treino, academia, Date.now())); } else irPara('academia');
+    }
+    else if (acao === 'desligar') await energia('shutdown', 'Desligar', 'O PC desliga em 30 segundos. Trabalho não salvo se perde.');
+    else if (acao === 'atualizar') {
+      try { avisar(await instalarNoPc(pairing)); } catch (e) { tratarErro(e, 'Não consegui instalar'); }
+    }
+  }
+
+  const quietos = !coloridos || editando || !primeiraLeitura ? [] : visiveis.filter((id) => CARDS[id].vazio?.(dados));
+  const [verQuietos, setVerQuietos] = useState(false);
+  const naGrade = verQuietos ? visiveis : visiveis.filter((id) => !quietos.includes(id));
+
   const ctx: Ctx = {
+    entrada, online, musica, tocarOuPausar: () => void tocarOuPausar(), pularMusica: (op) => void pular(op), acordar: () => onAcordarPc?.(),
     dados: { ...dados, telemetria },
     pairing, ocupado,
     navegar: onNavigate, abrirPlayer: onOpenPlayer,
@@ -464,7 +542,6 @@ export default function HomeScreen({
     gravar(nova, ocultos);
   }
 
-  const online = status === 'open';
   const folgaTopo = useFolgaDoTopo();
 
   return (
@@ -495,7 +572,7 @@ export default function HomeScreen({
       >
         {/* A saudação do desktop (bloco 33), aqui também: a Início precisa dizer de cara
             que é a Início, e o estado do PC merece uma frase, não só um ponto no canto. */}
-        {!editando && (
+        {!editando && !coloridos && (
           <View style={{ paddingBottom: 2 }}>
             {/* 08/10: o estado do ELYSIUM no PC (na tela, minimizado, bandeja, fechado,
                 desligado), com os detalhes num toque. */}
@@ -504,6 +581,14 @@ export default function HomeScreen({
             {!online && <AtualizadoHa em={guardadoEm} />}
           </View>
         )}
+        {/* 22/12: nos coloridos, uma frase do dia e o destaque; o estado do PC está no card Computador. */}
+        {!editando && coloridos && (
+          <View style={{ gap: 2, paddingHorizontal: 4 }}>
+            <Text variant="body" color={palette.textMuted} numberOfLines={2}>{fraseDoTopo(entrada, painel)}</Text>
+            {!online && <AtualizadoHa em={guardadoEm} />}
+          </View>
+        )}
+        {!editando && coloridos && <Palco entrada={entrada} ativo={ativo} abertura={abertura} chegou={chegou} onAcao={(a) => void agirNoPalco(a)} />}
 
         {/* Versão nova do app guardada no PC (bloco 95). Some sozinho quando não há. */}
         {!editando && online && <AvisoAtualizacao pairing={pairing} modo="inicio" />}
@@ -511,15 +596,17 @@ export default function HomeScreen({
         {/* Linha que embrulha: é o que permite dois meios-cards lado a lado. Com todos os
             cards inteiros, o resultado é idêntico à pilha de antes. */}
         <View style={styles.grelha}>
-          {visiveis.map((id, i) => {
+          {naGrade.map((id) => {
             const t = tamanhos[id];
+            const def = CARDS[id];
+            const alca = editando && !fixos.includes(id);
             return (
               <CardArrastavel
                 key={id}
-                indice={i}
+                indice={visiveis.indexOf(id)}
                 ativo={editando && !fixos.includes(id)}
                 editando={editando}
-                largura={t?.col ?? 1}
+                largura={t?.col ?? def.col ?? 1}
                 alturaFixa={t?.alt ?? null}
                 cresce={CARDS[id].cresce}
                 onMover={mover}
@@ -527,7 +614,17 @@ export default function HomeScreen({
                 onRedimensionar={(alt, col) => redimensionar(id, alt, col)}
                 onFimRedimensionar={fimDoRedimensionamento}
               >
-                {Alca => (
+                {Alca => def.cru ? (
+                  <View style={{ gap: 6 }}>
+                    {editando && (
+                      <View style={styles.cabecalho}>
+                        <Text variant="label" color={palette.textMuted} numberOfLines={1} style={{ flexShrink: 1 }}>{def.titulo}</Text>
+                        {alca && <Alca><Feather name="menu" size={16} color={palette.primary} /></Alca>}
+                      </View>
+                    )}
+                    {def.corpo(ctx)}
+                  </View>
+                ) : (
                   <Card glass style={{ gap: tokens.spacing.sm, flex: t?.alt && !CARDS[id].cresce ? 1 : undefined }}>
                     <View style={styles.cabecalho}>
                       <Feather name={CARDS[id].icone} size={14} color={palette.textMuted} />
@@ -545,6 +642,13 @@ export default function HomeScreen({
             );
           })}
         </View>
+
+        {quietos.length > 0 && (
+          <Pressable onPress={() => { void haptica.leve(); setVerQuietos((v) => !v); }} accessibilityRole="button" hitSlop={8} style={styles.quietos}>
+            <Text variant="caption" color={palette.textMuted} numberOfLines={1} style={{ flex: 1 }}>Sem novidade: {quietos.map((id) => CARDS[id].titulo).join(', ')}</Text>
+            <Text variant="label" color={palette.primary}>{verQuietos ? 'Esconder' : 'Ver'}</Text>
+          </Pressable>
+        )}
 
         {visiveis.length === 0 && (
           <Text variant="caption" color={palette.textMuted}>
@@ -652,6 +756,7 @@ const styles = StyleSheet.create({
   linhaCfg: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   linhaCfgAlvo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7 },
   iconeCfg: { paddingHorizontal: 6, paddingVertical: 7 },
+  quietos: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32, paddingHorizontal: 4 },
   grelha: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' },
   personalizar: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 9, borderWidth: StyleSheet.hairlineWidth, marginTop: 4 },
 });

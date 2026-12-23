@@ -268,6 +268,7 @@ export type RpcMethod =
   | 'presets.save'
   | 'presets.delete'
   | 'suggestions.list'
+  | 'inicio.agora'
   | 'weather.now'
   | 'clima.lugares'
   | 'clima.lugares.guardar'
@@ -502,6 +503,8 @@ export type Sugestao = {
     aviso?: string;
     /** Em vez de executar, leva para uma tela. */
     aba?: string;
+    /** Com `aba: 'chat'`, a conversa a abrir. */
+    conversa?: string;
   };
 };
 
@@ -963,6 +966,7 @@ export type RpcResults = {
   'presets.save': { saved: string };
   'presets.delete': { deleted: string };
   'suggestions.list': { suggestions: Sugestao[] };
+  'inicio.agora': { telaCheiaDesde: number | null };
   /** Perguntas de partida do chat, sorteadas no desktop — ver `perguntas.ts`. */
   'chat.starters': { starters: string[] };
   'agenda.status': { configurado: boolean; conectado: boolean; conta: string };
@@ -1127,7 +1131,7 @@ export interface EscolaStatus {
 
 /** 20/12: aba Estudo (Fuvest, Enem, Provão Paulista). Mora no PC. */
 export type ProvaEstudo = 'fuvest' | 'enem' | 'provao';
-export type TipoSessaoEstudo = 'tema' | 'materia' | 'mini' | 'simulado' | 'erros' | 'matematica' | 'leitura';
+export type TipoSessaoEstudo = 'tema' | 'materia' | 'mini' | 'simulado' | 'erros' | 'matematica' | 'leitura' | 'rapida';
 export interface BlocoEstudo { id: string; tipo: 'revisao' | 'fraco' | 'novo' | 'simulado' | 'erros' | 'redacao' | 'leitura'; titulo: string; detalhe: string; tema?: string; essencial: boolean; feito: boolean }
 export interface QuestaoEstudo { id: string; tema: string; materia: string; prova: ProvaEstudo; enunciado: string; alternativas: string[]; certa: number; explicacao: string }
 export interface EstudoMateria { id: string; nome: string; temas: { id: string; nome: string; ok: number; n: number; apostila: boolean }[] }

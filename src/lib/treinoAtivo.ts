@@ -80,6 +80,58 @@ const mudarEx = (a: TreinoAtivo, ex: number, f: (e: ExercicioAtivo) => Exercicio
 const mudarSerie = (a: TreinoAtivo, ex: number, i: number, f: (s: SerieAtiva) => SerieAtiva): TreinoAtivo =>
   mudarEx(a, ex, (e) => ({ ...e, series: e.series.map((s, k) => (k === i ? f(s) : s)) }));
 
+/** 22/12: a próxima série por fazer. `null` = tudo marcado. Pura. */
+export function proximaSerie(a: TreinoAtivo): { ex: number; i: number } | null {
+  for (let ex = 0; ex < a.exercicios.length; ex++) {
+    const i = a.exercicios[ex]!.series.findIndex((s) => !s.feita);
+    if (i >= 0) return { ex, i };
+  }
+  return null;
+}
+/** 22/12: o treino em andamento como o palco da Início conta. Pura. */
+export function andamentoDoPalco(a: TreinoAtivo, copia: CopiaAcademia | null): { nome: string; exercicio: string; serie: number; series: number; descansoAte: number | null; descansoTotal: number; anterior: string | null } | null {
+  const p = proximaSerie(a);
+  if (!p) return null;
+  const e = a.exercicios[p.ex]!, ant = anteriorDe(copia, e.nome, p.i);
+  const kg = ant?.kg === undefined || ant.kg === null ? '' : `${String(ant.kg).replace('.', ',')} kg × `;
+  return { nome: a.nome, exercicio: e.nome, serie: p.i + 1, series: e.series.length, descansoAte: a.descansoAte ?? null, descansoTotal: a.descansoTotal, anterior: ant ? `${kg}${ant.reps}` : null };
+}
+
+/** 22/12: marca (ou desmarca) pela Início, com o que está na tela. `null` = falta dizer as repetições. Pura. */
+export function marcarNaInicio(a: TreinoAtivo, copia: CopiaAcademia | null, ex: number, i: number, agora: number): TreinoAtivo | null {
+  const s = painelDoTreino(a, copia, ex)?.series[i];
+  return alternarFeita(a, ex, i, s?.reps ? { tipo: s.tipo, kg: s.kg ?? undefined, reps: s.reps } : null, agora);
+}
+
+export type PainelDoTreino = {
+  ex: number; i: number | null; exercicio: string; nExercicios: number;
+  series: { tipo: TipoSerie; kg: number | null; reps: number | null; feita: boolean; atual: boolean }[];
+  /** O que vai valer ao marcar: o digitado; vazio, o da última vez; sem última vez, o da série que ele acabou de fazer. */
+  kg: number | null; reps: number | null;
+  feitas: number; total: number; proximo: string | null;
+};
+/** 22/12: o treino inteiro dentro da Início: `ex` é o exercício que ele escolheu ver; sem escolha, o da vez. Pura. */
+export function painelDoTreino(a: TreinoAtivo, copia: CopiaAcademia | null, ex?: number | null): PainelDoTreino | null {
+  if (!a.exercicios.length) return null;
+  const k = Math.min(a.exercicios.length - 1, Math.max(0, ex ?? proximaSerie(a)?.ex ?? a.exercicios.length - 1));
+  const e = a.exercicios[k]!, vez = e.series.findIndex((s) => !s.feita), i = vez < 0 ? null : vez;
+  const series = e.series.map((s, j) => {
+    const ant = s.feita ? null : anteriorDe(copia, e.nome, j) ?? e.series.slice(0, j).reverse().find((x) => x.feita && x.tipo !== 'aquecimento');
+    return { tipo: s.tipo, kg: s.kg ?? ant?.kg ?? null, reps: s.reps ?? ant?.reps ?? null, feita: s.feita, atual: j === i };
+  });
+  const depois = a.exercicios.find((x, j) => j > k && x.series.some((s) => !s.feita));
+  return {
+    ex: k, i, exercicio: e.nome, nExercicios: a.exercicios.length, series, kg: i === null ? null : series[i]!.kg, reps: i === null ? null : series[i]!.reps,
+    feitas: marcadas(a), total: marcadas(a) + naoMarcadas(a), proximo: depois?.nome ?? null,
+  };
+}
+/** Os botões − e + da Início: anda 2,5 kg ou 1 repetição a partir do que está valendo. Pura. */
+export function ajustarSerie(a: TreinoAtivo, copia: CopiaAcademia | null, ex: number, campo: 'kg' | 'reps', dir: -1 | 1): TreinoAtivo {
+  const p = painelDoTreino(a, copia, ex);
+  if (!p || p.i === null) return a;
+  return editarSerie(a, p.ex, p.i, campo, campo === 'kg' ? (p.kg ?? 0) + dir * 2.5 : Math.max(1, (p.reps ?? (dir > 0 ? 9 : 11)) + dir));
+}
+
 /** Digitou kg ou reps (null = apagou), dentro do que o PC aceita: até 500 kg, até 100 repetições inteiras. Pura. */
 export function editarSerie(a: TreinoAtivo, ex: number, i: number, campo: 'kg' | 'reps', valor: number | null): TreinoAtivo {
   return mudarSerie(a, ex, i, (s) => ({ ...s, [campo]: valor === null ? null : campo === 'kg' ? Math.min(500, Math.max(0, valor)) : Math.min(100, Math.max(0, Math.round(valor))) }));

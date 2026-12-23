@@ -242,6 +242,7 @@ function AppInner() {
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
   // 13/12 noite: "me leva para os ajustes de aparência" abre os Ajustes já no bloco.
   const [secaoPedida, setSecaoPedida] = useState<{ secao: string | null; n: number }>({ secao: null, n: 0 });
+  const [pedidoEstudo, setPedidoEstudo] = useState<{ rota: 'cartoes' | 'quiz'; n: number } | null>(null);
   const [pedidoPainel, setPedidoPainel] = useState<{ id: string; n: number } | null>(null);
   /** Em qual lado do switch o Chat abre — o compartilhamento do Android força o lado do PC. */
   // Com o Chat vivo (08/10) o lado não pode vir só da montagem: cada pedido é um `n` novo, e o
@@ -638,7 +639,7 @@ function AppInner() {
     else if (base === 'pc') setScreen('control');
     else if (base === 'chat') { setModoChat('ia'); setScreen('chat'); }
     else if (base === 'hoje') setScreen('hoje');
-    else if (base === 'estudo') setScreen('estudo');
+    else if (base === 'estudo') { setScreen('estudo'); if (sub === 'cartoes' || sub === 'quiz') setPedidoEstudo((v) => ({ rota: sub, n: (v?.n ?? 0) + 1 })); }
     else if (base === 'plano' && sub) { setScreen('hoje'); setPedidoPlano((v) => ({ id: sub, n: (v?.n ?? 0) + 1 })); }
     else if (base === 'inicio') setScreen('home');
     else if (base === 'conversas') setScreen('conversations');
@@ -749,6 +750,7 @@ function AppInner() {
               onOpenConversation={(id) => { setActiveSessionId(id); setModoChat('ia'); setScreen('chat'); }}
               onPerguntar={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }}
               onAbrirCaixa={() => { setModoChat('pc'); setScreen('chat'); }}
+              onAcordarPc={() => { if (pairing) void acordarComIlha(pairing).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => {}); }}
               onUnpair={handleUnpair}
               pedidoBusca={pedidoBusca}
             />
@@ -773,7 +775,7 @@ function AppInner() {
           </AbaViva>
         )}
         {/* Chat e Caixa moram no mesmo destino, escolhidos por um switch. Ver ChatHub. */}
-        {montadas.has('estudo') && <AbaViva ativa={screen === 'estudo'}><EstudoScreen pairing={pairing} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} /></AbaViva>}
+        {montadas.has('estudo') && <AbaViva ativa={screen === 'estudo'}><EstudoScreen pairing={pairing} pedido={pedidoEstudo} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} /></AbaViva>}
         {montadas.has('chat') && (
           <AbaViva ativa={screen === 'chat'}>
             <ChatHub

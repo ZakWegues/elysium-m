@@ -6,7 +6,7 @@ em laranja e põe sobre o verde da Academia, com luz de cima e sombra. Rodar: py
 """
 import os
 from PIL import Image,ImageDraw,ImageFilter,ImageChops
-D=os.path.join(os.environ["APPDATA"],"elysium","exercicios",""); L=176; SS=528
+D=os.path.join(os.environ["APPDATA"],"elysium","exercicios",""); L=352; SS=704
 # parte: (imagem, x, y, lado, máscaras a acender [polígonos na imagem], apagar o que já vinha aceso)
 P={
  'peito':('cadeira-adutora',428,82,144,[[(497, 114), (480, 112), (462, 114), (450, 124), (443, 137), (447, 148), (456, 158), (470, 165), (485, 164), (497, 156)], [(504, 114), (521, 112), (539, 114), (551, 124), (558, 137), (554, 148), (545, 158), (531, 165), (516, 164), (504, 156)]],1),
@@ -48,10 +48,22 @@ def fundo(n):
             p[x,y]=tuple(int(a+(b-a)*t) for a,b in zip((58,112,88),(9,24,19)))
     return f
 FUNDO=fundo(132).resize((SS,SS),Image.BICUBIC)
-def fazer(nome):
-    arq,x,y,l,masc,apagar=P[nome]; im,a=base(arq); box=(x,y,x+l,y+l)
+# O corpo solto, sem fundo, num enquadramento mais aberto: entra nas cenas da Início sem cara de colagem.
+SOLTO={'peito':(388,18,226),'costas':(282,66,248),'trapezio':(572,0,220),'ombros':(332,0,290),'biceps':(424,0,250),'triceps':(272,29,220),'abdomen':(150,6,246),
+ 'gluteos':(292,104,186),'quadriceps':(372,188,216),'posteriores':(300,150,176),'adutores':(372,188,216),'panturrilhas':(296,250,186),'cardio':(270,-6,500)}
+def fazer(nome,solto=False):
+    arq,x,y,l,masc,apagar=P[nome]; im,a=base(arq)
+    if solto:
+        x,y,l=SOLTO[nome]; a=a.copy()
+        if nome=='triceps': a.paste(0,(412,0,a.width,a.height))  # o halter do vizinho e o cabo
+        if arq=='panturrilha-pe':  # a foto acaba em 445: some antes, em vez de cortar reto
+            rampa=Image.new('L',im.size,255); d=ImageDraw.Draw(rampa)
+            for xx in range(400,im.width): d.line((xx,0,xx,im.height),fill=int(255*max(0,(444-xx)/44)))
+            a=ImageChops.multiply(a,rampa)
+        if nome=='ombros': ImageDraw.Draw(a).rectangle((354,94,380,108),fill=255)  # furo no antebraço
+    box=(x,y,x+l,y+l)
     r,g,b=im.split(); t=ImageChops.subtract(r,g)  # quanto está aceso
-    luz=r
+    luz=ImageChops.subtract(r,t.point(lambda v:int(v*.5))) if solto and apagar else r
     aceso=t.point(lambda v:min(255,int(v*1.55)))
     if apagar: aceso=Image.new('L',im.size,0)
     for m in masc:
@@ -68,6 +80,17 @@ def fazer(nome):
     vm=luz.point(lambda q:int(255*min(1,(q/255)**1.9*1.12)))
     lar=Image.merge('RGB',(vm.point(lambda q:min(255,int(q*.75+72))),vm.point(lambda q:int(q*.50+8)),vm.point(lambda q:int(q*.26+4))))
     fig=Image.composite(lar,cinza,aceso)
+    if solto:
+        # A sombra do corpo é o verde da cena, não preto: é o que faz a figura pertencer ao fundo.
+        tom=lambda a,b:v.point(lambda q:int(a+(b-a)*q/255))
+        fig=Image.composite(lar,Image.merge('RGB',(tom(10,186),tom(62,236),tom(46,214))),aceso)
+        # Embaixo e dos lados ela some aos poucos.
+        some=Image.new('L',(SS,SS)); q=some.load()
+        for yy in range(SS):
+            fy=min(1,max(0,(1-yy/SS)/.34)); fy=fy*fy*(3-2*fy)
+            for xx in range(SS):
+                fx=min(1,max(0,min(xx,SS-1-xx)/SS/.13)); q[xx,yy]=int(255*fy*fx*fx*(3-2*fx))
+        fig.putalpha(ImageChops.multiply(al,some)); return fig.resize((560,560),Image.LANCZOS)
     out=FUNDO.copy()
     som=al.filter(ImageFilter.GaussianBlur(16)); s2=Image.new('L',som.size,0); s2.paste(som,(8,14)); som=s2.point(lambda q:int(q*.62)); out.paste((2,8,6),(0,0),som)
     brilho=aceso.filter(ImageFilter.GaussianBlur(34)).point(lambda q:int(q*.30)); out.paste((255,130,70),(0,0),brilho)
@@ -79,4 +102,7 @@ def fazer(nome):
     return out.resize((L,L),Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.1,60,2))
 if __name__=='__main__':
     destino=os.path.join(os.path.dirname(__file__),'..','assets','corpo'); os.makedirs(destino,exist_ok=True)
-    for n in P: fazer(n).save(os.path.join(destino,f'{n}.webp'),quality=88,method=6)
+    os.makedirs(os.path.join(destino,'solto'),exist_ok=True)
+    for n in P:
+        fazer(n).save(os.path.join(destino,f'{n}.webp'),quality=88,method=6)
+        fazer(n,True).save(os.path.join(destino,'solto',f'{n}.webp'),quality=80,method=6)
