@@ -92,7 +92,7 @@ export function CartaoAcademia({ pairing, treino, onAbrir, onMarcar }: {
               {dias.map((d, i) => (
                 <View key={i} style={styles.dia}>
                   <View style={[styles.bolinha, { backgroundColor: d.treinou ? cor : 'transparent', borderColor: d.treinou ? cor : d.hoje ? texto : `${texto}40` }]} />
-                  <Text variant="micro" color={d.hoje ? texto : fraco} style={{ fontSize: 10, lineHeight: 13 }}>{LETRAS[i]}</Text>
+                  <Text variant="micro" color={d.hoje ? texto : fraco} style={{ fontSize: 11, lineHeight: 14 }}>{LETRAS[i]}</Text>
                 </View>
               ))}
             </View>

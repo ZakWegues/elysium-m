@@ -46,6 +46,7 @@ import { ligarEconomia, useEconomia } from '../lib/ritmo';
 import { BARRA_VIDRO } from '../components/BarraVidro';
 import { SecaoNotificacoes } from './ajustes/SecaoNotificacoes';
 import { SecaoElyPuxa } from './ajustes/SecaoElyPuxa';
+import { SecaoConexoes } from './ajustes/SecaoConexoes';
 import { VIDRO_NATIVO } from '../components/vidro/VidroNativo';
 
 /**
@@ -367,6 +368,7 @@ function SecaoConexao({ pairing, onTrocarPc, onAdicionarPc }: { pairing: Pairing
         ))}
         <ListRow icone="plus" titulo="Parear outro PC" detalhe="Até 5 PCs; cada um com as próprias conversas" acessorio="seta" onPress={onAdicionarPc} divisor={pcs.length > 0} />
       </ListGroup>
+      <SecaoConexoes pairing={pairing} />
       <SectionHeader titulo="Ely sem o PC" />
       <ElySemOPc pairing={pairing} />
       {Platform.OS === 'android' && (
@@ -422,7 +424,7 @@ function ElySemOPc({ pairing }: { pairing: Pairing }) {
       {comChaves === false && (
         <>
           <Button title="Buscar chaves do PC" variant="secondary" icone="key" loading={buscando} onPress={() => void buscar()} />
-          <Text variant="micro">Antes, no PC: Ajustes → Gemini → "Mandar chaves ao celular" (vale 10 min).</Text>
+          <Text variant="micro">Antes, no PC: Ajustes → Conexão e aparelhos → "Mandar chaves ao celular" (vale 10 min).</Text>
         </>
       )}
       {comChaves && <Text variant="micro">Chaves guardadas no cofre do Android.</Text>}

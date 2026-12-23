@@ -68,6 +68,7 @@ export type RpcMethod =
   | 'groq.modelos'
   | 'celular.chaves'
   | 'cerebro.status'
+  | 'system.conexoes'
   | 'cerebro.medir'
   | 'aoVivo.testar'
   | 'aoVivo.instrucoes'
@@ -533,6 +534,16 @@ export type Armazenamento = {
 };
 
 /** Um item do card "Saúde do ELYSIUM" (fase 12). */
+/** 23/12: uma linha da tela Conexões. "ajuste" só se resolve no PC. */
+export type Conexao = {
+  id: string;
+  titulo: string;
+  estado: 'ok' | 'parado' | 'desligado';
+  detalhe: string;
+  desde?: number;
+  resolver?: { rotulo: string; tipo: 'ajuste' | 'consertar' | 'rpc'; valor: string };
+};
+
 export type ItemSaude = {
   id: string;
   titulo: string;
@@ -732,6 +743,8 @@ export type RpcResults = {
   'update.install': { ok: boolean; mensagem: string };
   'storage.info': Armazenamento;
   'system.saude': { itens: ItemSaude[] };
+  /** 23/12: tudo de fora de que a Ely depende. */
+  'system.conexoes': { itens: Conexao[] };
   /** 14/11: a bolota do PC marca na tela dele ("circula o YouTube no PC"). */
   'bolota.marcar': { marcou: number; fala: string };
   'foco.status': EstadoFoco;

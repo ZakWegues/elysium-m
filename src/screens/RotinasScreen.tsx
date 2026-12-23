@@ -262,7 +262,7 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
                     const on = !r.dias.length || r.dias.includes(i);
                     return (
                       <View key={i} style={[styles.dia, { backgroundColor: on ? palette.primarySoft : 'transparent' }]}>
-                        <Text variant="caption" color={on ? palette.primary : palette.textMuted} style={{ fontSize: 10, fontWeight: '700' }}>{d}</Text>
+                        <Text variant="caption" color={on ? palette.primary : palette.textMuted} style={{ fontSize: 11, fontWeight: '700' }}>{d}</Text>
                       </View>
                     );
                   })}

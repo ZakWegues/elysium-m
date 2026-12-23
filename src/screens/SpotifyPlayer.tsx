@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   timeRow: { flexDirection: 'row', justifyContent: 'space-between' },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   playBtn: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  repeatOne: { position: 'absolute', top: -4, right: -6, fontSize: 9, fontWeight: '700' },
+  repeatOne: { position: 'absolute', top: -4, right: -6, fontSize: 11, fontWeight: '700' },
   aparelho: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 },
   volRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   volStep: { flex: 1, height: 5 },

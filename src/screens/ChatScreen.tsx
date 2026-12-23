@@ -1871,7 +1871,7 @@ const styles = StyleSheet.create({
   verTela: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderStyle: 'dashed', marginTop: 6, marginBottom: 8 },
 lembrei: { alignSelf: 'flex-start', maxWidth: '88%', marginTop: 2, marginLeft: 4, fontSize: 11 },
   fontes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  selo: { marginTop: 4, fontSize: 10, letterSpacing: 1 },
+  selo: { marginTop: 4, fontSize: 11, letterSpacing: 1 },
   fonte: { flexDirection: 'row', gap: 5, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 3, borderWidth: StyleSheet.hairlineWidth, maxWidth: 180 },
   sugestao: { paddingHorizontal: 11, paddingVertical: 7, borderWidth: StyleSheet.hairlineWidth },
   faixaVoz: {
@@ -1895,7 +1895,7 @@ lembrei: { alignSelf: 'flex-start', maxWidth: '88%', marginTop: 2, marginLeft: 4
     backgroundColor: '#8c1c13', borderWidth: 1, borderColor: '#5a0e08',
     shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 3, shadowOffset: { width: 0, height: 2 }, elevation: 3,
   },
-  lacreTexto: { fontSize: 9, letterSpacing: 0.5, fontVariant: ['small-caps'] },
+  lacreTexto: { fontSize: 11, letterSpacing: 0.5, fontVariant: ['small-caps'] },
   chipModo: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingHorizontal: 12, borderWidth: 1 },
   inputRow: {
     flexDirection: 'row',

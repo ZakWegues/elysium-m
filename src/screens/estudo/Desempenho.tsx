@@ -44,7 +44,7 @@ export function Desempenho({ nav }: { nav: Nav }) {
                 <View key={h.em} style={{ flex: 1, maxWidth: 48, alignItems: 'center', gap: 4 }} accessible accessibilityLabel={`${new Date(h.em).toLocaleDateString('pt-BR')}: ${h.ok} de ${h.n}`}>
                   <Text variant="micro" color={palette.text}>{pct(h.ok, h.n)}</Text>
                   <View style={{ width: '100%', height: Math.max(4, (h.ok / Math.max(1, h.n)) * 84), borderRadius: 4, backgroundColor: cor }} />
-                  <Text variant="micro" style={{ fontSize: 10 }}>{new Date(h.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</Text>
+                  <Text variant="micro" style={{ fontSize: 11 }}>{new Date(h.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</Text>
                 </View>
               ))}
             </View>

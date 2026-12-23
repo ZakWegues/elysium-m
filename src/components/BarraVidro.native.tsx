@@ -83,5 +83,5 @@ const styles = StyleSheet.create({
   caixa: { width: '100%', maxWidth: 400, height: 64 },
   aba: { position: 'absolute', top: ENTRE, height: 56 },
   aviso: { position: 'absolute', top: 3, left: '50%', marginLeft: 6, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
-  avisoTexto: { fontSize: 10, lineHeight: 13 },
+  avisoTexto: { fontSize: 11, lineHeight: 14 },
 });

@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   bateria: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   ponto: { width: 7, height: 7, borderRadius: 4 },
   medida: { alignItems: 'center' },
-  mini: { fontSize: 9, lineHeight: 11 },
+  mini: { fontSize: 11, lineHeight: 13 },
   numero: { fontVariant: ['tabular-nums'] },
   cartao: { padding: 14, gap: 12, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.09)' },
   deitado: { flex: 1, flexDirection: 'row' },

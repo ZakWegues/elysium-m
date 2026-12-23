@@ -18,7 +18,7 @@ export function StatTile({ valor, rotulo, variacao, destaque, grande, style }: {
   return (
     <View style={[{ gap: 2, flex: 1, minWidth: 0 }, style]} accessible accessibilityLabel={`${rotulo}: ${valor}${variacao ? `, ${variacao.texto}` : ''}`}>
       <Text variant="numero" color={destaque ? palette.primary : palette.text} numberOfLines={1} style={grande ? { fontSize: 34 } : undefined}>{valor}</Text>
-      <Text variant="overline" numberOfLines={1} style={{ fontSize: 10.5 }}>{rotulo}</Text>
+      <Text variant="overline" numberOfLines={1} style={{ fontSize: 11 }}>{rotulo}</Text>
       {variacao ? <Text variant="micro" color={variacao.boa ? palette.success : palette.error}>{variacao.boa ? '▲' : '▼'} {variacao.texto}</Text> : null}
     </View>
   );

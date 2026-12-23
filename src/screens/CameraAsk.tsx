@@ -172,7 +172,7 @@ export default function CameraAsk({
             )}
             <View style={styles.shutterRow}>
               <Pressable
-                onPress={take}
+                accessibilityRole="button" accessibilityLabel="Tirar foto" onPress={take}
                 disabled={busy}
                 style={[styles.shutter, { borderColor: palette.primary }]}
               >

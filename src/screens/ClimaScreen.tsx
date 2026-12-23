@@ -246,7 +246,7 @@ function Grafico({ horas, texto, suave }: { horas: NonNullable<Clima['dia24']>; 
                 <View style={styles.trilhaChuva}>
                   <View style={[styles.barraChuva, { height: `${Math.max(4, prob)}%`, backgroundColor: prob >= 30 ? '#7CC6FF' : `${texto}55` }]} />
                 </View>
-                <Text variant="caption" color={prob >= 30 ? texto : suave} style={{ fontSize: 10 }}>{prob ? `${Math.round(prob)}%` : ' '}</Text>
+                <Text variant="caption" color={prob >= 30 ? texto : suave} style={{ fontSize: 11 }}>{prob ? `${Math.round(prob)}%` : ' '}</Text>
                 <Text variant="caption" color={suave} style={{ fontSize: 11 }}>{String(h.hora).padStart(2, '0')}h</Text>
               </View>
             );

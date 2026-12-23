@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { Markdown } from '../../components/Markdown';
+import { Figura } from '../../components/Desenho';
 import { ActionCard, Button, Card, ListGroup, ListRow, ProgressBar, SectionHeader, SegmentedControl, Text, TextField } from '../../components/ui';
 import { emFluxoExterno } from '../../lib/atualizacaoOta';
 import { errMessage } from '../../lib/errors';
@@ -34,7 +35,7 @@ export function Redacao({ nav }: { nav: Nav }) {
       <View style={{ gap: 10 }}>
         <SectionHeader titulo="Praticar" />
         {propostas.filter((p) => p.prova === prova).map((p) => <ActionCard key={p.id} area="estudo" icone="edit-3" titulo={p.titulo} selo={selo(p.id)} detalhe="Proposta com textos de apoio" onPress={() => nav.ir({ nome: 'escrever', id: p.id, prova, tema: p.titulo, proposta: p.id })} />)}
-        <ActionCard area="planos" icone="camera" titulo="Corrigir uma redação minha" selo={selo(`livre-${prova}`)} detalhe="Digite ou fotografe a folha" onPress={() => nav.ir({ nome: 'escrever', id: `livre-${prova}`, prova, tema: '' })} />
+        <ActionCard area="planos" figura={<Figura nome="camera" lado={44} />} titulo="Corrigir uma redação minha" selo={selo(`livre-${prova}`)} detalhe="Digite ou fotografe a folha" onPress={() => nav.ir({ nome: 'escrever', id: `livre-${prova}`, prova, tema: '' })} />
         <ListGroup><ListRow icone="award" area="estudo" titulo={`Como a ${prova === 'enem' ? 'banca do Enem' : 'Fuvest'} corrige`} acessorio="seta" onPress={() => nav.ir({ nome: 'criterios', prova })} /></ListGroup>
       </View>
 

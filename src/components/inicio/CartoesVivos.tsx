@@ -191,7 +191,7 @@ function Anel({ nome, v, lado }: { nome: string; v: number; lado: number }) {
         <Circle cx={50} cy={50} r={r} fill="none" stroke={`url(#an${nome})`} strokeWidth={11} strokeLinecap="round" strokeDasharray={[Math.max(0.03, Math.min(1, v / 100)) * volta, volta]} transform="rotate(-90 50 50)" />
       </Svg>
       <Text variant="numero" style={{ fontSize: 16, lineHeight: 20 }}>{v}%</Text>
-      <Text variant="micro" style={{ fontSize: 10, lineHeight: 12 }}>{nome}</Text>
+      <Text variant="micro" style={{ fontSize: 11, lineHeight: 13 }}>{nome}</Text>
     </View>
   );
 }

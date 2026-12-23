@@ -993,6 +993,10 @@
       "destructive": false
     },
     {
+      "method": "system.conexoes",
+      "destructive": false
+    },
+    {
       "method": "system.diagnostico",
       "destructive": false
     },

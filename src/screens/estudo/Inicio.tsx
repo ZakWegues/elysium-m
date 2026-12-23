@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { Figura } from '../../components/Desenho';
 import { ActionCard, ActionSheet, Card, Chip, ListGroup, ListRow, SectionHeader, SegmentedControl, Text } from '../../components/ui';
 import { escolherProva, useEstudo } from '../../lib/estudoLocal';
 import { cartoesDeHoje, feitoHoje, PACOTE, pct, proximaFase, semana, temaDoDia, TEMAS_ESTUDO } from '../../lib/estudoSessao';
@@ -45,21 +46,21 @@ export function Inicio({ nav }: { nav: Nav }) {
 
       <View style={{ gap: 10 }}>
         <SectionHeader titulo="Hoje" />
-        {cartoes.length > 0 && <ActionCard area="ely" icone="layers" titulo="Revisar cartões" detalhe={`${cartoes.length} ${cartoes.length === 1 ? 'cartão' : 'cartões'} · ${Math.max(1, Math.round(cartoes.length / 2))} min`} onPress={() => nav.ir({ nome: 'cartoes' })} />}
-        <ActionCard area="estudo" icone="book-open" titulo={tema.nome} selo={temaFeito ? 'Feito' : undefined} detalhe={`Tema do dia · ${tema.nomeMateria} · 20 min`} onPress={() => nav.ir({ nome: 'tema', id: tema.id })} />
-        <ActionCard area="planos" icone="edit-2" titulo="Questões" selo={feitoHoje(copia, 'materia') ? 'Feito' : undefined} detalhe="10 misturadas · 15 min" onPress={() => nav.comecar({ tipo: 'materia' }, 'Questões misturadas')} />
-        <ActionCard area="musica" icone="percent" titulo="Matemática" selo={feitoHoje(copia, 'matematica') ? 'Feito' : undefined} detalhe="5 contas de tipos diferentes · 8 min" onPress={() => nav.comecar({ tipo: 'matematica', tipos: [], nivel: 1, quantidade: 5 }, 'Matemática')} />
+        {cartoes.length > 0 && <ActionCard area="ely" figura={<Figura nome="cartas" lado={44} />} titulo="Revisar cartões" detalhe={`${cartoes.length} ${cartoes.length === 1 ? 'cartão' : 'cartões'} · ${Math.max(1, Math.round(cartoes.length / 2))} min`} onPress={() => nav.ir({ nome: 'cartoes' })} />}
+        <ActionCard area="estudo" figura={<Figura nome="livro" lado={44} />} titulo={tema.nome} selo={temaFeito ? 'Feito' : undefined} detalhe={`Tema do dia · ${tema.nomeMateria} · 20 min`} onPress={() => nav.ir({ nome: 'tema', id: tema.id })} />
+        <ActionCard area="planos" figura={<Figura nome="caderno" lado={44} />} titulo="Questões" selo={feitoHoje(copia, 'materia') ? 'Feito' : undefined} detalhe="10 misturadas · 15 min" onPress={() => nav.comecar({ tipo: 'materia' }, 'Questões misturadas')} />
+        <ActionCard area="musica" figura={<Figura nome="calculadora" lado={44} />} titulo="Matemática" selo={feitoHoje(copia, 'matematica') ? 'Feito' : undefined} detalhe="5 contas de tipos diferentes · 8 min" onPress={() => nav.comecar({ tipo: 'matematica', tipos: [], nivel: 1, quantidade: 5 }, 'Matemática')} />
       </View>
 
       <View style={{ gap: 10 }}>
         <SectionHeader titulo="Treinar" />
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <ActionCard compacto area="estudo" icone="list" titulo="Por tema" detalhe="Escolha a matéria" style={{ flex: 1 }} onPress={() => nav.ir({ nome: 'materias' })} />
-          <ActionCard compacto area="academia" icone="clock" titulo="Simulado" detalhe="Com tempo" style={{ flex: 1 }} onPress={() => setSimulado(true)} />
+          <ActionCard compacto area="estudo" figura={<Figura nome="pastas" lado={36} />} titulo="Por tema" detalhe="Escolha a matéria" style={{ flex: 1 }} onPress={() => nav.ir({ nome: 'materias' })} />
+          <ActionCard compacto area="academia" figura={<Figura nome="cronometro" lado={36} />} titulo="Simulado" detalhe="Com tempo" style={{ flex: 1 }} onPress={() => setSimulado(true)} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <ActionCard compacto area="musica" icone="sliders" titulo="Matemática" detalhe="Tipos e nível" style={{ flex: 1 }} onPress={() => nav.ir({ nome: 'matematica' })} />
-          <ActionCard compacto area="ely" icone="repeat" titulo="Refazer erros" detalhe={erros ? `${erros} no caderno` : 'Nenhum ainda'} style={{ flex: 1 }} onPress={() => nav.comecar({ tipo: 'erros' }, 'Refazer erros')} />
+          <ActionCard compacto area="musica" figura={<Figura nome="calculadora" lado={36} />} titulo="Matemática" detalhe="Tipos e nível" style={{ flex: 1 }} onPress={() => nav.ir({ nome: 'matematica' })} />
+          <ActionCard compacto area="ely" figura={<Figura nome="refazer" lado={36} />} titulo="Refazer erros" detalhe={erros ? `${erros} no caderno` : 'Nenhum ainda'} style={{ flex: 1 }} onPress={() => nav.comecar({ tipo: 'erros' }, 'Refazer erros')} />
         </View>
       </View>
 

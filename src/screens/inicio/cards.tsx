@@ -365,7 +365,7 @@ function Listas({ listas: doPc, pairing, recarregar }: { listas: ListaPc[] | nul
           <Text variant="label">{l.nome} <Text variant="caption" color={palette.textMuted}>· {l.itens.filter(i => !i.feito).length} pendente(s)</Text></Text>
           {[...l.itens].sort((a, b) => Number(a.feito) - Number(b.feito)).slice(0, 10).map(i => (
             <View key={i.id} style={styles.linhaSaude}>
-              <Pressable hitSlop={6} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.toggle', { listaId: l.id, itemId: i.id, feito: !i.feito }))}>
+              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.feito }} accessibilityLabel={i.texto} hitSlop={6} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.toggle', { listaId: l.id, itemId: i.id, feito: !i.feito }))}>
                 <Feather name={i.feito ? 'check-square' : 'square'} size={18} color={i.feito ? palette.success : palette.textMuted} />
               </Pressable>
               <Text variant="body" style={{ flex: 1, textDecorationLine: i.feito ? 'line-through' : 'none', opacity: i.feito ? 0.55 : 1 }}>{i.texto}</Text>
