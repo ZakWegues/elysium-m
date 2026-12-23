@@ -30,6 +30,7 @@ import type { ModeloPlano } from '../lib/rpc';
 import { atrasada, quandoTarefa } from '../lib/tarefasUi';
 import { useAcademia } from '../lib/academiaLocal';
 import { ehHoje, iconeDoNotado, prazosDoDia, TIPOS_DE_PLANO } from '../lib/hojeNova';
+import { Desenho } from '../components/Desenho';
 
 /**
  * Hoje (repaginada em 01/12). O dono: "tem coisa que não faz sentido — bolota no canto, textão,
@@ -306,7 +307,9 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                 {habitos.map((h) => (
                   <Pressable key={h.id} onPress={() => void marcarHabito(h)} accessibilityRole="checkbox" accessibilityState={{ checked: h.feitoHoje }}
                     style={[styles.habito, { borderColor: h.feitoHoje ? palette.primary : palette.border, backgroundColor: h.feitoHoje ? palette.primarySoft : 'transparent' }]}>
-                    <Text variant="label" color={h.feitoHoje ? palette.primary : palette.text}>{h.icone && !/^[a-z0-9-]+$/i.test(h.icone) ? `${h.icone} ` : ''}{h.nome}{h.sequencia > 1 ? ` · ${h.sequencia}🔥` : ''}</Text>
+                    {h.icone && !/^[a-z0-9-]+$/i.test(h.icone) ? <Desenho emoji={h.icone} lado={22} /> : null}
+                    <Text variant="label" color={h.feitoHoje ? palette.primary : palette.text}>{h.nome}</Text>
+                    {h.sequencia > 1 ? <><Desenho emoji="🔥" lado={18} /><Text variant="label" color={h.feitoHoje ? palette.primary : palette.text}>{h.sequencia}</Text></> : null}
                   </Pressable>
                 ))}
               </View>
@@ -329,7 +332,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
               return (
                 <Pressable key={p.id} onPress={() => setPlanoAberto(p)} accessibilityRole="button"
                   style={({ pressed }) => [styles.plano, { borderColor: palette.border, backgroundColor: palette.surface, borderRadius: tokens.radii.lg, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-                  <Text style={{ fontSize: 26 }}>{p.emoji}</Text>
+                  <Desenho emoji={p.emoji} lado={42} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <View style={styles.linha}>
                       <Text variant="subheading" numberOfLines={1} style={{ flex: 1 }}>{p.titulo}</Text>
@@ -339,7 +342,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                       <View style={[styles.barra, { width: `${Math.round(fr * 100)}%`, backgroundColor: palette.primary }]} />
                     </View>
                     <Text variant="caption" color={palette.textMuted} numberOfLines={1}>
-                      {p.pendente ? 'Fichas a caminho…' : prox ? `Próximo: ${prox.titulo}` : 'Completo 🎉'}{p.lembrete ? ` · 🔔 ${p.lembrete.hora}` : ''}
+                      {p.pendente ? 'Fichas a caminho…' : prox ? `Próximo: ${prox.titulo}` : 'Completo'}{p.lembrete ? ` · às ${p.lembrete.hora}` : ''}
                     </Text>
                     {total ? <Text variant="caption" color={palette.primary} numberOfLines={1}>{total}</Text> : null}
                     {p.local ? <Text variant="caption" color={palette.textMuted} numberOfLines={1}>☁︎ Sobe quando o PC voltar</Text> : null}
@@ -436,7 +439,8 @@ function NovoPlano({ pairing, aoCriar, aoCriarLocal }: { pairing: Pairing; aoCri
           return (
             <Pressable key={t.id} onPress={() => setTipo(t.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
               style={[styles.habito, { borderColor: on ? palette.primary : palette.border, backgroundColor: on ? palette.primarySoft : 'transparent' }]}>
-              <Text variant="label" color={on ? palette.primary : palette.text}>{t.emoji} {t.rotulo}</Text>
+              <Desenho emoji={t.emoji} lado={22} />
+              <Text variant="label" color={on ? palette.primary : palette.text}>{t.rotulo}</Text>
             </Pressable>
           );
         })}
@@ -473,7 +477,7 @@ const styles = StyleSheet.create({
   check: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5 },
   // 21/12: subgrupo do "Para hoje" — abaixo do título da seção (overline), sem competir com ele.
   sub: { paddingTop: 6 },
-  habito: { paddingHorizontal: 12, minHeight: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  habito: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, minHeight: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   plano: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: StyleSheet.hairlineWidth },
   trilho: { height: 4, borderRadius: 2, overflow: 'hidden' },
   barra: { height: 4, borderRadius: 2 },

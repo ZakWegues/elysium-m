@@ -16,6 +16,7 @@ import { haptica } from '../lib/haptica';
 import { useTheme } from '../theme';
 import { GlassModal, SobreposicaoContext, Text, Button } from '../components/ui';
 import { useAbaAtiva } from '../components/AbaViva';
+import { Desenho } from '../components/Desenho';
 
 /**
  * 01/12 — um plano aberto: as fichas ("Filmes do Tim Burton" → cada filme com ano, gênero, nota,
@@ -174,7 +175,8 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
         <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Voltar" style={styles.icone}>
           <Feather name="arrow-left" size={22} color={palette.text} />
         </Pressable>
-        <Text variant="heading" numberOfLines={1} style={{ flex: 1 }}>{p.emoji} {p.titulo}</Text>
+        <Desenho emoji={p.emoji} lado={32} />
+        <Text variant="heading" numberOfLines={1} style={{ flex: 1 }}>{p.titulo}</Text>
         <Pressable onPress={() => void apagar()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Apagar o plano" style={styles.icone}>
           <Feather name="trash-2" size={19} color={palette.textMuted} />
         </Pressable>
@@ -184,7 +186,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
         {p.descricao ? <Text variant="caption" color={palette.textMuted}>{p.descricao}</Text> : null}
         <View style={{ gap: 6 }}>
           <View style={styles.linha}>
-            <Text variant="label" style={{ flex: 1 }}>{feitos} de {total}{total && feitos === total ? ' · completo 🎉' : ''}</Text>
+            <Text variant="label" style={{ flex: 1 }}>{feitos} de {total}{total && feitos === total ? ' · completo' : ''}</Text>
             <Pressable onPress={() => setEscolhendoModelo(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Modelo: ${ROTULO_MODELO[modelo]}. Toque para trocar`} style={[styles.pilula, { borderColor: palette.border }]}>
               <Feather name={ICONE_MODELO[modelo] as 'layers'} size={13} color={palette.textMuted} />
               <Text variant="caption" color={palette.textMuted}>{ROTULO_MODELO[modelo]}</Text>
