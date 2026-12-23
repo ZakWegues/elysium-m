@@ -68,7 +68,7 @@ class NotificacoesModule : Module() {
 
     // ── 07/12: a Hyper Island (Ilha.kt) ──────────────────────────────────────
     Events("onIlhaAcao")
-    OnCreate { Ilha.aoAcao = { id, chave -> sendEvent("onIlhaAcao", mapOf("id" to id, "chave" to chave)) } }
+    OnCreate { Escuta.religar(contexto); Ilha.aoAcao = { id, chave -> sendEvent("onIlhaAcao", mapOf("id" to id, "chave" to chave)) } }
     OnDestroy { Ilha.aoAcao = null }
 
     Function("ilhaMostrar") { dados: Map<String, Any?> -> Ilha.mostrar(contexto, Ilha.Dados.de(dados)) }

@@ -1,12 +1,15 @@
 package expo.modules.notificacoes
 
 import android.content.BroadcastReceiver
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -76,18 +79,28 @@ internal object Midia {
     val st = mc.playbackState
     var tocando = st?.state == PlaybackState.STATE_PLAYING || st?.state in TRANSICAO
     var posicao = posicaoAgora(st)
-    // O aviso do próprio Spotify ("Transmissão do status do dispositivo") é o mais novo: se ele
-    // chegou depois da sessão e fala de outra faixa, o nome e o tempo vêm dele (a capa, da sessão).
+    // O aviso do próprio Spotify ("Transmissão do status do dispositivo") só troca o nome quando a
+    // FAIXA dele chegou depois da faixa da sessão. 22/12: antes valia a hora de qualquer aviso; o
+    // "começou a tocar" vinha com o nome da música anterior e ela ficava no widget até pausar.
     val a = aviso
-    if (a != null && mc.packageName in SPOTIFY && a.titulo.isNotBlank() && a.em >= (st?.lastPositionUpdateTime ?: 0L) && a.titulo != titulo) {
+    if (a != null && mc.packageName in SPOTIFY && a.titulo.isNotBlank() && a.faixaEm > faixaDaSessaoEm && a.titulo != titulo) {
       titulo = a.titulo; artista = a.artista; album = a.album
       if (a.duracaoMs > 0) duracao = a.duracaoMs
-      tocando = a.tocando
-      posicao = a.posicaoMs + if (a.tocando) SystemClock.elapsedRealtime() - a.em else 0L
+      if (a.em >= (st?.lastPositionUpdateTime ?: 0L)) {
+        tocando = a.tocando
+        posicao = a.posicaoMs + if (a.tocando) SystemClock.elapsedRealtime() - a.em else 0L
+      }
     }
     if (titulo.isBlank()) return null
     val bruta = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
     return Faixa(titulo.take(120), artista.take(120), album.take(120), nomeDoApp(c, mc.packageName), mc.packageName, tocando, bruta?.let(::legivel), duracao.coerceAtLeast(0), posicao.coerceIn(0, if (duracao > 0) duracao else Long.MAX_VALUE))
+  }
+
+  /** Tocando (ou carregando) mas ainda sem o nome da faixa: ela chega já, não é hora de perguntar ao PC. */
+  fun comecando(c: Context): Boolean {
+    val mc = escolhida(c) ?: return false
+    val s = mc.playbackState?.state
+    return mc.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() && (s == PlaybackState.STATE_PLAYING || s in TRANSICAO)
   }
 
   /** A posição de agora: a última informada + o tempo que passou × a velocidade. */
@@ -99,8 +112,10 @@ internal object Midia {
 
   // ── o aviso do Spotify (Configurações → "Transmissão do status do dispositivo") ──────
 
-  private class Aviso(val titulo: String, val artista: String, val album: String, val duracaoMs: Long, val posicaoMs: Long, val tocando: Boolean, val em: Long)
+  private class Aviso(val titulo: String, val artista: String, val album: String, val duracaoMs: Long, val posicaoMs: Long, val tocando: Boolean, val em: Long, val faixaEm: Long)
   @Volatile private var aviso: Aviso? = null
+  /** Quando a sessão disse a faixa dela pela última vez. */
+  @Volatile private var faixaDaSessaoEm = 0L
   private var receptor: BroadcastReceiver? = null
 
   private fun ouvirSpotify(c: Context) {
@@ -112,10 +127,10 @@ internal object Midia {
         aviso = when (i.action) {
           "com.spotify.music.metadatachanged" -> Aviso(
             i.getStringExtra("track").orEmpty(), i.getStringExtra("artist").orEmpty(), i.getStringExtra("album").orEmpty(),
-            i.getIntExtra("length", 0).toLong(), i.getIntExtra("playbackPosition", 0).toLong(), i.getBooleanExtra("playing", antes?.tocando ?: true), agora,
+            i.getIntExtra("length", 0).toLong(), i.getIntExtra("playbackPosition", 0).toLong(), i.getBooleanExtra("playing", antes?.tocando ?: true), agora, agora,
           )
           "com.spotify.music.playbackstatechanged" -> antes?.let {
-            Aviso(it.titulo, it.artista, it.album, it.duracaoMs, i.getIntExtra("playbackPosition", it.posicaoMs.toInt()).toLong(), i.getBooleanExtra("playing", it.tocando), agora)
+            Aviso(it.titulo, it.artista, it.album, it.duracaoMs, i.getIntExtra("playbackPosition", it.posicaoMs.toInt()).toLong(), i.getBooleanExtra("playing", it.tocando), agora, it.faixaEm)
           } ?: antes
           else -> antes
         }
@@ -225,7 +240,8 @@ internal object Midia {
 
   // ── o widget acompanha a música ──────────────────────────────────────────
 
-  private val redesenhar = Runnable { ultimoContexto?.let { MusicaWidget.atualizar(it) } }
+  @Volatile private var marcado = false
+  private val redesenhar = Runnable { marcado = false; ultimoContexto?.let { MusicaWidget.atualizar(it) } }
   private val redesenharDeNovo = Runnable { ultimoContexto?.let { MusicaWidget.atualizar(it) } }
   private val redesenharPorFim = Runnable { ultimoContexto?.let { MusicaWidget.atualizar(it) } }
   @Volatile private var ultimoContexto: Context? = null
@@ -237,8 +253,9 @@ internal object Midia {
    */
   fun avisarWidget(c: Context) {
     ultimoContexto = c.applicationContext
-    principal.removeCallbacks(redesenhar); principal.removeCallbacks(redesenharDeNovo); principal.removeCallbacks(redesenharPorFim)
-    principal.postDelayed(redesenhar, 250)
+    // 22/12: o primeiro redesenho não é adiado pelos avisos seguintes (no começo da música vêm vários).
+    if (!marcado) { marcado = true; principal.postDelayed(redesenhar, 120) }
+    principal.removeCallbacks(redesenharDeNovo); principal.removeCallbacks(redesenharPorFim)
     principal.postDelayed(redesenharDeNovo, 1500)
     principal.postDelayed(redesenharPorFim, 4000)
   }
@@ -246,19 +263,75 @@ internal object Midia {
   private fun acompanhar(c: Context, controles: List<MediaController>) {
     for ((mc, cb) in callbacks) runCatching { mc.unregisterCallback(cb) }
     callbacks.clear()
-    for (mc in controles) {
+    for (mc in controles.filter { it.packageName in SPOTIFY }) {
       val cb = object : MediaController.Callback() {
-        override fun onMetadataChanged(metadata: MediaMetadata?) = avisarWidget(c)
+        override fun onMetadataChanged(metadata: MediaMetadata?) { faixaDaSessaoEm = SystemClock.elapsedRealtime(); avisarWidget(c) }
         override fun onPlaybackStateChanged(state: PlaybackState?) = avisarWidget(c)
+        override fun onSessionDestroyed() = conferir(c)
       }
       runCatching { mc.registerCallback(cb, principal); callbacks[mc] = cb }
     }
+    vista = retrato(controles)
     avisarWidget(c)
   }
 
-  fun ligar(c: Context) {
-    if (ouvindo != null) return
+  // ── o reforço (22/12, "detectar na hora e estar sempre pronto") ─────────────────────
+
+  /** O que o Spotify mostrava na última conferida: sessão, estado e faixa. */
+  private var vista = ""
+  private fun retrato(l: List<MediaController>) = l.filter { it.packageName in SPOTIFY }.joinToString("|") {
+    "${it.sessionToken.hashCode()}:${it.playbackState?.state}:${it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)}"
+  }
+
+  /** Relê as sessões; se algo mudou sem aviso, volta a acompanhar e redesenha. */
+  private fun conferir(c: Context) {
+    val l = sessoes(c)
+    if (retrato(l) != vista) acompanhar(c, l)
+  }
+
+  /** Qualquer som que começa ou para no aparelho faz conferir o Spotify, mesmo sem aviso da sessão. */
+  private var som: AudioManager.AudioPlaybackCallback? = null
+  private fun ouvirSom(c: Context) {
+    if (som != null) return
+    val confere = Runnable { conferir(c) }
+    val cb = object : AudioManager.AudioPlaybackCallback() {
+      override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+        principal.removeCallbacks(confere)
+        principal.postDelayed(confere, 300)
+      }
+    }
+    runCatching { (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).registerAudioPlaybackCallback(cb, principal); som = cb }
+  }
+
+  /** Desbloqueou: a música se confere na hora e o clima se renova se a leitura passou de 20 min. */
+  private var desbloqueio: BroadcastReceiver? = null
+  private var climaEm = 0L
+  private fun ouvirDesbloqueio(c: Context) {
+    if (desbloqueio != null) return
+    val r = object : BroadcastReceiver() {
+      override fun onReceive(ctx: Context, i: Intent) {
+        MusicaWidget.atualizar(c)
+        val agora = SystemClock.elapsedRealtime()
+        if (climaEm == 0L || agora - climaEm > 20 * 60_000) { climaEm = agora; renovarClima(c) }
+      }
+    }
+    val f = IntentFilter(Intent.ACTION_USER_PRESENT)
     runCatching {
+      if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED) else c.registerReceiver(r, f)
+      desbloqueio = r
+    }
+  }
+
+  /** O widget de clima é do app (JS): pede a ele a atualização que o Android só daria de hora em hora. */
+  private fun renovarClima(c: Context) {
+    val alvo = ComponentName(c.packageName, "${c.packageName}.widget.Clima")
+    val ids = runCatching { AppWidgetManager.getInstance(c).getAppWidgetIds(alvo) }.getOrNull() ?: return
+    if (ids.isEmpty()) return
+    runCatching { c.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(alvo).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)) }
+  }
+
+  fun ligar(c: Context) {
+    if (ouvindo == null) runCatching {
       val msm = c.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
       val l = MediaSessionManager.OnActiveSessionsChangedListener { lista -> acompanhar(c, lista ?: emptyList()) }
       msm.addOnActiveSessionsChangedListener(l, ComponentName(c, Escuta::class.java), principal)
@@ -266,14 +339,19 @@ internal object Midia {
       acompanhar(c, sessoes(c))
     }
     ouvirSpotify(c)
+    ouvirSom(c)
+    ouvirDesbloqueio(c)
   }
 
   fun desligar(c: Context) {
-    val l = ouvindo ?: return
-    runCatching { (c.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager).removeOnActiveSessionsChangedListener(l) }
+    ouvindo?.let { l -> runCatching { (c.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager).removeOnActiveSessionsChangedListener(l) } }
     ouvindo = null
     for ((mc, cb) in callbacks) runCatching { mc.unregisterCallback(cb) }
     callbacks.clear()
     pararDeOuvirSpotify(c)
+    som?.let { runCatching { (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).unregisterAudioPlaybackCallback(it) } }
+    som = null
+    desbloqueio?.let { runCatching { c.unregisterReceiver(it) } }
+    desbloqueio = null
   }
 }

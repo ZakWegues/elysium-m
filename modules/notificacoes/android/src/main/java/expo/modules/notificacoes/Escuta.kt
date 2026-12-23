@@ -2,6 +2,8 @@ package expo.modules.notificacoes
 
 import android.app.Notification
 import android.app.RemoteInput
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
@@ -15,7 +17,7 @@ import org.json.JSONObject
  */
 class Escuta : NotificationListenerService() {
   override fun onListenerConnected() { atual = this; Guarda.enviar(this); Midia.ligar(this) }
-  override fun onListenerDisconnected() { if (atual === this) atual = null; Midia.desligar(this) }
+  override fun onListenerDisconnected() { if (atual === this) atual = null; Midia.desligar(this); religar(this) }
   override fun onDestroy() { if (atual === this) atual = null; Midia.desligar(this); super.onDestroy() }
 
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -102,6 +104,11 @@ class Escuta : NotificationListenerService() {
 
   companion object {
     @Volatile var atual: Escuta? = null
+
+    /** O Android derruba a escuta às vezes: pede para ligar de novo (sem a permissão, não faz nada). */
+    fun religar(c: Context) {
+      if (atual == null) runCatching { requestRebind(ComponentName(c, Escuta::class.java)) }
+    }
     private val IGNORADAS = setOf(
       Notification.CATEGORY_TRANSPORT, Notification.CATEGORY_PROGRESS, Notification.CATEGORY_SERVICE,
       Notification.CATEGORY_SYSTEM, Notification.CATEGORY_NAVIGATION, Notification.CATEGORY_STATUS, Notification.CATEGORY_ALARM,

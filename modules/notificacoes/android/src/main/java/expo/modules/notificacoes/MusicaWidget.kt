@@ -28,6 +28,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * O widget de música nativo (01/12; refeito em 02/12). O dono: "só identifica que troquei a música
@@ -55,22 +56,46 @@ class MusicaWidget : AppWidgetProvider() {
     @Volatile private var capaDoPc: Pair<String, Bitmap?>? = null
     @Volatile private var contextoDoRelogio: Context? = null
 
-    /** Redesenha todos os widgets de música (fora da linha principal). */
-    fun atualizar(c: Context) {
+    /** Redesenha todos os widgets de música (fora da linha principal). `fim` avisa que o desenho saiu. */
+    fun atualizar(c: Context, fim: (() -> Unit)? = null) {
       val app = c.applicationContext
-      fio.execute { runCatching { desenharTodos(app) } }
+      fio.execute { try { runCatching { desenharTodos(app) } } finally { fim?.invoke() } }
     }
+
+    // 22/12: a pergunta ao PC anda numa linha própria. Antes ela segurava a fila do desenho (com o PC
+    // desligado, até dezenas de segundos) e a música que começou no celular só aparecia depois.
+    private val rede = Executors.newSingleThreadExecutor()
+    private val perguntando = AtomicBoolean(false)
+    @Volatile private var noPc: Tocando? = null
+    @Volatile private var noPcEm = 0L
 
     private fun desenharTodos(c: Context) {
       val am = AppWidgetManager.getInstance(c)
       val ids = am.getAppWidgetIds(ComponentName(c, MusicaWidget::class.java))
       if (ids.isEmpty()) { pararRelogio(); return }
-      // A escuta de notificações caiu (o Android derruba às vezes): pede para religar.
-      if (Escuta.atual == null) runCatching { android.service.notification.NotificationListenerService.requestRebind(ComponentName(c, Escuta::class.java)) }
-      val agora = Midia.faixa(c)?.let { Tocando(it.titulo, it.artista, it.album, it.tocando, it.arte, "celular", it.duracaoMs, it.posicaoMs) } ?: doPc(c)
-      val prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-      for (id in ids) runCatching { am.updateAppWidget(id, desenhar(c, id, am.getAppWidgetOptions(id), agora, prefs)) }
+      Escuta.religar(c)
+      val aqui = Midia.faixa(c)?.let { Tocando(it.titulo, it.artista, it.album, it.tocando, it.arte, "celular", it.duracaoMs, it.posicaoMs) }
+      // A faixa está chegando: os próximos avisos desenham, e o que está no widget fica até lá.
+      if (aqui == null && Midia.comecando(c)) return
+      val idade = SystemClock.elapsedRealtime() - noPcEm
+      val la = noPc?.takeIf { idade < 45_000 }?.let { if (it.tocando) it.copy(posicaoMs = it.posicaoMs + idade) else it }
+      // Quem está tocando vale mais; parado nos dois, o celular.
+      val agora = if (aqui?.tocando != true && la?.tocando == true) la else aqui ?: la
+      val vaiPerguntar = aqui?.tocando != true && (noPcEm == 0L || idade > 10_000)
+      if (agora != null || !vaiPerguntar) {
+        val prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        for (id in ids) runCatching { am.updateAppWidget(id, desenhar(c, id, am.getAppWidgetOptions(id), agora, prefs)) }
+      }
+      if (vaiPerguntar) perguntarAoPc(c)
       if (agora?.tocando == true) ligarRelogio(c) else pararRelogio()
+    }
+
+    private fun perguntarAoPc(c: Context) {
+      if (!perguntando.compareAndSet(false, true)) return
+      rede.execute {
+        try { noPc = runCatching { doPc(c) }.getOrNull(); noPcEm = SystemClock.elapsedRealtime() } finally { perguntando.set(false) }
+        atualizar(c)
+      }
     }
 
     private data class Tocando(
@@ -194,7 +219,9 @@ class MusicaWidget : AppWidgetProvider() {
 
     /** Só a barra e o tempo (atualização parcial), sem redesenhar o resto. */
     private fun acertarBarra(c: Context) {
-      val f = Midia.faixa(c) ?: return
+      // Tocando no PC: pergunta de novo a cada meio minuto, com a tela ligada.
+      val f = Midia.faixa(c)?.takeIf { it.tocando || noPc?.tocando != true }
+      if (f == null) { if (noPc?.tocando != true || SystemClock.elapsedRealtime() - noPcEm > 25_000) atualizar(c); return }
       if (!f.tocando) { atualizar(c); return }
       val am = AppWidgetManager.getInstance(c)
       val t = Tocando(f.titulo, f.artista, f.album, true, null, "celular", f.duracaoMs, f.posicaoMs)
@@ -326,7 +353,11 @@ class MusicaWidget : AppWidgetProvider() {
     }.getOrNull()
   }
 
-  override fun onUpdate(c: Context, am: AppWidgetManager, ids: IntArray) = atualizar(c)
+  /** O Android espera o desenho sair (sem isso ele podia encerrar o app no meio). */
+  override fun onUpdate(c: Context, am: AppWidgetManager, ids: IntArray) {
+    val fim: PendingResult? = goAsync()
+    atualizar(c) { fim?.finish() }
+  }
 
   override fun onAppWidgetOptionsChanged(c: Context, am: AppWidgetManager, id: Int, novas: Bundle) = atualizar(c)
 
@@ -344,7 +375,7 @@ class MusicaWidget : AppWidgetProvider() {
     val fim = goAsync()
     fio.execute {
       try { rpc(app, "media.control", JSONObject().put("operation", op)) } finally { fim.finish() }
-      principal.postDelayed({ atualizar(app) }, 1200)
+      principal.postDelayed({ noPcEm = 0L; atualizar(app) }, 1200)
     }
   }
 }
