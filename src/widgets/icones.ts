@@ -6,11 +6,6 @@
 
 const svg = (corpo: string, tam = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${tam}" height="${tam}" viewBox="0 0 24 24">${corpo}</svg>`;
 
-/** 02/12: a seta "›" dos widgets que abrem uma página do app (o mesmo cartão com seta da Hoje). */
-export function iconeSeta(cor: string): string {
-  return svg(`<path d="M9.5 6.5 15 12l-5.5 5.5" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`);
-}
-
 export type CondicaoTempo = 'sol' | 'noite' | 'nublado' | 'chuva' | 'tempestade' | 'neve' | 'neblina';
 
 /** O ícone do dashboard (sun, cloud, droplet, zap…) + a descrição + a hora viram uma condição. Pura. */
@@ -96,4 +91,24 @@ export function paletaViva(cores: (string | null | undefined)[] | null | undefin
     brilho: [clara(base[1] ?? p), clara(base[2] ?? p)],
     acento: hsvParaHex({ h: p.h, s: Math.min(0.5, Math.max(0.25, p.s)), v: 1 }),
   };
+}
+
+/** 23/12: os desenhos dos botões (antes eram emojis, cada celular com a sua cara). */
+const DESENHOS = {
+  cadeado: '<rect x="4" y="10.5" width="16" height="10.5" rx="3" fill="C"/><path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" fill="none" stroke="C" stroke-width="2.4"/>',
+  camera: '<path d="M4 7h3.2L9 4.5h6L16.8 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="C"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="#000000" stroke-opacity="0.5" stroke-width="2"/>',
+  tocar: '<path d="M3 5.500v13a1 1 0 0 0 1.5.9l9.5-6.500a1 1 0 0 0 0-1.700L4.5 4.600A1 1 0 0 0 3 5.500z" fill="C"/><rect x="16" y="4.5" width="2.6" height="15" rx="1.3" fill="C"/><rect x="20" y="4.5" width="2.6" height="15" rx="1.3" fill="C"/>',
+  mudo: '<path d="M3 9.500v5a1 1 0 0 0 1 1h3l4.5 3.800a1 1 0 0 0 1.5-.8v-13a1 1 0 0 0-1.5-.8L7 8.500H4a1 1 0 0 0-1 1z" fill="C"/><path d="M16.5 9.500l5 5M21.5 9.500l-5 5" stroke="C" stroke-width="2.3" stroke-linecap="round"/>',
+  lupa: '<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="C" stroke-width="2.5"/><path d="M15.5 15.500L21 21" stroke="C" stroke-width="2.8" stroke-linecap="round"/>',
+  feito: '<path d="M4.5 12.500l5 5 10-11" fill="none" stroke="C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>',
+} as const;
+export type Desenho = keyof typeof DESENHOS;
+export const desenho = (d: Desenho, cor: string): string => `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">${DESENHOS[d].replace(/"C"/g, `"${cor}"`)}</svg>`;
+
+/** O anel de 0 a 100, começando no alto. Arco desenhado: o Android não lê o traço pontilhado do mesmo jeito. */
+export function anelSvg(v: number, trilho: string, cores: readonly [string, string]): string {
+  const r = 42, x = Math.min(99.99, Math.max(0, v)) / 100, a = x * 2 * Math.PI;
+  const m = /^(#[0-9a-f]{6})([0-9a-f]{2})$/i.exec(trilho);
+  const arco = x > 0 ? `<path d="M50 ${50 - r}A${r} ${r} 0 ${x > 0.5 ? 1 : 0} 1 ${(50 + r * Math.sin(a)).toFixed(2)} ${(50 - r * Math.cos(a)).toFixed(2)}" fill="none" stroke="url(#an)" stroke-width="11" stroke-linecap="round"/>` : '';
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="an" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset="0" stop-color="${cores[0]}"/><stop offset="1" stop-color="${cores[1]}"/></linearGradient></defs><circle cx="50" cy="50" r="${r}" fill="none" stroke="${m ? m[1] : trilho}" stroke-opacity="${m ? (parseInt(m[2]!, 16) / 255).toFixed(2) : 1}" stroke-width="11"/>${arco}</svg>`;
 }
