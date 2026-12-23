@@ -36,9 +36,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * se eu pausar e despausar; o texto não fica num carrosselzinho; não tem animaçãozinha nenhuma".
  *
  * 23/12 ("mediano para baixo"): a capa enche o widget e se desfaz na cor dela, com botões cheios.
- * Quatro tamanhos, cada um com o seu layout (escolhido pelo tamanho que o launcher informa):
+ * Cinco tamanhos, cada um com o seu layout (escolhido pelo tamanho que o launcher informa):
  *  - 2×1 (`elysium_musica`): a capa atrás, nome ↔ artista e play;
- *  - 4×1 (`elysium_musica_largo`): capa à esquerda, barra, play e próxima;
+ *  - 3×1 (`elysium_musica_medio`) e 4×1 (`elysium_musica_largo`): capa à esquerda, barra e os três botões;
  *  - 2×2 (`elysium_musica_quadrado`): capa em cima, nome, artista, barra e os três botões;
  *  - 4×2 (`elysium_musica_grande`): capa à esquerda, com o tempo.
  * O texto encolhe para caber inteiro; sem capa, um disco.
@@ -109,6 +109,7 @@ class MusicaWidget : AppWidgetProvider() {
     /** `capa`: até onde ela vai (do alto no quadrado, da esquerda nos deitados; 1 = o widget inteiro). */
     private enum class Tamanho(val layout: Int, val capa: Float, val emPe: Boolean, val gira: Boolean, val temBarra: Boolean, val temTempo: Boolean) {
       PEQUENO(R.layout.elysium_musica, 1f, false, true, false, false),
+      MEDIO(R.layout.elysium_musica_medio, 0.34f, false, true, true, false),
       LARGO(R.layout.elysium_musica_largo, 0.34f, false, true, true, false),
       QUADRADO(R.layout.elysium_musica_quadrado, 0.66f, true, false, true, false),
       GRANDE(R.layout.elysium_musica_grande, 0.56f, false, false, true, true),
@@ -117,7 +118,8 @@ class MusicaWidget : AppWidgetProvider() {
     private fun tamanho(largDp: Int, altDp: Int) = when {
       altDp >= 145 && largDp >= 220 -> Tamanho.GRANDE
       altDp >= 128 && largDp < 220 -> Tamanho.QUADRADO
-      largDp >= 220 -> Tamanho.LARGO
+      largDp >= 285 -> Tamanho.LARGO
+      largDp >= 200 -> Tamanho.MEDIO
       else -> Tamanho.PEQUENO
     }
 
@@ -176,10 +178,10 @@ class MusicaWidget : AppWidgetProvider() {
       if (tam != Tamanho.PEQUENO) {
         val vis = if (t != null) View.VISIBLE else View.GONE
         rv.setViewVisibility(R.id.em_prox, vis)
-        if (t != null) rv.setOnClickPendingIntent(R.id.em_prox, botao(c, "skip", t.fonte, 3))
-        if (tam != Tamanho.LARGO) {
-          rv.setViewVisibility(R.id.em_ant, vis)
-          if (t != null) rv.setOnClickPendingIntent(R.id.em_ant, botao(c, "previous", t.fonte, 2))
+        rv.setViewVisibility(R.id.em_ant, vis)
+        if (t != null) {
+          rv.setOnClickPendingIntent(R.id.em_prox, botao(c, "skip", t.fonte, 3))
+          rv.setOnClickPendingIntent(R.id.em_ant, botao(c, "previous", t.fonte, 2))
         }
       }
       return rv

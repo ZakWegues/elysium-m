@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 23/12: widget de música 3×1 (o 4×1 mais apertado): a capa à esquerda, o nome, a barra e os três botões (ver MusicaWidget.kt). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/em_raiz" android:layout_width="match_parent" android:layout_height="match_parent">
+    <!-- O fundo inteiro é a capa desfeita na cor dela (desenhado no MusicaWidget.kt); os dois lados cruzam na troca. -->
+    <ViewFlipper android:id="@+id/em_capas" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@drawable/elysium_musica_fundo"
+        android:inAnimation="@anim/elysium_capa_entra" android:outAnimation="@anim/elysium_capa_sai" android:contentDescription="Abrir o player">
+        <ImageView android:id="@+id/em_capa_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/em_capa_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    </ViewFlipper>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical"
+        android:orientation="horizontal" android:paddingEnd="6dp" android:weightSum="100">
+        <TextView android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="30" />
+        <LinearLayout android:id="@+id/em_texto" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="70"
+            android:layout_marginEnd="4dp" android:orientation="vertical">
+            <ViewFlipper android:id="@+id/em_textos" android:layout_width="match_parent" android:layout_height="38dp"
+                android:autoStart="true" android:flipInterval="3500" android:measureAllChildren="true"
+                android:inAnimation="@anim/elysium_entra" android:outAnimation="@anim/elysium_sai">
+                <TextView android:id="@+id/em_titulo" android:layout_width="match_parent" android:layout_height="38dp" android:gravity="center_vertical|start"
+                android:maxLines="2" android:ellipsize="end" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="16sp"
+                android:textColor="#FFFFFF" android:textStyle="bold" />
+                <TextView android:id="@+id/em_artista" android:layout_width="match_parent" android:layout_height="38dp" android:gravity="center_vertical|start"
+                android:maxLines="2" android:ellipsize="end" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="15sp"
+                android:textColor="#E6FFFFFF" />
+            </ViewFlipper>
+            <ProgressBar android:id="@+id/em_barra" style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent" android:layout_height="5dp" android:layout_marginTop="5dp"
+                android:max="1000" android:progress="0" android:progressDrawable="@drawable/elysium_musica_barra" />
+        </LinearLayout>
+        <ImageView android:id="@+id/em_ant" android:layout_width="34dp" android:layout_height="44dp"
+                android:contentDescription="Anterior" android:paddingTop="8dp" android:paddingBottom="8dp" android:scaleType="fitCenter" android:src="@drawable/elysium_m_ant" />
+        <ImageView android:id="@+id/em_play" android:layout_width="44dp" android:layout_height="42dp" android:background="@drawable/elysium_pilula"
+                android:contentDescription="Tocar ou pausar" android:paddingTop="11dp" android:paddingBottom="11dp" android:scaleType="fitCenter" android:src="@drawable/elysium_m_play" />
+        <ImageView android:id="@+id/em_prox" android:layout_width="34dp" android:layout_height="44dp"
+                android:contentDescription="Próxima" android:paddingTop="8dp" android:paddingBottom="8dp" android:scaleType="fitCenter" android:src="@drawable/elysium_m_prox" />
+    </LinearLayout>
+</FrameLayout>

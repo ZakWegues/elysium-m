@@ -184,6 +184,8 @@ internal object Midia {
   fun controlar(c: Context, op: String, tudo: Boolean = false): Boolean {
     val mc = escolhida(c, tudo) ?: return false
     val t = mc.transportControls
+    // 23/12: "ir:<ms>", da barra arrastada no app.
+    if (op.startsWith("ir:")) { t.seekTo((op.drop(3).toLongOrNull() ?: return false).coerceAtLeast(0)); return true }
     when (op) {
       "play" -> { if (mc.playbackState?.state == PlaybackState.STATE_PLAYING) t.pause() else t.play() }
       "skip", "next" -> t.skipToNext()
