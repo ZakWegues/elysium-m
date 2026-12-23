@@ -69,6 +69,7 @@ export type RpcMethod =
   | 'celular.chaves'
   | 'cerebro.status'
   | 'system.conexoes'
+  | 'system.conexoes.abrir'
   | 'cerebro.bancada'
   | 'cerebro.medir'
   | 'aoVivo.testar'
@@ -746,6 +747,7 @@ export type RpcResults = {
   'system.saude': { itens: ItemSaude[] };
   /** 23/12: tudo de fora de que a Ely depende. */
   'system.conexoes': { itens: Conexao[] };
+  'system.conexoes.abrir': { message: string };
   /** 14/11: a bolota do PC marca na tela dele ("circula o YouTube no PC"). */
   'bolota.marcar': { marcou: number; fala: string };
   'foco.status': EstadoFoco;

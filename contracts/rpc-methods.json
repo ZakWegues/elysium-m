@@ -1001,6 +1001,10 @@
       "destructive": false
     },
     {
+      "method": "system.conexoes.abrir",
+      "destructive": false
+    },
+    {
       "method": "system.diagnostico",
       "destructive": false
     },
