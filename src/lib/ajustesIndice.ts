@@ -49,6 +49,7 @@ export const ITENS: { secao: SecaoAjustes; nome: string; palavras: string[] }[] 
   { secao: 'conexao', nome: 'Ely sem o PC', palavras: ['so celular', 'offline', 'chaves'] },
   { secao: 'conexao', nome: 'Rodar no fundo', palavras: ['bateria do android', 'minimizado', 'segundo plano'] },
   { secao: 'conexao', nome: 'Endereços do PC', palavras: ['ip', 'tunel', 'tailscale', 'rede'] },
+  { secao: 'sobre', nome: 'Conheça o ELYSIUM', palavras: ['tutorial', 'tour', 'ajuda', 'como usar', 'funcionalidades', 'o que faz'] },
   { secao: 'sobre', nome: 'Versão', palavras: ['atualizar', 'atualizacao', 'ota', 'apk'] },
   { secao: 'sobre', nome: 'Copiar diagnóstico', palavras: ['diagnostico', 'problema', 'log'] },
   { secao: 'perigo', nome: 'Desparear', palavras: ['esquecer este pc', 'desconectar'] },

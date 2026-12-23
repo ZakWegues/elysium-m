@@ -18,7 +18,8 @@ import ClimaScreen from './src/screens/ClimaScreen';
 import AcademiaScreen from './src/screens/AcademiaScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import ConversationsScreen from './src/screens/ConversationsScreen';
-import OnboardingScreen, { CHAVE_ONBOARDING } from './src/screens/OnboardingScreen';
+import { ConhecaElysium } from './src/components/ConhecaElysium';
+import { CHAVE_ONBOARDING, marcarPrimeiraAbertura } from './src/lib/tour';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearPairing, idDoPc, loadPairing, resolveActiveEndpoint, savePairing, trocarPc, Pairing } from './src/lib/pairing';
 import { listMessages } from './src/lib/mailbox';
@@ -338,6 +339,7 @@ function AppInner() {
 
   /** null = ainda não leu; true = mostrar as três telas de boas-vindas. */
   const [onboarding, setOnboarding] = useState<boolean | null>(null);
+  const [tourAberto, setTourAberto] = useState(false);
 
   useEffect(() => {
     Promise.all([loadPairing(), AsyncStorage.getItem(CHAVE_ONBOARDING).catch(() => '1')]).then(([p, visto]) => {
@@ -646,6 +648,7 @@ function AppInner() {
     else if (base === 'clima') setClimaAberto(true);
     else if (base === 'academia') { setScreen('hoje'); setAcademiaAberta(true); }
     else if (base === 'musica') setPlayerOpen(true);
+    else if (base === 'tour') setTourAberto(true);
   }), []);
 
   // 31/10: Voltar do Android — Conversas volta ao Chat, as outras abas voltam à Início e só da
@@ -850,8 +853,10 @@ function AppInner() {
       <AcademiaScreen pairing={pairing} visible={academiaAberta} onClose={() => { setAcademiaAberta(false); void import('./src/lib/hojeOffline').then((m) => m.sincronizarHoje(pairing)).catch(() => {}); }} />
       {telaMandada && pairing ? <TelaMandada pairing={pairing} id={telaMandada} onFechar={() => setTelaMandada(null)} /> : null}
 
-      {/* Boas-vindas, uma vez, depois do primeiro pareamento. Por cima de tudo. */}
-      {onboarding && <OnboardingScreen onDone={() => setOnboarding(false)} />}
+      {/* O tour: uma vez, depois do primeiro pareamento, e sempre no fim dos Ajustes. Por cima de tudo. */}
+      {(onboarding || tourAberto) && (
+        <ConhecaElysium primeira={!!onboarding} onClose={() => { if (onboarding) marcarPrimeiraAbertura(); setOnboarding(false); setTourAberto(false); }} />
+      )}
 
       {/* A gaveta é o ÚLTIMO irmão de propósito: sem o `Modal` nativo, quem a põe por cima
           da barra de abas é a ordem de desenho (mais o zIndex dela). */}

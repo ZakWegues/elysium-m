@@ -15,6 +15,18 @@ export function aoIrPara(f: Ouvinte): () => void {
   return () => { ouvintes.delete(f); };
 }
 
+/** 23/12: deixa a frase escrita no campo do Chat, sem mandar. Guarda se o Chat ainda não abriu. */
+let paraEscrever: string | null = null;
+const escritores = new Set<(texto: string) => void>();
+export function escreverNoChat(texto: string): void {
+  if (escritores.size) escritores.forEach((f) => f(texto)); else paraEscrever = texto;
+}
+export function aoEscreverNoChat(f: (texto: string) => void): () => void {
+  escritores.add(f);
+  if (paraEscrever !== null) { f(paraEscrever); paraEscrever = null; }
+  return () => { escritores.delete(f); };
+}
+
 /** 20/12: o ref de um aviso do PC que leva a uma página: "ir:pc/armazenamento" → "pc/armazenamento". Pura. */
 export function telaDoRef(ref: unknown): string | null {
   const m = typeof ref === 'string' ? /^ir:([a-z]+(?:\/[a-z]+)?)$/.exec(ref) : null;

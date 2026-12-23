@@ -25,6 +25,7 @@ import { callRpc, EstadoHermes, Perfil, PushCategory, PushPrefs } from '../lib/r
 import { pushAvailability, registerForPush } from '../lib/pushNotifications';
 import { errMessage } from '../lib/errors';
 import { erroDe } from '../lib/textos';
+import { irPara } from '../lib/irPara';
 import { buscarAjustes, secaoDe, SECOES, type SecaoAjustes } from '../lib/ajustesIndice';
 import { useTheme, palettes, getPalette, ROTULO_FAMILIA, ROTULO_APARENCIA, FamiliaEscolha, ThemeName } from '../theme';
 import { PAPEIS, type PapelId } from '../theme/fundo';
@@ -123,7 +124,7 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
             <ListGroup>
               {achados.map((a, i) => (
                 <ListRow key={a.nome} titulo={a.nome} valor={SECOES.find((s) => s.id === a.secao)?.titulo} acessorio="seta" divisor={i > 0}
-                  onPress={() => { setBusca(''); setSecao(a.secao); }} />
+                  onPress={() => { setBusca(''); if (a.nome === 'Conheça o ELYSIUM') irPara('tour'); else setSecao(a.secao); }} />
               ))}
             </ListGroup>
           ) : <Text variant="caption" style={{ textAlign: 'center' }}>Nada com "{busca.trim()}".</Text>
@@ -132,6 +133,9 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
             {grupo(['voce', 'ely', 'aparencia', 'avisos'])}
             {grupo(['pc', 'conexao', 'sobre'])}
             {grupo(['perigo'])}
+            <ListGroup>
+              <ListRow icone="compass" area="ely" titulo="Conheça o ELYSIUM" acessorio="seta" onPress={() => irPara('tour')} />
+            </ListGroup>
           </>
         )}
       </View>

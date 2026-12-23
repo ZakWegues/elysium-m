@@ -57,6 +57,8 @@ export const SECOES: SecaoDoManual[] = [
     texto: "Ajustes → Conexão e aparelhos: Tudo que a Ely usa (celular, ponte, Groq, Gemini, OpenRouter, Spotify, clima e Escola: funcionando, parado ou desligado), PCs pareados, Parear outro PC (QR do PC em Ajustes → Celular), Rodar no fundo, Endereços do PC e \"Ely sem o PC\": modo Automático (PC quando ligado, celular quando não), Só celular, Só PC; Buscar chaves do PC (Groq, Gemini, OpenRouter vêm do PC uma vez). Desparear e Esquecer as chaves deste celular moram em Ajustes → Zona de perigo, com confirmação. Sem o PC a Ely do celular conversa, pesquisa na web, lê links, anota lembranças e agenda lembrete, alarme e timer no próprio celular.", tela: "ajustes/pareamento", rotulo: "Conexão e aparelhos" },
   { id: "cel-aj-sobre", titulo: "Celular: Ajustes → Sobre e atualizações", palavras: ["sobre", "versao", "atualizar", "atualizacao", "update", "apk", "ota", "diagnostico", "reiniciar e atualizar", "novidades", "o que mudou"],
     texto: "Ajustes → Sobre e ajuda: versão instalada, Reiniciar e atualizar (pega a atualização pequena, OTA) e Copiar diagnóstico. APK novo: o PC baixa e o app oferece instalar (cartão no Início). Depois de atualizar, um pop-up mostra o que chegou e o que mudou (celular e PC).", tela: "ajustes/sobre", rotulo: "Sobre" },
+  { id: "tour", titulo: "Conheça o ELYSIUM (tour)", palavras: ["tutorial", "tour", "conheca", "o que voce faz", "o que o app faz", "funcionalidades", "diferente", "como usar", "apresentacao"],
+    texto: "Conheça o ELYSIUM: 12 destaques do que ele faz, com exemplo e o botão Experimentar (leva à tela ou deixa a frase escrita no Chat). Aparece na primeira abertura e fica no fim da lista dos Ajustes, no celular e no PC.", tela: "tour", rotulo: "Conheça o ELYSIUM" },
   { id: "cel-widgets", titulo: "Celular: widgets e bolha", palavras: ["widget", "widgets", "tela inicial", "falar com a ely", "musica widget", "clima widget"],
     texto: "Widgets da tela inicial do Android (segurar na tela inicial → Widgets → ELYSIUM): vários tamanhos — Falar com a Ely, música, clima, atalhos, entre outros; cada um abre a sua página no app." },
   { id: "cel-lembretes", titulo: "Lembretes, alarmes e timers", palavras: ["lembrete", "lembrar", "alarme", "despertador", "me acorda", "timer", "cronometro", "agendar"],
@@ -131,6 +133,7 @@ export const PAGINAS: { tela: string; rotulo: string; nomes: RegExp }[] = [
   { tela: "ajustes/modos", rotulo: "Modos", nomes: /\bmodos\b/ },
   { tela: "ajustes/pc", rotulo: "Ajustes do PC", nomes: /\b(ajustes do pc|cerebro|hermes)\b/ },
   { tela: "ajustes/ely", rotulo: "Ajustes da Ely", nomes: /\b(ajustes da ely|voz da ely|jeito de responder)\b/ },
+  { tela: "tour", rotulo: "Conheça o ELYSIUM", nomes: /\b(tutorial|tour|conheca o elysium|conhecer o elysium)\b/ },
   { tela: "ajustes/sobre", rotulo: "Sobre e ajuda", nomes: /\b(sobre|versao|atualizac\w*)\b/ },
   { tela: "ajustes", rotulo: "Ajustes", nomes: /\b(ajustes|configurac\w*)\b/ },
   { tela: "conversas", rotulo: "Conversas", nomes: /\b(conversas( antigas)?|historico)\b/ },
@@ -153,7 +156,7 @@ export function paginaPedida(texto: string): { tela: string; rotulo: string } | 
   const m = /^(?:ely,?\s+)?(?:(?:me )?(?:leva|levar|manda)(?: pra| pro| pros| pras| para| ao| a| na| no| nos| nas)?|abr[ae]|abrir|vai (?:pra|pro|pros|pras|para|ao|a|na|no)|ir (?:pra|pro|para)|mostra|me mostra|entra (?:em|na|no|nos))\s+(.+)$/.exec(t);
   if (!m) return null;
   const alvo = m[1].replace(/^(?:a |o |as |os )?(?:pagina|tela|aba|parte|area|secao)\s+(?:de |do |da |dos |das )?/, "");
-  const doApp = /\b(pagina|tela|aba|parte|ajustes|configurac|secao)\b/.test(m[1]) || /\b(monitor|trackpad|processos|janelas|armazenamento|transferencia|lembretes|pareamento|aparencia|notificac|conversas)\b/.test(alvo);
+  const doApp = /\b(pagina|tela|aba|parte|ajustes|configurac|secao)\b/.test(m[1]) || /\b(monitor|trackpad|processos|janelas|armazenamento|transferencia|lembretes|pareamento|aparencia|notificac|conversas|tutorial|tour|conhecer? o elysium)\b/.test(alvo);
   if (!doApp) return null;
   const p = PAGINAS.find((x) => x.nomes.test(alvo));
   return p ? { tela: p.tela, rotulo: p.rotulo } : null;

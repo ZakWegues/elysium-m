@@ -72,7 +72,7 @@ import { aoVivoDisponivel, iniciarAoVivo, type ControleAoVivo, type EstadoAoVivo
 import type { ModoDaLista } from '../lib/rpc';
 import { encerrarIlha, ilhaDaEly, ilhaDaTela, ilhaDeEscuta, modoDaIlha, useAcaoDaIlha } from '../lib/ilha';
 import { paginaPedida, telaDaPergunta } from '../lib/manualDoApp';
-import { irPara } from '../lib/irPara';
+import { aoEscreverNoChat, irPara } from '../lib/irPara';
 import type { PlanoDaBolha } from '../lib/planoDaBolha';
 import PlanoNaBolha from '../components/PlanoNaBolha';
 import { atualizarEstado } from '../lib/conhecerOApp';
@@ -169,6 +169,8 @@ export default function ChatScreen({
   // 21/10: o rascunho sobrevive se o Android fechar o app no fundo.
   const rascunhoLido = useRef(false);
   useEffect(() => { AsyncStorage.getItem('elysium_rascunho').then(r => { if (r) setDraft(d => d || r); }).catch(() => {}).finally(() => { rascunhoLido.current = true; }); }, []);
+  // 23/12: o Experimentar do tour deixa a frase escrita; o que ele já tinha escrito não se perde.
+  useEffect(() => aoEscreverNoChat((texto) => setDraft((d) => (d.trim() && d.trim() !== texto ? `${d.trim()}\n${texto}` : texto))), []);
   useEffect(() => {
     if (!rascunhoLido.current) return;
     const t = setTimeout(() => { AsyncStorage.setItem('elysium_rascunho', draft).catch(() => {}); }, 400);

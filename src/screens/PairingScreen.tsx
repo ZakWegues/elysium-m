@@ -4,6 +4,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import Feather from '@expo/vector-icons/Feather';
 import { BloqueadoError, parsePairingQr, resolveActiveEndpoint, savePairing, UnauthorizedError } from '../lib/pairing';
 import { useTheme } from '../theme';
+import { ConhecaElysium } from '../components/ConhecaElysium';
 import { Button, Text } from '../components/ui';
 import { haptica } from '../lib/haptica';
 
@@ -12,6 +13,7 @@ export default function PairingScreen({ onPaired, onCancel }: { onPaired: () => 
   const [permission, requestPermission] = useCameraPermissions();
   const [busy, setBusy] = useState(false);
   const [scanned, setScanned] = useState(false);
+  const [tour, setTour] = useState(false);
 
   async function handleScan(data: string) {
     if (scanned || busy) return;
@@ -89,6 +91,9 @@ export default function PairingScreen({ onPaired, onCancel }: { onPaired: () => 
     );
   }
 
+  // 23/12: quem ainda não tem o PC à mão conhece o app antes de parear.
+  if (tour) return <ConhecaElysium semAcoes onClose={() => setTour(false)} />;
+
   if (!permission.granted) {
     if (!permission.canAskAgain) {
       return (
@@ -114,6 +119,9 @@ export default function PairingScreen({ onPaired, onCancel }: { onPaired: () => 
           Pra escanear o QR de pareamento do ELYSIUM.
         </Text>
         <Button title="Permitir câmera" onPress={requestPermission} />
+        <Text variant="body" color={palette.text} onPress={() => setTour(true)} accessibilityRole="button" style={{ textAlign: 'center', marginTop: 14, textDecorationLine: 'underline' }}>
+          Conhecer o ELYSIUM antes
+        </Text>
       </View>
     );
   }
@@ -136,6 +144,11 @@ export default function PairingScreen({ onPaired, onCancel }: { onPaired: () => 
           {busy ? 'Conectando...' : 'Aponte pro QR code de pareamento do ELYSIUM'}
         </Text>
         {busy && <ActivityIndicator color="#fff" style={{ marginTop: 12 }} />}
+        {!onCancel && !busy && (
+          <Text variant="body" color="#fff" onPress={() => setTour(true)} accessibilityRole="button" style={{ textAlign: 'center', marginTop: 14, textDecorationLine: 'underline' }}>
+            Conhecer o ELYSIUM antes
+          </Text>
+        )}
         {/* Parear um SEGUNDO PC (bloco 121): dá para voltar sem ler QR nenhum. */}
         {onCancel && !busy && (
           <Text variant="body" color="#fff" onPress={onCancel} style={{ textAlign: 'center', marginTop: 14, textDecorationLine: 'underline' }}>
