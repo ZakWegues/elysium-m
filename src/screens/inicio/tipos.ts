@@ -71,6 +71,7 @@ export type Ctx = {
   musica: MusicaAgora | null;
   tocarOuPausar: () => void;
   pularMusica: (op: 'skip' | 'previous') => void;
+  irNaMusica: (ms: number) => void;
   acordar: () => void;
 };
 

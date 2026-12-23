@@ -7,7 +7,10 @@ import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { paletaViva } from '../widgets/icones';
-import { useMidiaDoCelular, type MidiaCel } from '../lib/midiaCelular';
+import { useMidiaDoCelular, type MidiaCel, type OpMidia } from '../lib/midiaCelular';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { minutos } from '../lib/tempoDaFaixa';
+import { TrilhaDeTempo } from '../components/TrilhaDeTempo';
 import { Pairing } from '../lib/pairing';
 import { callRpc, NowPlaying } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
@@ -46,7 +49,7 @@ function CapaViva({ uri, tocando, raio, sombra }: { uri: string; tocando: boolea
  * CELULAR (Spotify, YouTube Music… do aparelho) aparece aqui também, com a capa, a cor e os
  * controles do próprio player do celular. Sem barra de tempo: o Android não dá a posição para todos.
  */
-function PainelCelular({ cel, controlar, destaque, raio }: { cel: MidiaCel; controlar: (op: 'play' | 'skip' | 'previous') => void; destaque: string; raio: number }) {
+function PainelCelular({ cel, controlar, onIr, destaque, raio }: { cel: MidiaCel; controlar: (op: OpMidia) => boolean; onIr: (ms: number) => void; destaque: string; raio: number }) {
   const { palette, tokens } = useTheme();
   return (
     <View style={{ flex: 1, paddingHorizontal: tokens.spacing.xl, justifyContent: 'center', gap: tokens.spacing.xl }}>
@@ -62,6 +65,7 @@ function PainelCelular({ cel, controlar, destaque, raio }: { cel: MidiaCel; cont
         <Text variant="body" color={palette.textMuted} numberOfLines={1}>{cel.artista}</Text>
         <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{cel.app} · neste celular</Text>
       </View>
+      {!!cel.durMs && <Barra posMs={(cel.posMs ?? 0) + (cel.tocando ? Date.now() - (cel.lidoEm ?? Date.now()) : 0)} durMs={cel.durMs} cor={destaque} onIr={onIr} />}
       <View style={[styles.controls, { justifyContent: 'center', gap: 44 }]}>
         <Pressable accessibilityLabel="Faixa anterior" accessibilityRole="button" onPress={() => controlar('previous')} hitSlop={10}>
           <Feather name="skip-back" size={28} color={palette.text} />
@@ -77,9 +81,26 @@ function PainelCelular({ cel, controlar, destaque, raio }: { cel: MidiaCel; cont
   );
 }
 
-function formatTime(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+/** A barra do player, com os tempos embaixo: arrasta ou toca em qualquer ponto. */
+function Barra({ posMs, durMs, cor, onIr }: { posMs: number; durMs: number; cor: string; onIr: (ms: number) => void }) {
+  const { palette } = useTheme();
+  const [prova, setProva] = useState<number | null>(null);
+  return (
+    <View>
+      <TrilhaDeTempo foi={Math.min(1, posMs / durMs)} durMs={durMs} onIr={onIr} onProva={setProva} style={styles.seekToque}>
+        {(f, segurando) => (
+          <>
+            <View style={[styles.seekTrack, { backgroundColor: palette.border }]}><View style={[styles.seekFill, { width: `${f * 100}%`, backgroundColor: cor }]} /></View>
+            <View style={[styles.seekPonta, { left: `${f * 100}%`, backgroundColor: cor }, segurando && { transform: [{ scale: 1.5 }] }]} />
+          </>
+        )}
+      </TrilhaDeTempo>
+      <View style={styles.timeRow}>
+        <Text variant="caption" color={palette.textMuted}>{minutos(prova ?? Math.min(posMs, durMs))}</Text>
+        <Text variant="caption" color={palette.textMuted}>{minutos(durMs)}</Text>
+      </View>
+    </View>
+  );
 }
 
 /**
@@ -226,8 +247,6 @@ export default function SpotifyPlayer({
   const { cel, controlar } = useMidiaDoCelular(visible);
   const doCelular = !!cel && !now;
 
-  const seekWidth = useRef(0);
-
   async function connect() {
     setConnecting(true);
     try {
@@ -247,10 +266,7 @@ export default function SpotifyPlayer({
     send('spotify.command', { operation: wasPlaying ? 'pause' : 'play' });
   }
 
-  function seekTo(x: number) {
-    if (!now?.durationMs || seekWidth.current === 0) return;
-    const ratio = Math.min(1, Math.max(0, x / seekWidth.current));
-    const target = Math.floor(ratio * now.durationMs);
+  function seekTo(target: number) {
     setNow(prev => prev ? { ...prev, progressMs: target } : prev);
     send('spotify.seek', { positionMs: target });
   }
@@ -261,7 +277,6 @@ export default function SpotifyPlayer({
     send('spotify.repeat', { state: next });
   }
 
-  const progressPct = now?.durationMs ? (now.progressMs / now.durationMs) * 100 : 0;
   // 01/12: a cor da capa pinta o fundo e os destaques (PC 2.71.0+; antes, o verde de sempre).
   // 09/12: e agora várias cores da capa, num fundo que vai e volta devagar enquanto toca.
   const corDaVez = doCelular ? cel?.cor : now?.cor;
@@ -272,7 +287,8 @@ export default function SpotifyPlayer({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View
+      {/* O Modal é outra janela no Android: sem esta raiz, a barra não sente o dedo. */}
+      <GestureHandlerRootView
         style={[
           styles.root,
           {
@@ -304,7 +320,7 @@ export default function SpotifyPlayer({
         </View>
 
         {doCelular ? (
-          <PainelCelular cel={cel!} controlar={controlar} destaque={destaque} raio={tokens.radii.lg} />
+          <PainelCelular cel={cel!} controlar={controlar} onIr={(ms) => { if (!controlar(`ir:${ms}`)) send('spotify.seek', { positionMs: ms }); }} destaque={destaque} raio={tokens.radii.lg} />
         ) : connected === null ? (
           <View style={styles.center}><ActivityIndicator color={palette.primary} /></View>
         ) : connected === false ? (
@@ -349,20 +365,7 @@ export default function SpotifyPlayer({
               <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{now.album}</Text>
             </View>
 
-            <View style={{ gap: 6 }}>
-              <View
-                onLayout={e => { seekWidth.current = e.nativeEvent.layout.width; }}
-                onStartShouldSetResponder={() => true}
-                onResponderRelease={e => seekTo(e.nativeEvent.locationX)}
-                style={[styles.seekTrack, { backgroundColor: palette.border }]}
-              >
-                <View style={[styles.seekFill, { width: `${progressPct}%`, backgroundColor: cores?.acento ?? SPOTIFY_GREEN }]} />
-              </View>
-              <View style={styles.timeRow}>
-                <Text variant="caption" color={palette.textMuted}>{formatTime(now.progressMs)}</Text>
-                <Text variant="caption" color={palette.textMuted}>{formatTime(now.durationMs)}</Text>
-              </View>
-            </View>
+            {now.durationMs > 0 && <Barra posMs={now.progressMs} durMs={now.durationMs} cor={cores?.acento ?? SPOTIFY_GREEN} onIr={seekTo} />}
 
             <View style={styles.controls}>
               <Pressable accessibilityLabel="Aleatório" accessibilityRole="button" onPress={() => send('spotify.shuffle', { on: !now.shuffle })} hitSlop={8}>
@@ -429,7 +432,7 @@ export default function SpotifyPlayer({
           </View>
         )}
         {folha ? <FolhaMusica pairing={pairing} onFechar={() => setFolha(false)} /> : null}
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -440,6 +443,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32 },
   connectBtn: { paddingHorizontal: 28, paddingVertical: 14, marginTop: 8 },
   artFallback: { width: '100%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
+  seekToque: { height: 32, justifyContent: 'center' },
+  seekPonta: { position: 'absolute', top: 9, width: 14, height: 14, marginLeft: -7, borderRadius: 7 },
   seekTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
   seekFill: { height: '100%', borderRadius: 3 },
   timeRow: { flexDirection: 'row', justifyContent: 'space-between' },

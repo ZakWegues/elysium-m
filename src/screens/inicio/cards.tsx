@@ -135,7 +135,7 @@ export const CARDS_COLORIDOS: Record<string, DefCard> = {
   },
   musica: {
     titulo: 'Música', icone: 'music', precisa: [], cru: true, tams: EM_PE,
-    corpo: ({ musica, tocarOuPausar, pularMusica, abrirPlayer }, tam) => <MusicaColorida m={musica} tam={tam} onAbrir={abrirPlayer} onPlay={tocarOuPausar} onPular={pularMusica} />,
+    corpo: ({ musica, tocarOuPausar, pularMusica, irNaMusica, abrirPlayer }, tam) => <MusicaColorida m={musica} tam={tam} onAbrir={abrirPlayer} onPlay={tocarOuPausar} onPular={pularMusica} onIr={irNaMusica} />,
   },
   ouvir: {
     titulo: 'Para ouvir', icone: 'headphones', precisa: [],

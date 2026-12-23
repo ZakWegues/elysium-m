@@ -8,7 +8,9 @@ import type { Tam } from '../../lib/gradeInicio';
 import { useOcioso } from '../../lib/ritmo';
 import { paletaViva } from '../../widgets/icones';
 import { useTheme } from '../../theme';
+import { minutos } from '../../lib/tempoDaFaixa';
 import { useAVista } from '../AbaViva';
+import { TrilhaDeTempo } from '../TrilhaDeTempo';
 import type { MusicaAgora } from '../hoje/CartoesAgora';
 import { Text } from '../ui';
 import { BRANCO, BRANCO_FRACO, Colorido } from './pecas';
@@ -51,7 +53,7 @@ export function Letreiro({ texto, style, cor }: { texto: string; style?: StylePr
 const VOLTA = 24;
 const onda = (w: number) => Array.from({ length: Math.ceil(w / VOLTA) + 2 }, (_, i) => `${i ? '' : 'M0 7'}q${VOLTA / 4}-8 ${VOLTA / 2} 0t${VOLTA / 2} 0`).join('');
 /** A linha da música: ondula tocando, fica reta parada. Com a posição, a parte ondulada é o quanto já tocou. */
-function Onda({ cor, tocando, foi, style }: { cor: string; tocando: boolean; foi: number | null; style?: StyleProp<ViewStyle> }) {
+function Onda({ cor, tocando, foi, segurando }: { cor: string; tocando: boolean; foi: number | null; segurando?: boolean }) {
   const [w, setW] = useState(0);
   const x = useSharedValue(0), a = useSharedValue(tocando ? 1 : 0), ativo = useAVista(), ocioso = useOcioso();
   const anda = tocando && ativo && !ocioso;
@@ -65,16 +67,17 @@ function Onda({ cor, tocando, foi, style }: { cor: string; tocando: boolean; foi
   }, [anda, x]);
   const ondula = useAnimatedStyle(() => ({ opacity: a.value, transform: [{ translateX: x.value }, { scaleY: 0.2 + 0.8 * a.value }] }));
   const reta = useAnimatedStyle(() => ({ opacity: 1 - a.value }));
-  const ate = foi === null ? w : Math.max(6, Math.min(1, foi) * w);
+  // No comecinho a onda não cabe antes do marcador: só ele, sem um pedaço de curva colado.
+  const ponta = foi === null ? w : Math.min(1, foi) * Math.max(0, w - 6), ate = foi === null ? w : ponta - 5;
   return (
-    <View style={[{ height: 14, justifyContent: 'center' }, style]} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents="none">
+    <View style={{ height: 14, justifyContent: 'center' }} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents="none">
       {w > 0 && <>
-        {foi !== null && <View style={[styles.resto, { left: ate + 5 }]} />}
-        <View style={{ width: ate, height: 14, overflow: 'hidden', justifyContent: 'center' }}>
+        {foi !== null && <View style={[styles.resto, { left: ponta + 11 }]} />}
+        {ate >= 8 && <View style={{ width: ate, height: 14, overflow: 'hidden', justifyContent: 'center' }}>
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, ondula]}><Svg width={w + VOLTA * 2} height={14}><Path d={onda(w)} fill="none" stroke={cor} strokeWidth={3} strokeLinecap="round" /></Svg></Animated.View>
           <Animated.View style={[{ height: 3, borderRadius: 2, backgroundColor: cor }, reta]} />
-        </View>
-        {foi !== null && <View style={[styles.ponta, { left: Math.max(0, ate - 3), backgroundColor: cor }]} />}
+        </View>}
+        {foi !== null && <View style={[styles.ponta, { left: ponta, backgroundColor: cor }, segurando && styles.pontaPega]} />}
       </>}
     </View>
   );
@@ -108,14 +111,15 @@ function Disco({ lado, claro, escuro, style }: { lado: number; claro: string; es
   );
 }
 
-export function MusicaColorida({ m, tam, onAbrir, onPlay, onPular }: { m: MusicaAgora | null; tam: Tam; onAbrir: () => void; onPlay: () => void; onPular: (op: 'skip' | 'previous') => void }) {
+export function MusicaColorida({ m, tam, onAbrir, onPlay, onPular, onIr }: { m: MusicaAgora | null; tam: Tam; onAbrir: () => void; onPlay: () => void; onPular: (op: 'skip' | 'previous') => void; onIr: (ms: number) => void }) {
+  const [prova, setProva] = useState<number | null>(null);
   const { palette } = useTheme();
   const pv = paletaViva(m?.cores?.length ? m.cores : [m?.cor ?? '#7A4FE0'], palette.primary);
   const chao = pv.fundo[0], fundo = pv.fundo[1], foi = useQuantoFoi(m);
   const deitado = tam === 'l' || tam === 'g', p = tam === 'p';
   // A capa vai até a borda: em pé, desce do alto; deitada, sai da esquerda.
-  const ate = tam === 'g' ? 0.56 : deitado ? 0.34 : 0.66, fim = deitado ? { x: 1, y: 0 } : { x: 0, y: 1 };
-  const quadro: ViewStyle = deitado ? { left: 0, top: 0, bottom: 0, width: tam === 'g' ? '56%' : '34%' } : p ? { left: 0, right: 0, top: 0, bottom: 0 } : { left: 0, right: 0, top: 0, height: '66%' };
+  const ate = tam === 'g' ? 0.56 : deitado ? 0.3 : 0.66, fim = deitado ? { x: 1, y: 0 } : { x: 0, y: 1 };
+  const quadro: ViewStyle = deitado ? { left: 0, top: 0, bottom: 0, width: tam === 'g' ? '56%' : '30%' } : p ? { left: 0, right: 0, top: 0, bottom: 0 } : { left: 0, right: 0, top: 0, height: '66%' };
   const capa = (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {!m?.arte && <LinearGradient colors={[chao, chao, fundo]} locations={[0, 0.6, 1]} start={{ x: 0, y: 0 }} end={fim} style={StyleSheet.absoluteFill} />}
@@ -132,14 +136,15 @@ export function MusicaColorida({ m, tam, onAbrir, onPlay, onPular }: { m: Musica
       )}
     </View>
   );
+  // Nos dois maiores o play estica com o card: as três peças dividem a linha e nunca passam da borda.
   const tocar = (lado: number) => (
     <Pressable onPress={onPlay} accessibilityRole="button" accessibilityLabel={m?.tocando ? 'Pausar' : 'Tocar'} hitSlop={6}
-      style={({ pressed }) => [styles.play, { width: tam === 'm' ? lado * 1.3 : lado, height: lado, borderRadius: m?.tocando ? lado * 0.36 : lado / 2, transform: [{ scale: pressed ? 0.93 : 1 }] }]}>
+      style={({ pressed }) => [styles.play, tam === 'm' || tam === 'g' ? { flex: 1.5, maxWidth: lado * 1.5 } : { width: lado }, { height: lado, borderRadius: m?.tocando ? lado * 0.36 : lado / 2, transform: [{ scale: pressed ? 0.93 : 1 }] }]}>
       <Forma d={m?.tocando ? PAUSAR : TOCAR} cor={chao} lado={lado * 0.5} />
     </Pressable>
   );
   const pular = (op: 'skip' | 'previous') => (
-    <Pressable onPress={() => onPular(op)} accessibilityRole="button" accessibilityLabel={op === 'skip' ? 'Próxima' : 'Anterior'} hitSlop={4} style={({ pressed }) => [styles.pular, { transform: [{ scale: pressed ? 0.88 : 1 }] }]}>
+    <Pressable onPress={() => onPular(op)} accessibilityRole="button" accessibilityLabel={op === 'skip' ? 'Próxima' : 'Anterior'} hitSlop={4} style={({ pressed }) => [styles.pular, tam === 'l' ? { width: 32 } : { flex: 1 }, { transform: [{ scale: pressed ? 0.88 : 1 }] }]}>
       <Forma d={ANTERIOR} cor={BRANCO} lado={28} espelho={op === 'skip'} />
     </Pressable>
   );
@@ -158,12 +163,18 @@ export function MusicaColorida({ m, tam, onAbrir, onPlay, onPular }: { m: Musica
   }
   const textos = (grande: boolean) => (
     <View>
-      <Letreiro texto={m.faixa} cor={BRANCO} style={grande ? styles.nomeG : p ? styles.nomeP : styles.nome} />
+      <Letreiro texto={m.faixa} cor={BRANCO} style={grande ? styles.nomeG : p || tam === 'l' ? styles.nomeP : styles.nome} />
       <View style={styles.artista}>
         {m.fonte === 'pc' && <Feather name="monitor" size={12} color={BRANCO_FRACO} accessibilityLabel="no PC" />}
-        <View style={{ flex: 1 }}><Letreiro texto={m.artista} cor={BRANCO_FRACO} style={{ fontSize: p ? 12 : 13.5, lineHeight: p ? 16 : 18, fontWeight: '500' }} /></View>
+        <View style={{ flex: 1 }}><Letreiro texto={prova === null ? m.artista : `${minutos(prova)} de ${minutos(m.durMs ?? 0)}`} cor={BRANCO_FRACO} style={{ fontSize: p ? 12 : 13.5, lineHeight: p ? 16 : 18, fontWeight: '500' }} /></View>
       </View>
     </View>
+  );
+
+  const barra = foi === null || !m.durMs ? <Onda cor={BRANCO} tocando={m.tocando} foi={foi} /> : (
+    <TrilhaDeTempo foi={foi} durMs={m.durMs} onIr={onIr} onProva={setProva} style={styles.trilha}>
+      {(f, segurando) => <Onda cor={BRANCO} tocando={m.tocando && !segurando} foi={f} segurando={segurando} />}
+    </TrilhaDeTempo>
   );
 
   if (p) {
@@ -171,17 +182,16 @@ export function MusicaColorida({ m, tam, onAbrir, onPlay, onPular }: { m: Musica
   }
   if (tam === 'l') {
     return (
-      <Colorido {...base} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: '30%', gap: 8 }}>
-        <View style={{ flex: 1, gap: 6 }}>{textos(false)}<Onda cor={BRANCO} tocando={m.tocando} foi={foi} /></View>
-        {tocar(52)}
-        {pular('skip')}
+      <Colorido {...base} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: '24%', gap: 2 }}>
+        <View style={{ flex: 1, gap: 6, marginRight: 4 }}>{textos(false)}{barra}</View>
+        {pular('previous')}{tocar(44)}{pular('skip')}
       </Colorido>
     );
   }
   return (
     <Colorido {...base} style={tam === 'g' ? { paddingLeft: '45%', justifyContent: 'center', gap: 12 } : { justifyContent: 'flex-end', gap: 6 }}>
       {textos(tam === 'g')}
-      <Onda cor={BRANCO} tocando={m.tocando} foi={foi} />
+      {barra}
       <View style={styles.controles}>{pular('previous')}{tocar(tam === 'g' ? 60 : 48)}{pular('skip')}</View>
     </Colorido>
   );
@@ -190,12 +200,15 @@ export function MusicaColorida({ m, tam, onAbrir, onPlay, onPular }: { m: Musica
 const styles = StyleSheet.create({
   medida: { position: 'absolute', left: 0, top: 0, width: 4000, opacity: 0 },
   resto: { position: 'absolute', right: 0, height: 3, borderRadius: 2, backgroundColor: '#FFFFFF4D' },
-  ponta: { position: 'absolute', top: 1, width: 5, height: 12, borderRadius: 2.5 },
+  ponta: { position: 'absolute', top: 1, width: 6, height: 12, borderRadius: 3 },
+  pontaPega: { transform: [{ scaleX: 1.6 }, { scaleY: 1.6 }] },
+  // O dedo pega numa faixa mais alta que o desenho, sem mudar os espaços.
+  trilha: { height: 34, marginVertical: -10, justifyContent: 'center' },
   artista: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   nome: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
   nomeP: { fontSize: 15, lineHeight: 19, fontWeight: '700' },
   nomeG: { fontSize: 20, lineHeight: 26, fontWeight: '700' },
-  controles: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pular: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  controles: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  pular: { height: 44, alignItems: 'center', justifyContent: 'center' },
   play: { backgroundColor: BRANCO, alignItems: 'center', justifyContent: 'center' },
 });

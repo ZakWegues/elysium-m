@@ -306,7 +306,7 @@ function Inicio({
   const [primeiraLeitura, setPrimeiraLeitura] = useState(false);
 
   // ── busca: só o que os cards visíveis pedem
-  const { musica, lerDoPc, tocarOuPausar, pular } = useMusicaAgora(pairing, coloridos);
+  const { musica, lerDoPc, tocarOuPausar, pular, irPara: irNaMusica } = useMusicaAgora(pairing, coloridos);
   const carregar = useCallback(async () => {
     const precisa = new Set(visiveis.flatMap(id => CARDS[id].precisa));
     const d: Partial<Dados> = {};
@@ -533,7 +533,7 @@ function Inicio({
   const naGrade = verQuietos ? visiveis : visiveis.filter((id) => !quietos.includes(id));
 
   const ctx: Ctx = {
-    entrada, online, musica, tocarOuPausar: () => void tocarOuPausar(), pularMusica: (op) => void pular(op), acordar: () => onAcordarPc?.(),
+    entrada, online, musica, tocarOuPausar: () => void tocarOuPausar(), pularMusica: (op) => void pular(op), irNaMusica: (ms) => void irNaMusica(ms), acordar: () => onAcordarPc?.(),
     dados: { ...dados, telemetria },
     pairing, ocupado,
     navegar: onNavigate, abrirPlayer: onOpenPlayer,

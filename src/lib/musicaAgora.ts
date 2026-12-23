@@ -7,11 +7,11 @@ import type { Pairing } from './pairing';
 import { callRpc } from './rpc';
 
 /** O que toca agora, no celular ou no PC (vale o que está tocando de verdade), para a Hoje e a Início. */
-export function useMusicaAgora(pairing: Pairing, ligado = true): { musica: MusicaAgora | null; lerDoPc: () => Promise<void>; tocarOuPausar: () => Promise<void>; pular: (op: 'skip' | 'previous') => Promise<void> } {
+export function useMusicaAgora(pairing: Pairing, ligado = true): { musica: MusicaAgora | null; lerDoPc: () => Promise<void>; tocarOuPausar: () => Promise<void>; pular: (op: 'skip' | 'previous') => Promise<void>; irPara: (ms: number) => Promise<void> } {
   const [doPc, setDoPc] = useState<MusicaAgora | null>(null);
   const { cel, controlar } = useMidiaDoCelular(useAVista() && ligado);
   const musica: MusicaAgora | null = cel && (cel.tocando || !doPc?.tocando)
-    ? { fonte: 'celular', faixa: cel.titulo, artista: cel.artista, tocando: cel.tocando, arte: cel.arte, cor: cel.cor, cores: cel.cores, posMs: cel.posMs, durMs: cel.durMs, lidoEm: Date.now() }
+    ? { fonte: 'celular', faixa: cel.titulo, artista: cel.artista, tocando: cel.tocando, arte: cel.arte, cor: cel.cor, cores: cel.cores, posMs: cel.posMs, durMs: cel.durMs, lidoEm: cel.lidoEm }
     : doPc;
 
   const lerDoPc = useCallback(async () => {
@@ -36,5 +36,12 @@ export function useMusicaAgora(pairing: Pairing, ligado = true): { musica: Music
     try { await callRpc(pairing, 'media.control', { operation: op }, { timeoutMs: 8000 }); } catch { /* volta na próxima leitura */ }
     setTimeout(() => void lerDoPc(), 1200);
   }
-  return { musica, lerDoPc, tocarOuPausar, pular };
+  /** 23/12: a barra arrastada. Sem o pulo no aparelho (APK antigo), a conta Spotify do PC faz. */
+  async function irPara(ms: number) {
+    if (!musica) return;
+    if (musica.fonte === 'celular') { if (controlar(`ir:${ms}`)) return; } else setDoPc({ ...musica, posMs: ms, lidoEm: Date.now() });
+    try { await callRpc(pairing, 'spotify.seek', { positionMs: ms }, { timeoutMs: 8000 }); } catch { /* volta na próxima leitura */ }
+    if (musica.fonte === 'pc') setTimeout(() => void lerDoPc(), 1200);
+  }
+  return { musica, lerDoPc, tocarOuPausar, pular, irPara };
 }
