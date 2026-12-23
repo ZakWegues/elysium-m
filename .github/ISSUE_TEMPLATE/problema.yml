@@ -1,0 +1,30 @@
+name: Problema
+description: Algo não funcionou como devia
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Não inclua chaves, senhas, QR de pareamento nem dados pessoais. Falha de segurança vai pelo SECURITY.md.
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do ELYSIUM-M
+    validations:
+      required: true
+  - type: input
+    id: ambiente
+    attributes:
+      label: Onde aconteceu
+      placeholder: Pixel 8, Android 16, PC ligado
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: O que você fez, o que esperava e o que aconteceu
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Imagem ou mensagem de erro
