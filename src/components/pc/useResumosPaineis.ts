@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { callRpc } from '../../lib/rpc';
 import type { Pairing } from '../../lib/pairing';
 import { resumosDosPaineis, type DadosDosPaineis } from '../../lib/pcPaineis';
@@ -10,8 +10,8 @@ const A_CADA_MS = 60_000;
  * livres"…). Chamadas leves, juntas, só com a aba à vista e no máximo uma vez por minuto. O que
  * falhar fica com o texto fixo do azulejo.
  */
-export function useResumosPaineis(pairing: Pairing, aVista: boolean): Partial<Record<string, string>> {
-  const [resumos, setResumos] = useState<Partial<Record<string, string>>>({});
+export function useResumosPaineis(pairing: Pairing, aVista: boolean): { resumos: Partial<Record<string, string>>; dados: DadosDosPaineis } {
+  const [dados, setDados] = useState<DadosDosPaineis>({});
   const ultima = useRef(0);
 
   useEffect(() => {
@@ -31,18 +31,18 @@ export function useResumosPaineis(pairing: Pairing, aVista: boolean): Partial<Re
       const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
       const t = tel.status === 'fulfilled' ? tel.value : null;
       const c = disk.status === 'fulfilled' ? disk.value.disks.find((d) => /^c/i.test(d.name)) : undefined;
-      const d: DadosDosPaineis = {
+      setDados({
         lembretes: lem.status === 'fulfilled' ? lem.value.reminders.length : undefined,
         fatos: mem.status === 'fulfilled' ? mem.value.facts.length : undefined,
         cpu: num(t?.cpu_pct), ram: num(t?.ram_pct), ligadoSeg: num(t?.uptime_sec),
         abertos: apps.status === 'fulfilled' ? apps.value.apps.length : undefined,
         janelas: jan.status === 'fulfilled' ? jan.value.janelas.length : undefined,
         discoC: c ? { livreGB: c.freeGB } : null,
-      };
-      setResumos(resumosDosPaineis(d));
+      });
     });
     return () => { vivo = false; };
   }, [aVista, pairing]);
 
-  return resumos;
+  const resumos = useMemo(() => resumosDosPaineis(dados), [dados]);
+  return { resumos, dados };
 }

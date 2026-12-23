@@ -136,6 +136,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
+/** 23/12: dentro de um cartão de cor cheia (a música da Mesa, o descanso) vale sempre o escuro, com a cor dele. */
+export function TemaEscuro({ cor, children }: { cor: string; children: ReactNode }) {
+  const t = useTheme();
+  const value = useMemo(() => ({ ...t, claro: false, palette: { ...getPalette(t.name, t.familia, false), fontes: t.palette.fontes, primary: cor } }), [t, cor]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
 export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
   if (!ctx) throw new Error('useTheme() precisa estar dentro de <ThemeProvider>');

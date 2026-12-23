@@ -11,7 +11,7 @@ import path from "node:path";
 
 const PERMITIDAS = new Set([
   "interpolate", "interpolateColor", "withTiming", "withSpring", "withDelay", "withRepeat", "withSequence", "withDecay",
-  "Number", "String", "Boolean", "Array", "Object", "isNaN", "isFinite",
+  "Number", "String", "Boolean", "Array", "Object", "isNaN", "isFinite", "if",
 ]);
 
 function arquivos(dir: string): string[] {

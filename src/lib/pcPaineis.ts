@@ -96,6 +96,15 @@ export type DadosDosPaineis = {
   abertos?: number; janelas?: number; discoC?: { livreGB: number } | null; ligadoSeg?: number | null;
 };
 
+/** 23/12: os números grandes dos blocos coloridos da aba PC. Pura. */
+export function numerosDosBlocos(d: DadosDosPaineis): { disco?: string; ligado?: string } {
+  const gb = d.discoC?.livreGB;
+  return {
+    disco: gb === undefined ? undefined : `${gb >= 10 ? Math.round(gb) : gb.toFixed(1).replace('.', ',')} GB`,
+    ligado: typeof d.ligadoSeg === 'number' && d.ligadoSeg > 0 ? tempoLigado(d.ligadoSeg) : undefined,
+  };
+}
+
 /** 09/12: o resuminho real de cada painel (o dono: "um mini exemplo do que tem dentro"). Pura. */
 export function resumosDosPaineis(d: DadosDosPaineis): Partial<Record<string, string>> {
   const r: Partial<Record<string, string>> = {};

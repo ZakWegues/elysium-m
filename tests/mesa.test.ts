@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getPalette, type Familia, type ThemeName } from '../src/theme/palettes';
 
 vi.mock('expo-clipboard', () => ({ setStringAsync: async () => true, getStringAsync: async () => '' }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
@@ -7,7 +6,7 @@ const chamadas: { m: string; p: unknown; o: unknown }[] = [];
 vi.mock('../src/lib/rpc', () => ({ callRpc: async (_p: unknown, m: string, p: unknown, o: unknown) => { chamadas.push({ m, p, o }); return m === 'screen.screenshot' ? { message: 'ok' } : {}; } }));
 vi.mock('../src/lib/telemetry', () => ({ openTelemetryStream: () => () => {} }));
 
-const { acentoDaCapa, coresDosGrupos, ehNavegador, matiz, executarAtalho, layoutDaMesa, nomeCurto, posicaoAgora, teclaQueCabe, teclasDoAtalho, tempo } = await import('../src/lib/mesa');
+const { acentoDaCapa, andamentoDaMesa, ehNavegador, executarAtalho, layoutDaMesa, luzDoAtalho, nomeCurto, posicaoAgora, proximoDeHoje, teclaQueCabe, teclasDoAtalho, tempo } = await import('../src/lib/mesa');
 const pc = { endpoints: ['192.168.0.2'], activeIp: '192.168.0.2', port: 4200, token: 't' };
 
 describe('Modo Mesa (25/11)', () => {
@@ -67,20 +66,45 @@ describe('Modo Mesa (25/11)', () => {
   });
 });
 
-describe('Modo Mesa — cores das fileiras (26/11)', () => {
-  it('quatro matizes afastados em todos os temas, e o Glass Âmbar não repete', () => {
-    for (const f of ['dark', 'glass', 'stark'] as Familia[]) {
-      for (const t of ['elisio', 'mare', 'crepusculo', 'neon'] as ThemeName[]) {
-        const p = getPalette(t, f);
-        const c = coresDosGrupos(p.primary, p.accent);
-        expect(new Set(c).size).toBe(4);
-        for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
-          const d = Math.abs(matiz(c[i]) - matiz(c[j])) % 360;
-          expect(Math.min(d, 360 - d), `${f}/${t}: ${c}`).toBeGreaterThanOrEqual(30);
-        }
-      }
-    }
-    const ambar = getPalette('elisio', 'glass');
-    expect(coresDosGrupos(ambar.primary, ambar.accent)).not.toContain('#f2c14e');
+describe('Modo Mesa colorido (23/12)', () => {
+  const T0 = new Date(2026, 11, 23, 15, 0).getTime(), MIN = 60_000;
+  const nada = { foco: null, timer: null, diferenca: 0 };
+  const serie = (feita: boolean) => ({ tipo: 'normal' as const, kg: 20, reps: 10, feita });
+  const treino = { id: 't', nome: 'Treino A', inicio: T0 - 12 * MIN, ultimaSerieEm: T0 - MIN, descansoAte: null as number | null, descansoTotal: 0, exercicios: [{ nome: 'Supino', descansoS: 90, series: [serie(true), serie(true), serie(false), serie(false)] }] };
+
+  it('uma coisa só na faixa: treino, depois foco, depois timer', () => {
+    const foco = { ate: T0 + 10 * MIN, minutos: 25 }, timer = { nome: 'Macarrão', fimEm: T0 + 4 * MIN, duracaoMs: 8 * MIN };
+    expect(andamentoDaMesa(treino, { foco, timer, diferenca: 0 }, T0)).toMatchObject({ tipo: 'treino', detalhe: '2 de 4 séries', ms: 12 * MIN, medida: 0.5 });
+    expect(andamentoDaMesa({ ...treino, descansoAte: T0 + 45_000 }, nada, T0)).toMatchObject({ detalhe: 'Descanso', ms: 45_000 });
+    expect(andamentoDaMesa(null, { foco, timer, diferenca: 0 }, T0)).toMatchObject({ tipo: 'foco', ms: 10 * MIN, medida: 0.6 });
+    expect(andamentoDaMesa(null, { foco: null, timer, diferenca: 0 }, T0)).toMatchObject({ tipo: 'timer', titulo: 'Macarrão', ms: 4 * MIN, medida: 0.5 });
+    expect(andamentoDaMesa(null, nada, T0)).toBeNull();
+  });
+  it('vencido não aparece, contando pelo relógio do PC; treino esquecido também não', () => {
+    const foco = { ate: T0 + MIN, minutos: 25 };
+    expect(andamentoDaMesa(null, { foco, timer: null, diferenca: 2 * MIN }, T0)).toBeNull();
+    expect(andamentoDaMesa({ ...treino, ultimaSerieEm: T0 - 5 * 3600_000, inicio: T0 - 6 * 3600_000 }, nada, T0)).toBeNull();
+  });
+  it('a lâmpada só existe no que liga e desliga', () => {
+    const som = { volume: 50, mudo: false, micMudo: true }, e = { som, midia: null, ...nada };
+    expect(luzDoAtalho({ tipo: 'acao', valor: 'microfone' }, e)).toBe(false);
+    expect(luzDoAtalho({ tipo: 'acao', valor: 'microfone' }, { ...e, som: { ...som, micMudo: null } })).toBeUndefined();
+    expect(luzDoAtalho({ tipo: 'acao', valor: 'foco' }, { ...e, foco: { ate: T0 + MIN, minutos: 25 } }, T0)).toBe(true);
+    expect(luzDoAtalho({ tipo: 'acao', valor: 'timer' }, e, T0)).toBe(false);
+    expect(luzDoAtalho({ tipo: 'acao', valor: 'print' }, e)).toBeUndefined();
+    expect(luzDoAtalho({ tipo: 'teclas', valor: 'f11' }, e)).toBeUndefined();
+  });
+  it('foco ligado: a mesma tecla desliga', async () => {
+    const a = { id: 'f', tipo: 'acao' as const, rotulo: 'Foco 25 min', icone: 'target', valor: 'foco' };
+    chamadas.length = 0;
+    await executarAtalho(pc, a, null, true);
+    await executarAtalho(pc, a, null, false);
+    expect(chamadas.map((c) => c.m)).toEqual(['foco.stop', 'foco.start']);
+  });
+  it('o próximo compromisso é o de hoje que ainda não passou', () => {
+    const painel = { geradoEm: T0, tarefas: [{ id: '1', texto: 'Já foi', prazo: T0 - MIN, feita: false }, { id: '2', texto: 'Feita', prazo: T0 + MIN, feita: true }], lembretes: [{ id: 'l', texto: 'Dentista', em: T0 + 30 * MIN }], rotinasHoje: [] } as never;
+    expect(proximoDeHoje(painel, T0)).toMatchObject({ texto: 'Dentista', hora: '15h30' });
+    expect(proximoDeHoje({ ...(painel as object), geradoEm: T0 - 2 * 86_400_000 } as never, T0)).toBeNull();
+    expect(proximoDeHoje(null, T0)).toBeNull();
   });
 });

@@ -59,7 +59,7 @@ describe('painéis da aba PC (09/12)', () => {
 });
 
 describe('resumos dos azulejos da aba PC (09/12)', async () => {
-  const { resumosDosPaineis } = await import('../src/lib/pcPaineis');
+  const { numerosDosBlocos, resumosDosPaineis } = await import('../src/lib/pcPaineis');
   it('mostra o dado real e deixa o resto com o texto fixo', () => {
     const r = resumosDosPaineis({ lembretes: 3, fatos: 1, cpu: 23.4, ram: 61, abertos: 0, janelas: 7, discoC: { livreGB: 120.4 }, ligadoSeg: 3 * 3600 + 120 });
     expect(r).toEqual({
@@ -67,5 +67,10 @@ describe('resumos dos azulejos da aba PC (09/12)', async () => {
       janelas: '7 janelas', armazenamento: 'C: 120 GB livres', energia: 'Ligado há 3 h 2 min',
     });
     expect(resumosDosPaineis({ cpu: null, ram: 50, discoC: null })).toEqual({});
+  });
+  it('os números grandes dos blocos (23/12)', () => {
+    expect(numerosDosBlocos({ discoC: { livreGB: 120.4 }, ligadoSeg: 3 * 3600 + 120 })).toEqual({ disco: '120 GB', ligado: '3 h 2 min' });
+    expect(numerosDosBlocos({ discoC: { livreGB: 4.25 } }).disco).toBe('4,3 GB');
+    expect(numerosDosBlocos({ discoC: null, ligadoSeg: 0 })).toEqual({ disco: undefined, ligado: undefined });
   });
 });

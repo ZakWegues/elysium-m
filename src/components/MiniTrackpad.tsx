@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Feather from '@expo/vector-icons/Feather';
+import { LinearGradient } from 'expo-linear-gradient';
+import { SvgXml } from 'react-native-svg';
+import { DESENHOS } from '../lib/desenhos';
+import { CORES_TECLA } from '../lib/teclas';
 import { Pairing } from '../lib/pairing';
 import { CanalInput } from '../lib/inputCanal';
 import { acelerar, SENSIBILIDADE_PADRAO } from '../lib/trackpad';
@@ -47,10 +50,10 @@ export function MiniTrackpad({ pairing, onAbrir }: { pairing: Pairing; onAbrir: 
   return (
     <Card glass style={styles.cartao}>
       <Pressable onPress={() => { void haptica.medio(); onAbrir(); }} accessibilityLabel="Abrir o trackpad em tela cheia"
-        style={[styles.botao, { backgroundColor: palette.primarySoft, borderRadius: tokens.radii.md }]}>
-        <Feather name="move" size={26} color={palette.primary} />
-        <Text variant="label" color={palette.primary}>Trackpad</Text>
-        <Feather name="maximize-2" size={13} color={palette.textMuted} />
+        style={[styles.botao, { borderRadius: tokens.radii.md }]}>
+        <LinearGradient colors={CORES_TECLA.azul} style={StyleSheet.absoluteFill} />
+        <View><SvgXml xml={DESENHOS.cursor} width={44} height={44} /></View>
+        <Text variant="label" color="#fff" style={{ fontWeight: '700' }}>Trackpad</Text>
       </Pressable>
       <GestureDetector gesture={Gesture.Race(mover, clicar)}>
         <View style={[styles.faixa, { borderColor: palette.glassBorder, borderRadius: tokens.radii.md }]}>
@@ -65,6 +68,6 @@ export function MiniTrackpad({ pairing, onAbrir }: { pairing: Pairing; onAbrir: 
 
 const styles = StyleSheet.create({
   cartao: { flexDirection: 'row', gap: 10, padding: 10 },
-  botao: { width: 110, alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 14 },
+  botao: { width: 110, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 14 },
   faixa: { flex: 1, minHeight: 96, borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
 });

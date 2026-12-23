@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, ToastAndroid, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import Feather from '@expo/vector-icons/Feather';
-import { useTheme } from '../../theme';
+import { comAlfa, useTheme } from '../../theme';
 import { Text } from '../ui';
 import { haptica } from '../../lib/haptica';
 import { callRpc } from '../../lib/rpc';
 import type { Pairing } from '../../lib/pairing';
-import { ACOES, coresDosGrupos, executarAtalho, ICONES, POR_PAGINA, teclaQueCabe, type Atalho, type SomMesa, type TipoAtalho } from '../../lib/mesa';
+import { ACOES, executarAtalho, ICONES, luzDoAtalho, POR_PAGINA, teclaQueCabe, type Atalho, type FocoETimer, type MidiaMesa, type SomMesa, type TipoAtalho } from '../../lib/mesa';
+import { nomeNaTecla, teclaDe } from '../../lib/teclas';
+import { SvgXml } from 'react-native-svg';
+import { TeclaColorida } from '../TeclaColorida';
 
 const TIPOS: { tipo: TipoAtalho; rotulo: string; dica: string }[] = [
   { tipo: 'acao', rotulo: 'Ação', dica: '' },
@@ -23,17 +26,20 @@ const COM_AVISO = new Set(['print', 'copiar', 'colar']);
 
 /**
  * Os atalhos do Modo Mesa, tipo Stream Deck: páginas de 4 × 4 que enchem o espaço (nada pela metade),
- * uma fileira por grupo (sistema, copiar e colar, programas, funções) com a cor do grupo no ícone.
+ * uma fileira por grupo (sistema, copiar e colar, programas, funções). 23/12: cada uma é uma tecla
+ * colorida com desenho (`lib/teclas.ts`), e as que ligam e desligam têm uma lâmpada.
  * Toque faz; segurar edita; o "+" das abas cria. Guardados no PC (mesa.atalhos): valem para
  * qualquer celular pareado. Mais de 16, desliza para a próxima página.
  */
-export function GradeAtalhos({ pairing, som, acento, pedirNovo, aoAbrirJanelas, aoErro }: {
-  pairing: Pairing; som: SomMesa | null; acento: string;
+export function GradeAtalhos({ pairing, som, midia, pc, aoUsar, pedirNovo, aoAbrirJanelas, aoErro }: {
+  pairing: Pairing; som: SomMesa | null; midia: MidiaMesa | null; pc: FocoETimer;
+  /** Depois de cada tecla: reler o foco e o timer. */
+  aoUsar: () => void;
   /** Muda (+1) quando o "+" das abas é tocado. */
   pedirNovo: number;
   aoAbrirJanelas: () => void; aoErro: (e: unknown) => void;
 }) {
-  const { palette, tokens } = useTheme();
+  const { palette } = useTheme();
   const [lista, setListaCrua] = useState<Atalho[] | null>(ultimaLista);
   const setLista = (l: Atalho[] | null) => { ultimaLista = l; setListaCrua(l); };
   const [fazendo, setFazendo] = useState<string | null>(null);
@@ -41,7 +47,6 @@ export function GradeAtalhos({ pairing, som, acento, pedirNovo, aoAbrirJanelas, 
   const [editando, setEditando] = useState<Atalho | 'novo' | null>(null);
   const [caixa, setCaixa] = useState({ w: 0, h: 0 });
   const [pagina, setPagina] = useState(0);
-  const cores = coresDosGrupos(acento, palette.accent);
 
   useEffect(() => {
     callRpc(pairing, 'mesa.atalhos', {}, { timeoutMs: 8000 }).then((r) => setLista(r.atalhos)).catch(() => { if (!ultimaLista) setLista([]); });
@@ -58,7 +63,8 @@ export function GradeAtalhos({ pairing, som, acento, pedirNovo, aoAbrirJanelas, 
     void haptica.medio();
     setFazendo(a.id);
     try {
-      const frase = await executarAtalho(pairing, a, som);
+      const frase = await executarAtalho(pairing, a, som, a.valor === 'foco' && luzDoAtalho(a, { som, midia, ...pc }) === true);
+      aoUsar();
       void haptica.sucesso();
       // Feito: um ✓ na própria tecla; aviso embaixo só quando ele diz alguma coisa.
       setFeito(a.id);
@@ -72,24 +78,12 @@ export function GradeAtalhos({ pairing, som, acento, pedirNovo, aoAbrirJanelas, 
   const pontos = paginas > 1 ? 14 : 0;
   const { lado, alto } = teclaQueCabe(caixa.w, Math.max(0, caixa.h - pontos), gap);
   const tecla = (a: Atalho, i: number) => {
-    const ativo = a.tipo === 'acao' && a.valor === 'microfone' && som?.micMudo === true;
-    const cor = cores[Math.floor((i % POR_PAGINA) / 4)];
+    const luz = luzDoAtalho(a, { som, midia, ...pc }), mudo = a.tipo === 'acao' && a.valor === 'microfone' && som?.micMudo === true;
     return (
-      <Animated.View key={a.id} entering={FadeInDown.delay((i % POR_PAGINA) * 20).duration(200)} style={{ width: lado, height: alto }}>
-        <Pressable onPress={() => tocar(a)} onLongPress={() => { void haptica.medio(); setEditando(a); }} delayLongPress={380}
-          accessibilityRole="button" accessibilityLabel={a.rotulo} accessibilityHint="Segure para editar"
-          style={({ pressed }) => [styles.tecla, {
-            flex: 1, borderRadius: tokens.radii.md, gap: alto < 64 ? 3 : 6,
-            backgroundColor: ativo ? palette.errorSoft : feito === a.id ? `${cor}2e` : pressed ? palette.primarySoft : 'rgba(255,255,255,0.06)',
-            borderColor: ativo ? palette.error : feito === a.id ? `${cor}88` : 'rgba(255,255,255,0.08)', transform: [{ scale: pressed ? 0.95 : 1 }],
-          }]}>
-          {fazendo === a.id
-            ? <ActivityIndicator color={cor} />
-            : feito === a.id
-            ? <Animated.View entering={ZoomIn.springify().damping(14)}><Feather name="check" size={alto < 64 ? 19 : 22} color={cor} /></Animated.View>
-            : <Feather name={(ativo ? 'mic-off' : a.icone) as keyof typeof Feather.glyphMap} size={alto < 64 ? 19 : 22} color={ativo ? palette.error : cor} />}
-          <Text variant="caption" numberOfLines={alto < 64 ? 1 : 2} color={palette.text} style={[styles.rotulo, alto < 64 && { fontSize: 11, lineHeight: 13 }]}>{a.rotulo}</Text>
-        </Pressable>
+      <Animated.View key={a.id} entering={FadeInDown.delay((i % POR_PAGINA) * 20).duration(200)} style={{ width: lado }}>
+        <TeclaColorida icone={a.icone} rotulo={mudo ? 'Mudo' : nomeNaTecla(a.rotulo)} nome={a.rotulo} cor={mudo ? 'vermelho' : undefined} cortado={mudo} alto={alto} luz={luz}
+          fazendo={fazendo === a.id} feito={feito === a.id} dica="Segure para editar"
+          onPress={() => tocar(a)} onLongPress={() => { void haptica.medio(); setEditando(a); }} />
       </Animated.View>
     );
   };
@@ -109,7 +103,7 @@ export function GradeAtalhos({ pairing, som, acento, pedirNovo, aoAbrirJanelas, 
       ) : null}
       {paginas > 1 ? (
         <View style={styles.pontos}>
-          {Array.from({ length: paginas }, (_, p) => <View key={p} style={[styles.ponto, { backgroundColor: p === pagina ? palette.text : 'rgba(255,255,255,0.25)' }]} />)}
+          {Array.from({ length: paginas }, (_, p) => <View key={p} style={[styles.ponto, { backgroundColor: p === pagina ? palette.text : comAlfa(palette.text, 0.25) }]} />)}
         </View>
       ) : null}
       {editando && lista && (
@@ -157,15 +151,15 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
               <Text variant="subheading">{atalho ? 'Editar atalho' : 'Novo atalho'}</Text>
               {atalho ? (
                 <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <Pressable disabled={posicao <= 0} onPress={() => aoMover(-1)} accessibilityLabel="Mover para trás" hitSlop={8} style={[styles.seta, { opacity: posicao <= 0 ? 0.3 : 1 }]}><Feather name="chevron-left" size={18} color={palette.text} /></Pressable>
-                  <Pressable disabled={posicao >= total - 1} onPress={() => aoMover(1)} accessibilityLabel="Mover para a frente" hitSlop={8} style={[styles.seta, { opacity: posicao >= total - 1 ? 0.3 : 1 }]}><Feather name="chevron-right" size={18} color={palette.text} /></Pressable>
+                  <Pressable disabled={posicao <= 0} onPress={() => aoMover(-1)} accessibilityLabel="Mover para trás" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao <= 0 ? 0.3 : 1 }]}><Feather name="chevron-left" size={18} color={palette.text} /></Pressable>
+                  <Pressable disabled={posicao >= total - 1} onPress={() => aoMover(1)} accessibilityLabel="Mover para a frente" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao >= total - 1 ? 0.3 : 1 }]}><Feather name="chevron-right" size={18} color={palette.text} /></Pressable>
                 </View>
               ) : null}
             </View>
             <View style={styles.chips}>
               {TIPOS.map((t) => (
                 <Pressable key={t.tipo} onPress={() => { setTipo(t.tipo); setValor(''); }} accessibilityRole="button" accessibilityState={{ selected: tipo === t.tipo }}
-                  style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: tipo === t.tipo ? palette.primary : 'rgba(255,255,255,0.06)' }]}>
+                  style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: tipo === t.tipo ? palette.primary : comAlfa(palette.text, 0.06) }]}>
                   <Text variant="caption" color={tipo === t.tipo ? palette.onPrimary : palette.text}>{t.rotulo}</Text>
                 </Pressable>
               ))}
@@ -174,8 +168,8 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
               <View style={styles.chips}>
                 {ACOES.map((a) => (
                   <Pressable key={a.valor} onPress={() => { setValor(a.valor); setIcone(a.icone); if (!rotulo || ACOES.some((x) => x.rotulo === rotulo)) setRotulo(a.rotulo); }}
-                    style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: valor === a.valor ? palette.primarySoft : 'rgba(255,255,255,0.06)' }]}>
-                    <Feather name={a.icone as keyof typeof Feather.glyphMap} size={13} color={valor === a.valor ? palette.primary : palette.textMuted} />
+                    style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: valor === a.valor ? palette.primarySoft : comAlfa(palette.text, 0.06) }]}>
+                    <SvgXml xml={teclaDe(a.icone).xml} width={20} height={20} />
                     <Text variant="caption">{a.rotulo}</Text>
                   </Pressable>
                 ))}
@@ -187,7 +181,7 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
                 {tipo === 'app' && apps.length ? (
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                     {apps.map((n) => (
-                      <Pressable key={n} onPress={() => { setValor(n); if (!rotulo) setRotulo(n.charAt(0).toUpperCase() + n.slice(1)); }} style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: valor === n ? palette.primarySoft : 'rgba(255,255,255,0.06)' }]}>
+                      <Pressable key={n} onPress={() => { setValor(n); if (!rotulo) setRotulo(n.charAt(0).toUpperCase() + n.slice(1)); }} style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: valor === n ? palette.primarySoft : comAlfa(palette.text, 0.06) }]}>
                         <Text variant="caption">{n}</Text>
                       </Pressable>
                     ))}
@@ -200,7 +194,7 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
               {ICONES.map((n) => (
                 <Pressable key={n} onPress={() => setIcone(n)} accessibilityLabel={`Ícone ${n}`} accessibilityState={{ selected: icone === n }}
                   style={[styles.icone, { borderRadius: tokens.radii.sm, backgroundColor: icone === n ? palette.primarySoft : 'transparent' }]}>
-                  <Feather name={n} size={18} color={icone === n ? palette.primary : palette.textMuted} />
+                  <SvgXml xml={teclaDe(n).xml} width={28} height={28} />
                 </Pressable>
               ))}
             </View>
@@ -229,15 +223,13 @@ const styles = StyleSheet.create({
   grade: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },
   pontos: { flexDirection: 'row', justifyContent: 'center', gap: 6, height: 14, alignItems: 'flex-end' },
   ponto: { width: 6, height: 6, borderRadius: 3 },
-  tecla: { alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6 },
-  rotulo: { textAlign: 'center' },
   veu: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 16 },
   folha: { maxHeight: '90%', width: '100%', maxWidth: 520, alignSelf: 'center', overflow: 'hidden' },
   cabeca: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  seta: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)' },
+  seta: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8 },
-  icone: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  icone: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   campo: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
   acoes: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   botao: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 11 },

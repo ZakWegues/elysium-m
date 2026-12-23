@@ -3,7 +3,7 @@ import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, TextInp
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Feather from '@expo/vector-icons/Feather';
-import { useTheme } from '../../theme';
+import { comAlfa, useTheme } from '../../theme';
 import { Text } from '../ui';
 import { haptica } from '../../lib/haptica';
 import { callRpc, type Janela } from '../../lib/rpc';
@@ -36,7 +36,7 @@ export function Bancada({ pairing, aba, setAba, aoErro, atalhos, aoNovoAtalho, e
   return (
     <View style={{ gap: 10, flex: 1 }}>
       <View style={styles.linhaAbas}>
-        <View style={[styles.abas, { borderRadius: tokens.radii.full, backgroundColor: 'rgba(255,255,255,0.05)' }]}>
+        <View style={[styles.abas, { borderRadius: tokens.radii.full, backgroundColor: comAlfa(palette.text, 0.05) }]}>
           {abas.map((a) => {
             const sel = aba === a.id;
             return (
@@ -50,7 +50,7 @@ export function Bancada({ pairing, aba, setAba, aoErro, atalhos, aoNovoAtalho, e
         </View>
         {aba === 'atalhos' ? (
           <Pressable onPress={() => { void haptica.leve(); aoNovoAtalho(); }} accessibilityRole="button" accessibilityLabel="Novo atalho" hitSlop={6}
-            style={[styles.novo, { backgroundColor: 'rgba(255,255,255,0.05)' }]}>
+            style={[styles.novo, { backgroundColor: comAlfa(palette.text, 0.05) }]}>
             <Feather name="plus" size={16} color={palette.textMuted} />
           </Pressable>
         ) : null}
@@ -99,14 +99,14 @@ function Mouse({ pairing }: { pairing: Pairing }) {
   return (
     <View style={styles.linhaMouse}>
       <GestureDetector gesture={Gesture.Race(rolarDois, mover, Gesture.Exclusive(direito, clicar))}>
-        <View style={[styles.area, { borderColor: palette.glassBorder, borderRadius: tokens.radii.lg }]} accessible accessibilityLabel="Área do mouse do PC">
+        <View style={[styles.area, { backgroundColor: comAlfa(palette.text, 0.03), borderColor: palette.glassBorder, borderRadius: tokens.radii.lg }]} accessible accessibilityLabel="Área do mouse do PC">
           <Text variant="caption" color={palette.textFaint ?? palette.textMuted} style={{ textAlign: 'center' }} pointerEvents="none">
             arraste para mover · toque para clicar{'\n'}segure: botão direito · dois dedos: rolar
           </Text>
         </View>
       </GestureDetector>
       <GestureDetector gesture={roda}>
-        <View style={[styles.roda, { borderColor: palette.glassBorder, borderRadius: tokens.radii.lg }]} accessible accessibilityLabel="Rolar a página do PC">
+        <View style={[styles.roda, { backgroundColor: comAlfa(palette.text, 0.03), borderColor: palette.glassBorder, borderRadius: tokens.radii.lg }]} accessible accessibilityLabel="Rolar a página do PC">
           <Feather name="chevrons-up" size={14} color={palette.textMuted} />
           <Feather name="chevrons-down" size={14} color={palette.textMuted} />
         </View>
@@ -155,7 +155,7 @@ function Teclado({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unknown) =
         {TECLAS.map((k) => (
           <Pressable key={k.rotulo} accessibilityRole="button" accessibilityLabel={k.rotulo}
             onPress={() => { void haptica.leve(); callRpc(pairing, 'input.combo', { keys: k.keys }).catch(aoErro); }}
-            style={({ pressed }) => [styles.tecla, { borderRadius: tokens.radii.sm, backgroundColor: pressed ? palette.primarySoft : 'rgba(255,255,255,0.06)' }]}>
+            style={({ pressed }) => [styles.tecla, { borderRadius: tokens.radii.sm, backgroundColor: pressed ? palette.primarySoft : comAlfa(palette.text, 0.06) }]}>
             {k.icone ? <Feather name={k.icone} size={15} color={palette.text} /> : <Text variant="caption">{k.rotulo}</Text>}
           </Pressable>
         ))}
@@ -179,7 +179,7 @@ function Janelas({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unknown) =
   return (
     <ScrollView nestedScrollEnabled style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
       {lista.map((j) => (
-        <Animated.View key={j.hwnd} entering={FadeIn.duration(160)} style={[styles.janela, { borderRadius: tokens.radii.md, backgroundColor: 'rgba(255,255,255,0.05)' }]}>
+        <Animated.View key={j.hwnd} entering={FadeIn.duration(160)} style={[styles.janela, { borderRadius: tokens.radii.md, backgroundColor: comAlfa(palette.text, 0.05) }]}>
           <Pressable onPress={() => agir(j, 'focar')} style={{ flex: 1, gap: 1 }} accessibilityRole="button" accessibilityLabel={`Trazer ${j.titulo} para a frente`}>
             <Text variant="body" numberOfLines={1}>{j.titulo}</Text>
             <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{j.processo}{j.minimizada ? ' · minimizada' : ''}</Text>
@@ -227,7 +227,7 @@ export function PorNoPc({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unk
   return (
     // Os últimos pedidos e a resposta da Ely abrem por cima (não empurram nada): a Mesa cabe inteira.
     <View style={{ zIndex: focado || resposta ? 20 : 0 }}>
-      <View style={[styles.campoPor, { borderColor: palette.glassBorder, borderRadius: tokens.radii.lg, backgroundColor: 'rgba(255,255,255,0.04)' }]}>
+      <View style={[styles.campoPor, { borderColor: palette.glassBorder, borderRadius: tokens.radii.lg, backgroundColor: comAlfa(palette.text, 0.04) }]}>
         {destinos.map((d) => (
           <Pressable key={d.id} onPress={() => { void haptica.tique(); setDestino(d.id); }} accessibilityLabel={d.dica} accessibilityState={{ selected: destino === d.id }} hitSlop={4}
             style={[styles.destino, { backgroundColor: destino === d.id ? palette.primarySoft : 'transparent' }]}>
@@ -253,7 +253,7 @@ export function PorNoPc({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unk
         <ScrollView horizontal style={[styles.flutua, { backgroundColor: palette.surfaceRaised, borderColor: palette.glassBorder, borderRadius: tokens.radii.lg }]} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, padding: 8 }} keyboardShouldPersistTaps="handled">
           {recentes.map((r) => (
             <Pressable key={r} onPress={() => mandar(r)} accessibilityLabel={`Pôr ${r} de novo`}
-              style={[styles.recente, { borderRadius: tokens.radii.full, backgroundColor: 'rgba(255,255,255,0.06)' }]}>
+              style={[styles.recente, { borderRadius: tokens.radii.full, backgroundColor: comAlfa(palette.text, 0.06) }]}>
               <Feather name="rotate-ccw" size={11} color={palette.textMuted} />
               <Text variant="caption" numberOfLines={1} style={{ maxWidth: 160 }}>{r}</Text>
             </Pressable>
@@ -270,8 +270,8 @@ const styles = StyleSheet.create({
   novo: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   aba: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
   linhaMouse: { flexDirection: 'row', gap: 8, flex: 1 },
-  area: { flex: 1, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.03)' },
-  roda: { width: 44, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, backgroundColor: 'rgba(255,255,255,0.03)' },
+  area: { flex: 1, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  roda: { width: 44, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 },
   linha: { flexDirection: 'row', gap: 8 },
   campo: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
   enviar: { width: 48, alignItems: 'center', justifyContent: 'center' },

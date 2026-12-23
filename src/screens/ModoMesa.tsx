@@ -3,7 +3,7 @@ import { erroDe } from '../lib/textos';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { Easing, FadeIn, FadeOut, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useRef } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,7 +11,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import * as Brightness from 'expo-brightness';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import Feather from '@expo/vector-icons/Feather';
-import { useTheme } from '../theme';
+import { comAlfa, useTheme } from '../theme';
 import { Text } from '../components/ui';
 import { haptica } from '../lib/haptica';
 import { errMessage } from '../lib/errors';
@@ -19,10 +19,11 @@ import { AuthError } from '../lib/http';
 import { avisarTokenRecusado } from '../lib/erroRpc';
 import type { Pairing } from '../lib/pairing';
 import { IP_DA_PONTE } from '../lib/ponte';
-import { acentoDaCapa, layoutDaMesa, teclaQueCabe, useDescanso, useMesaAoVivo, type MidiaMesa } from '../lib/mesa';
+import { layoutDaMesa, teclaQueCabe, useDescanso, useMesaAoVivo, type MidiaMesa } from '../lib/mesa';
 import { barrasDoSistema, useBateria, type Bateria } from '../lib/mesaNativo';
-import { TocandoAgora } from '../components/mesa/TocandoAgora';
-import { SomDaMesa } from '../components/mesa/SomMesa';
+import { CartaoDaMusica, useCorDaMusica } from '../components/mesa/CartaoDaMusica';
+import { FaixaDoAndamento, useFocoETimer } from '../components/mesa/Andamento';
+import { Descanso, useClimaDaMesa, useHora } from '../components/mesa/Descanso';
 import { GradeAtalhos } from '../components/mesa/GradeAtalhos';
 import { Bancada, PorNoPc, type AbaBancada } from '../components/mesa/Bancada';
 
@@ -56,7 +57,9 @@ function Conteudo({ pairing, visivel, origem, aoFechar, aoSumir }: { pairing: Pa
   const [pedirNovo, setPedirNovo] = useState(0);
   const bateria = useBateria(visivel && naFrente);
   const midia = vivo.estado?.midia ?? null;
-  const acento = acentoDaCapa(midia?.cor, palette.primary);
+  const { acento, viva } = useCorDaMusica(midia);
+  const pc = useFocoETimer(pairing, visivel && naFrente);
+  const clima = useClimaDaMesa(pairing, visivel && naFrente);
 
   const aoErro = useCallback((e: unknown) => {
     if (e instanceof AuthError) { avisarTokenRecusado(); return; }
@@ -134,21 +137,17 @@ function Conteudo({ pairing, visivel, origem, aoFechar, aoSumir }: { pairing: Pa
 
   const fechar = (
     <Pressable onPress={() => { void haptica.leve(); aoFechar(); }} accessibilityRole="button" accessibilityLabel="Fechar o Modo Mesa" hitSlop={10}
-      style={[styles.fechar, { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: 'rgba(255,255,255,0.10)' }]}>
+      style={[styles.fechar, { backgroundColor: comAlfa(palette.text, 0.08), borderColor: comAlfa(palette.text, 0.10) }]}>
       <Feather name="chevron-down" size={22} color={palette.text} />
     </Pressable>
   );
   const pilula = <Pilula conectado={vivo.status === 'open'} ondeEsta={ondeEsta} cpu={cpu} ram={ram} bateria={bateria} />;
-  const blocoMusica = (
-    <View style={[styles.cartao, { flex: 1, borderRadius: tokens.radii.xl }]}>
-      <TocandoAgora pairing={pairing} midia={midia} acento={acento} parado={descansando} aoErro={aoErro} />
-      <SomDaMesa pairing={pairing} som={vivo.estado?.som ?? null} aoErro={aoErro} />
-    </View>
-  );
+  const blocoMusica = <CartaoDaMusica pairing={pairing} estado={vivo.estado} parado={descansando} aoErro={aoErro} style={{ flex: 1 }} />;
+  const faixa = <FaixaDoAndamento pc={pc} ligado={visivel && naFrente} baixa={deitado} />;
   const painel = (
     <Bancada pairing={pairing} aba={aba} setAba={setAba} aoErro={aoErro} estreito={deitado} direita={deitado ? pilula : undefined}
       aoNovoAtalho={() => setPedirNovo((n) => n + 1)}
-      atalhos={<GradeAtalhos pairing={pairing} som={vivo.estado?.som ?? null} acento={acento} pedirNovo={pedirNovo} aoErro={aoErro} aoAbrirJanelas={() => setAba('janelas')} />} />
+      atalhos={<GradeAtalhos pairing={pairing} som={vivo.estado?.som ?? null} midia={midia} pc={pc} aoUsar={pc.reler} pedirNovo={pedirNovo} aoErro={aoErro} aoAbrirJanelas={() => setAba('janelas')} />} />
   );
 
   return (
@@ -166,6 +165,7 @@ function Conteudo({ pairing, visivel, origem, aoFechar, aoSumir }: { pairing: Pa
                   {fechar}
                   <View style={{ flex: 1 }}><PorNoPc pairing={pairing} aoErro={aoErro} /></View>
                 </View>
+                {faixa}
                 {blocoMusica}
               </View>
               <View style={{ flex: 1.15 }}>{painel}</View>
@@ -177,6 +177,7 @@ function Conteudo({ pairing, visivel, origem, aoFechar, aoSumir }: { pairing: Pa
                 <View style={{ flex: 1 }} />
                 {pilula}
               </View>
+              {faixa}
               {blocoMusica}
               <PorNoPc pairing={pairing} aoErro={aoErro} />
               <View style={{ height: painelEmPe }}>{painel}</View>
@@ -184,7 +185,7 @@ function Conteudo({ pairing, visivel, origem, aoFechar, aoSumir }: { pairing: Pa
           )}
           </Animated.View>
 
-          {descansando ? <Descanso midia={midia} deitado={deitado} aoAcordar={tocou} bateria={bateria} conectado={vivo.status === 'open'} /> : null}
+          {descansando ? <Descanso midia={midia} acento={viva.brilho[0]} deitado={deitado} aoAcordar={tocou} bateria={bateria} conectado={vivo.status === 'open'} clima={clima} pc={pc} /> : null}
         </Animated.View>
       </GestureHandlerRootView>
     </Modal>
@@ -216,7 +217,7 @@ function Pilula({ conectado, ondeEsta, cpu, ram, bateria }: { conectado: boolean
   const corDe = (v: number) => (v >= 90 ? palette.error : v >= 70 ? palette.accent : palette.text);
   const fraca = !!bateria && !bateria.carregando && bateria.nivel < 20;
   const corBateria = bateria?.carregando ? palette.success : fraca ? palette.error : palette.text;
-  const sep = <View style={[styles.sep, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />;
+  const sep = <View style={[styles.sep, { backgroundColor: comAlfa(palette.text, 0.14) }]} />;
   const rotulo = [
     conectado ? `PC ligado, ${ondeEsta}` : 'Conectando ao PC',
     Number.isFinite(cpu) ? `CPU ${Math.round(cpu)} por cento` : '',
@@ -227,7 +228,7 @@ function Pilula({ conectado, ondeEsta, cpu, ram, bateria }: { conectado: boolean
   return (
     <Pressable accessible accessibilityLabel={rotulo} accessibilityHint="Toque para mostrar menos ou mais" accessibilityRole="button"
       onPress={() => { void haptica.tique(); pilulaEnxuta = !enxuta; setEnxuta(!enxuta); }}
-      style={[styles.pilula, { borderRadius: tokens.radii.full, backgroundColor: 'rgba(255,255,255,0.07)', borderColor: 'rgba(255,255,255,0.10)' }]}>
+      style={[styles.pilula, { borderRadius: tokens.radii.full, backgroundColor: comAlfa(palette.text, 0.07), borderColor: comAlfa(palette.text, 0.10) }]}>
       <View style={[styles.ponto, { backgroundColor: conectado ? palette.success : palette.textMuted }]} />
       {!enxuta && Number.isFinite(cpu) ? <Medida rotulo="CPU" valor={`${Math.round(cpu)}%`} cor={corDe(cpu)} /> : null}
       {!enxuta && Number.isFinite(ram) ? <Medida rotulo="RAM" valor={`${Math.round(ram)}%`} cor={corDe(ram)} /> : null}
@@ -256,62 +257,6 @@ function Medida({ rotulo, valor, cor }: { rotulo: string; valor: string; cor: st
   );
 }
 
-function useHora(): Date {
-  const [agora, setAgora] = useState(new Date());
-  useEffect(() => {
-    // Acorda na virada do minuto, não a cada segundo.
-    let t: ReturnType<typeof setTimeout>;
-    const proximo = () => { t = setTimeout(() => { setAgora(new Date()); proximo(); }, 60_000 - (Date.now() % 60_000) + 50); };
-    proximo();
-    return () => clearTimeout(t);
-  }, []);
-  return agora;
-}
-
-function Relogio({ grande }: { grande: boolean }) {
-  const { palette } = useTheme();
-  const agora = useHora();
-  const hora = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
-  return <Text variant={grande ? 'heading' : 'label'} color={grande ? '#fff' : palette.text} style={[styles.numero, grande && styles.relogioGrande]}>{hora}</Text>;
-}
-
-/**
- * O descanso: preto, o relógio grande e a música. Anda 1 px a cada minuto (a tela não marca), e
- * qualquer toque acorda — o toque não chega aos botões de baixo.
- */
-function Descanso({ midia, deitado, aoAcordar, bateria, conectado }: { midia: MidiaMesa | null; deitado: boolean; aoAcordar: () => void; bateria: Bateria | null; conectado: boolean }) {
-  const agora = useHora();
-  const m = agora.getMinutes();
-  const deslocar = { transform: [{ translateX: (m % 7) - 3 }, { translateY: (Math.floor(m / 7) % 7) - 3 }] };
-  const data = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  return (
-    <Animated.View entering={FadeIn.duration(700)} exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, styles.descanso]}>
-      <Pressable style={[StyleSheet.absoluteFill, styles.centro]} onPress={aoAcordar} accessibilityRole="button" accessibilityLabel="Acordar o Modo Mesa">
-        <View style={[styles.centro, deslocar, { gap: deitado ? 4 : 10 }]}>
-          <Relogio grande />
-          <Text variant="body" color="rgba(255,255,255,0.55)">{data}</Text>
-          {midia ? (
-            <View style={styles.tocandoDescanso}>
-              <Feather name={midia.tocando ? 'music' : 'pause'} size={14} color="rgba(255,255,255,0.55)" />
-              <Text variant="caption" color="rgba(255,255,255,0.7)" numberOfLines={1} style={{ maxWidth: 260 }}>{midia.titulo}{midia.artista ? ` · ${midia.artista}` : ''}</Text>
-            </View>
-          ) : null}
-          {/* 26/11: o PC e a bateria, discretos — de longe dá para ver se precisa pôr na tomada. */}
-          <View style={styles.tocandoDescanso}>
-            <View style={[styles.ponto, { backgroundColor: conectado ? 'rgba(74,222,128,0.7)' : 'rgba(255,255,255,0.3)' }]} />
-            {bateria ? (
-              <>
-                <Feather name={bateria.carregando ? 'battery-charging' : 'battery'} size={14} color={!bateria.carregando && bateria.nivel < 20 ? '#ff6b6b' : 'rgba(255,255,255,0.55)'} />
-                <Text variant="caption" color="rgba(255,255,255,0.55)" style={styles.numero}>{bateria.nivel}%</Text>
-              </>
-            ) : null}
-          </View>
-        </View>
-      </Pressable>
-    </Animated.View>
-  );
-}
-
 const styles = StyleSheet.create({
   linhaTopo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   fechar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
@@ -322,10 +267,5 @@ const styles = StyleSheet.create({
   medida: { alignItems: 'center' },
   mini: { fontSize: 11, lineHeight: 13 },
   numero: { fontVariant: ['tabular-nums'] },
-  cartao: { padding: 14, gap: 12, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.09)' },
   deitado: { flex: 1, flexDirection: 'row' },
-  descanso: { backgroundColor: 'rgba(0,0,0,0.94)' },
-  centro: { alignItems: 'center', justifyContent: 'center' },
-  relogioGrande: { fontSize: 84, lineHeight: 92, fontWeight: '200', letterSpacing: 2 },
-  tocandoDescanso: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
 });

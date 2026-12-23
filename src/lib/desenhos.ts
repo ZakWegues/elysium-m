@@ -66,8 +66,74 @@ export const DESENHOS = {
     `${chao(56)}<rect x="14" y="26" width="132" height="110" rx="18" fill="url(#deTe1)"/><path d="M14 44a18 18 0 0 1 18-18h96a18 18 0 0 1 18 18v10H14z" fill="url(#deTe2)"/><g fill="#fff" opacity="0.85"><circle cx="32" cy="40" r="4.5"/><circle cx="46" cy="40" r="4.5"/></g><rect x="28" y="90" width="18" height="32" rx="6" fill="url(#deTe4)"/><rect x="52" y="74" width="18" height="48" rx="6" fill="url(#deTe3)"/><rect x="76" y="98" width="18" height="24" rx="6" fill="url(#deTe2)"/><circle cx="121" cy="84" r="15" fill="url(#deTe4)"/><path d="M114 84l5 5 9-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M106 114h28" stroke="#A9B6D6" stroke-width="7" stroke-linecap="round"/>`),
   paleta: svg(g('dePa1', 0.3, 1, '#F3C48F', '#B4703A') + g('dePa2', 1, 0.3, '#FFE3A6', '#E89A2C'),
     `${chao(52)}<path d="M80 24c-36 0-62 24-62 54s26 54 54 54c12 0 15-8 11-16-5-10 1-20 13-20h20c16 0 26-10 26-24 0-28-28-48-62-48z" fill="url(#dePa1)"/><circle cx="50" cy="62" r="11" fill="#4D8DF6"/><circle cx="78" cy="48" r="11" fill="#E0559A"/><circle cx="108" cy="58" r="11" fill="#2FB889"/><circle cx="44" cy="92" r="11" fill="#FFC23D"/><g fill="#fff" opacity="0.55"><circle cx="46" cy="58" r="3.5"/><circle cx="74" cy="44" r="3.5"/><circle cx="104" cy="54" r="3.5"/><circle cx="40" cy="88" r="3.5"/></g>${brilho('M34 56a46 46 0 0 1 24-22', 4)}`),
+  // 23/12: os das teclas do Modo Mesa, da aba PC e da Central de controle (`teclas.ts`).
+  copiar: svg(g('deCo1', 0.3, 1, '#BFD0F5', '#7288C4') + g('deCo2', 0.3, 1, '#FFFFFF', '#CFDAF5'),
+    `${chao(46)}<rect x="24" y="18" width="78" height="96" rx="14" fill="url(#deCo1)"/><rect x="54" y="42" width="82" height="98" rx="14" fill="url(#deCo2)"/><path d="M72 70h46M72 90h46M72 110h26" stroke="#7F95CF" stroke-width="8" stroke-linecap="round"/>${brilho('M36 34h38', 4)}`),
+  desfazer: svg(g('deDe1', 0.4, 1, '#FFE08A', '#F29A2E', '#B85A12'),
+    `${chao(44)}<path d="M54 64h40a30 30 0 0 1 0 60H52" fill="none" stroke="#8A3F0A" stroke-width="22" stroke-linecap="round" opacity="0.55" transform="translate(0 6)"/><path d="M54 64h40a30 30 0 0 1 0 60H52" fill="none" stroke="#F5A83A" stroke-width="22" stroke-linecap="round"/><path d="M66 22L18 64l48 42z" fill="url(#deDe1)" stroke="url(#deDe1)" stroke-width="10" stroke-linejoin="round"/>${brilho('M56 40L34 60', 6)}${brilho('M74 60h22a26 26 0 0 1 20 10', 4)}`),
+  janelas: svg(g('deJa1', 0.3, 1, '#9AD8FF', '#3A7FD6') + g('deJa2', 0.3, 1, '#FFFFFF', '#CFDDF6') + g('deJa3', 0.2, 1, '#FFB07A', '#EC6A3A'),
+    `${chao(56)}<rect x="46" y="20" width="98" height="76" rx="13" fill="url(#deJa1)"/><rect x="16" y="48" width="104" height="88" rx="14" fill="url(#deJa2)"/><path d="M16 62a14 14 0 0 1 14-14h76a14 14 0 0 1 14 14v10H16z" fill="url(#deJa3)"/><g fill="#fff"><circle cx="32" cy="60" r="4.5"/><circle cx="46" cy="60" r="4.5"/></g><path d="M34 92h50M34 110h32" stroke="#9DB2DC" stroke-width="8" stroke-linecap="round"/>${brilho('M60 32h50', 4)}`),
+  video: svg(g('deVi1', 0.3, 1, '#FFFFFF', '#E3D8DC') + g('deVi2', 0.4, 1, '#FF8A7A', '#E0302E', '#9C1418'),
+    `${chao(54, 136)}<rect x="12" y="32" width="136" height="98" rx="30" fill="url(#deVi1)"/><path d="M64 56l44 25-44 25z" fill="url(#deVi2)" stroke="url(#deVi2)" stroke-width="10" stroke-linejoin="round"/>${brilho('M34 46h52', 5)}`),
+  musica: svg(g('deMu1', 0.3, 1, '#FFFFFF', '#D8E8DE') + g('deMu2', 0.4, 1, '#FFFFFF', '#B9D6C6'),
+    `${chao(46)}<path d="M56 40v72M124 26v72" stroke="url(#deMu1)" stroke-width="13" stroke-linecap="round"/><path d="M50 34l80-18v26L50 60z" fill="url(#deMu1)" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><ellipse cx="42" cy="116" rx="23" ry="18" transform="rotate(-16 42 116)" fill="url(#deMu2)"/><ellipse cx="110" cy="102" rx="23" ry="18" transform="rotate(-16 110 102)" fill="url(#deMu2)"/><path d="M28 112a15 11 0 0 1 14-10M96 98a15 11 0 0 1 14-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`),
+  mensagem: svg(g('deMe1', 0.3, 1, '#FFFFFF', '#CDEBDD'),
+    `${chao(48)}<path d="M80 18c36 0 64 23 64 53s-28 53-64 53c-8 0-16-1-23-3l-35 15 11-30C22 96 16 84 16 71c0-30 28-53 64-53z" fill="url(#deMe1)"/><g fill="#23A06A"><circle cx="50" cy="72" r="10"/><circle cx="80" cy="72" r="10"/><circle cx="110" cy="72" r="10"/></g>${brilho('M34 54c6-12 18-19 32-22', 5)}`),
+  alvo: svg(g('deAl1', 0.4, 1, '#FF9A86', '#E03A35', '#9A1C20') + g('deAl2', 0.4, 1, '#FFFFFF', '#E4DADF') + g('deAl3', 1, 0.3, '#FFE08A', '#F0932B'),
+    `${chao(46, 146)}<circle cx="74" cy="84" r="58" fill="url(#deAl1)"/><circle cx="74" cy="84" r="42" fill="url(#deAl2)"/><circle cx="74" cy="84" r="27" fill="url(#deAl1)"/><circle cx="74" cy="84" r="12" fill="url(#deAl2)"/><path d="M74 84l46-46" stroke="#6B2A10" stroke-width="8" stroke-linecap="round"/><path d="M112 46l2-24 20-12 2 14 14 2-12 20z" fill="url(#deAl3)" stroke="url(#deAl3)" stroke-width="4" stroke-linejoin="round"/>${brilho('M28 66a50 50 0 0 1 22-26', 5)}`),
+  telaCheia: svg(g('deTc1', 0.3, 1, '#6B7696', '#1D2340') + g('deTc2', 0.4, 1, '#FFFFFF', '#D3DCF5'),
+    `${chao(52)}<rect x="14" y="22" width="132" height="112" rx="24" fill="url(#deTc1)"/><g fill="none" stroke="url(#deTc2)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M40 66V48h20M120 66V48h-20M40 90v18h20M120 90v18h-20"/></g>${brilho('M34 32h44', 4)}`),
+  grafico: svg(g('deGr1', 0.3, 1, '#FFFFFF', '#D3DCF2') + g('deGr2', 0, 1, '#8FF0BE', '#1E9A66') + g('deGr3', 0, 1, '#FFD98A', '#EE8A2A') + g('deGr4', 0, 1, '#FF9E8A', '#D5423A'),
+    `${chao(54)}<rect x="16" y="20" width="128" height="118" rx="24" fill="url(#deGr1)"/><rect x="38" y="82" width="22" height="36" rx="8" fill="url(#deGr2)"/><rect x="69" y="60" width="22" height="58" rx="8" fill="url(#deGr3)"/><rect x="100" y="42" width="22" height="76" rx="8" fill="url(#deGr4)"/>`),
+  raio: svg(g('deRa1', 0.3, 1, '#FFF6B8', '#FFC83D', '#E07A14'),
+    `${chao(34, 146)}<path d="M92 12L34 88h36l-10 60 66-82H86z" fill="#7A3A06" opacity="0.4" transform="translate(4 6)"/><path d="M92 12L34 88h36l-10 60 66-82H86z" fill="url(#deRa1)" stroke="url(#deRa1)" stroke-width="8" stroke-linejoin="round"/>${brilho('M82 34L54 72', 5)}`),
+  globo: svg(g('deGl1', 0.5, 1, '#A9ECFF', '#2F8FE0', '#17408F') + g('deGl2', 0.4, 1, '#B8F5B0', '#2FA35E'),
+    `${chao(42, 146)}<circle cx="80" cy="78" r="60" fill="url(#deGl1)"/><path d="M40 40c18-8 30 2 28 14s-20 8-22 22-20 8-24-2 6-28 18-34zM92 24c18 2 34 14 42 32-8 4-18 0-22 8s6 14 0 26-18 20-22 8 4-18-6-28-14-14-6-24 6-20 14-22zM64 108c10-4 22 4 20 12s-10 14-16 14-14-22-4-26z" fill="url(#deGl2)"/>${brilho('M34 58a50 50 0 0 1 20-24', 5)}`),
+  terminal: svg(g('deTr1', 0.3, 1, '#59638A', '#141830'),
+    `${chao(56)}<rect x="12" y="24" width="136" height="112" rx="20" fill="url(#deTr1)"/><path d="M12 44a20 20 0 0 1 20-20h96a20 20 0 0 1 20 20v6H12z" fill="#7D89AB"/><g><circle cx="32" cy="37" r="5" fill="#FF7A6B"/><circle cx="48" cy="37" r="5" fill="#FFC94F"/><circle cx="64" cy="37" r="5" fill="#5FE0A0"/></g><path d="M36 72l20 16-20 16M70 108h36" fill="none" stroke="#7FF0B0" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`),
+  codigo: svg(g('deCd1', 0.3, 1, '#FFFFFF', '#D6DEF6') + g('deCd2', 0.3, 1, '#8F7BFF', '#4B2FB8'),
+    `${chao(54)}<rect x="14" y="22" width="132" height="114" rx="26" fill="url(#deCd1)"/><path d="M56 58L34 80l22 22M104 58l22 22-22 22" fill="none" stroke="url(#deCd2)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M88 50L72 110" stroke="#F0832B" stroke-width="11" stroke-linecap="round"/>`),
+  carta: svg(g('deCt1', 0.3, 1, '#FFFFFF', '#CBD6F2') + g('deCt2', 0.2, 1, '#F4F7FF', '#B4C3EA'),
+    `${chao(56, 136)}<rect x="12" y="34" width="136" height="96" rx="18" fill="url(#deCt1)"/><path d="M18 122l50-44M142 122L92 78" stroke="#A9B9E2" stroke-width="6" stroke-linecap="round"/><path d="M14 46a18 18 0 0 1 16-12h100a18 18 0 0 1 16 12L90 88a16 16 0 0 1-20 0z" fill="url(#deCt2)" stroke="#9FB0DE" stroke-width="4" stroke-linejoin="round"/><circle cx="130" cy="40" r="17" fill="#EE4B45"/>`),
+  cafe: svg(g('deCf1', 0.3, 1, '#FFFFFF', '#E2D3C6') + g('deCf2', 0.3, 1, '#8A5230', '#472310'),
+    `${chao(54, 144)}<path d="M112 66h12a20 20 0 0 1 0 40h-14" fill="none" stroke="#D9C6B6" stroke-width="12"/><path d="M24 54h92v44a38 38 0 0 1-38 38H62a38 38 0 0 1-38-38z" fill="url(#deCf1)"/><ellipse cx="70" cy="56" rx="46" ry="12" fill="#F6EDE4"/><ellipse cx="70" cy="57" rx="38" ry="8" fill="url(#deCf2)"/><path d="M52 36c-6-8 6-12 0-22M76 36c-6-8 6-12 0-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity="0.6"/>${brilho('M36 78v18a26 26 0 0 0 8 18', 5)}`),
+  coracao: svg(g('deCr1', 0.4, 1, '#FFB0B8', '#EE4460', '#9C1638'),
+    `${chao(42, 146)}<path d="M80 136C28 100 16 76 16 54a33 33 0 0 1 64-12 33 33 0 0 1 64 12c0 22-12 46-64 82z" fill="url(#deCr1)"/>${brilho('M32 56a19 19 0 0 1 16-20', 7)}`),
+  fone: svg(g('deFo1', 0.3, 1, '#F5F6FA', '#8D95AA') + g('deFo2', 0.3, 1, '#C6A8FF', '#6636C8'),
+    `${chao(48, 146)}<path d="M28 96V80a52 52 0 0 1 104 0v16" fill="none" stroke="url(#deFo1)" stroke-width="13" stroke-linecap="round"/><rect x="16" y="82" width="36" height="56" rx="17" fill="url(#deFo2)"/><rect x="108" y="82" width="36" height="56" rx="17" fill="url(#deFo2)"/>${brilho('M28 98v20', 5)}${brilho('M120 98v20', 5)}`),
+  energia: svg(g('deEn1', 0.4, 1, '#FF9A86', '#DE3A34', '#8F181C'),
+    `${chao(42, 146)}<circle cx="80" cy="80" r="62" fill="url(#deEn1)"/><path d="M56 58a34 34 0 1 0 48 0" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/><path d="M80 40v36" stroke="#fff" stroke-width="13" stroke-linecap="round"/>${brilho('M30 66a52 52 0 0 1 18-26', 5)}`),
+  altofalante: svg(g('deAf1', 0.3, 1, '#FFFFFF', '#C7D2EE') + g('deAf2', 0.3, 1, '#E8EDFA', '#94A3C8'),
+    `${chao(48, 140)}<rect x="14" y="56" width="40" height="50" rx="12" fill="url(#deAf2)"/><path d="M44 58l38-32a6 6 0 0 1 10 5v98a6 6 0 0 1-10 5l-38-32z" fill="url(#deAf1)"/><path d="M110 60q12 20 0 42M126 44q24 36 0 74" fill="none" stroke="#FFD98A" stroke-width="11" stroke-linecap="round"/>${brilho('M60 58l18-15', 5)}`),
+  disco: svg(g('deDi1', 0.3, 1, '#EDF1FB', '#8C98B8') + g('deDi2', 0.5, 1, '#FFFFFF', '#A9B4D0', '#D9E0F2') + g('deDi3', 0.3, 1, '#7FE3B4', '#1E8A5E'),
+    `${chao(48)}<rect x="24" y="14" width="112" height="126" rx="22" fill="url(#deDi1)"/><circle cx="80" cy="66" r="40" fill="url(#deDi2)" stroke="#7B88AA" stroke-width="4"/><circle cx="80" cy="66" r="11" fill="#4A5676"/><path d="M118 110L88 74" stroke="#4A5676" stroke-width="9" stroke-linecap="round"/><rect x="40" y="116" width="44" height="11" rx="5.500" fill="url(#deDi3)"/><circle cx="118" cy="112" r="8" fill="#4A5676"/>${brilho('M50 52a34 34 0 0 1 16-16', 4)}`),
+  agua: svg(g('deAg1', 0.2, 1, '#FFFFFF', '#B9D4F2') + g('deAg2', 0.3, 1, '#8FE3FF', '#2B8FE0'),
+    `${chao(40)}<path d="M42 30h76l-9 96c-1 8-6 12-13 12H64c-7 0-12-4-13-12z" fill="url(#deAg1)" opacity="0.75"/><path d="M47 62c12-8 22 6 34 0s20-6 32 0l-6 62c-1 6-4 8-9 8H62c-5 0-8-2-9-8z" fill="url(#deAg2)"/><ellipse cx="80" cy="30" rx="38" ry="7" fill="#fff" opacity="0.9"/><circle cx="70" cy="92" r="5" fill="#fff" opacity="0.6"/><circle cx="88" cy="108" r="4" fill="#fff" opacity="0.5"/>${brilho('M56 44l6 70')}`),
+  cursor: svg(g('deCu1', 0.5, 1, '#FFFFFF', '#C6D4F2') + g('deCu2', 0.3, 1, '#FFE08A', '#F0902A'),
+    `${chao(38, 142)}<path d="M54 26c-4-4-10-1-10 4v80c0 6 7 8 11 4l17-17 14 32c1 4 5 5 9 4l9-4c4-2 5-6 4-9l-14-31h23c6 0 8-7 4-11z" fill="url(#deCu1)"/><path d="M58 98L72 83l18 41-6 3z" fill="#7F92C4" opacity="0.45"/><circle cx="120" cy="42" r="11" fill="url(#deCu2)"/>${brilho('M54 42v44')}`),
+  apps: svg(g('deAs1', 0.3, 1, '#8FD0FF', '#2F6BD6') + g('deAs2', 0.3, 1, '#FFC79A', '#EE6A30') + g('deAs3', 0.3, 1, '#A8F5CB', '#22935F') + g('deAs4', 0.3, 1, '#D9B8FF', '#7A3FD0'),
+    `${chao(54, 146)}<rect x="16" y="16" width="58" height="58" rx="18" fill="url(#deAs1)"/><rect x="86" y="16" width="58" height="58" rx="18" fill="url(#deAs2)"/><rect x="16" y="86" width="58" height="58" rx="18" fill="url(#deAs3)"/><rect x="86" y="86" width="58" height="58" rx="18" fill="url(#deAs4)"/>${brilho('M30 28h18', 5)}${brilho('M100 28h18', 5)}${brilho('M30 98h18', 5)}${brilho('M100 98h18', 5)}`),
+  bateria: svg(g('deBt1', 0.3, 1, '#F2F5FC', '#8E9ABA') + g('deBt2', 0.2, 1, '#A8F5B8', '#27A05C'),
+    `${chao(44, 148)}<rect x="62" y="8" width="36" height="18" rx="7" fill="#8E9ABA"/><rect x="38" y="20" width="84" height="122" rx="22" fill="url(#deBt1)"/><rect x="50" y="32" width="60" height="98" rx="13" fill="#2A3350"/><rect x="50" y="56" width="60" height="74" rx="13" fill="url(#deBt2)"/><path d="M86 62L64 96h14l-6 26 24-34H82z" fill="#fff"/>`),
+  chip: svg(g('deCh1', 0.3, 1, '#8D7BFF', '#3D2A9E') + g('deCh2', 0.3, 1, '#FFE08A', '#E8932B'),
+    `${chao(48, 148)}<g stroke="#E9B95A" stroke-width="9" stroke-linecap="round"><path d="M56 14v14M80 14v14M104 14v14M56 128v14M80 128v14M104 128v14M14 56h14M14 80h14M14 104h14M132 56h14M132 80h14M132 104h14"/></g><rect x="26" y="26" width="108" height="104" rx="22" fill="url(#deCh1)"/><rect x="54" y="52" width="52" height="52" rx="13" fill="url(#deCh2)"/><path d="M68 78h24M80 66v24" stroke="#8A4A10" stroke-width="6" stroke-linecap="round"/>${brilho('M42 40h32', 5)}`),
 } as const;
 export type Desenho = keyof typeof DESENHOS;
+
+/** 23/12 — o desenho e a cor de uma rotina, pelo nome e pelo pedido dela. Pura. */
+const DAS_ROTINAS: [RegExp, string, 'roxo' | 'azul' | 'verde' | 'laranja' | 'rosa' | 'petroleo' | 'grafite'][] = [
+  [/dormir|noite|boa noite/, 'lua', 'roxo'], [/bom dia|manha|acordar|resumo do dia/, 'sol', 'laranja'], [/agua|beber/, 'agua', 'azul'],
+  [/semana|metas|habito/, 'calendario', 'verde'], [/expediente|trabalho/, 'maleta', 'petroleo'], [/lembrete/, 'sino', 'rosa'], [/tempo|clima|chuva/, 'chuva', 'azul'],
+  [/estud|aula|prova/, 'livro', 'verde'], [/trein|academia/, 'haltere', 'verde'], [/foco|jogo/, 'alvo', 'azul'], [/music|spotify|tocar/, 'musica', 'verde'], [/volume|som/, 'altofalante', 'grafite'], [/\bpc\b|computador/, 'pc', 'grafite'],
+];
+export function desenhoDaRotina(nome: string, texto = ''): { figura: string; cor: (typeof DAS_ROTINAS)[number][2] } {
+  // O nome manda; só sem pista nele vale o pedido.
+  for (const t of [nome, texto].map((x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())) {
+    const achou = DAS_ROTINAS.find(([re]) => re.test(t));
+    if (achou) return { figura: achou[1], cor: achou[2] };
+  }
+  return { figura: 'raio', cor: 'petroleo' };
+}
 
 const DO_EMOJI: Record<string, string> = {
   '🎬': DESENHOS.claquete, '📺': DESENHOS.tv, '📚': ARTES.livro, '📖': ARTES.livro, '🛒': DESENHOS.sacola, '🛍': DESENHOS.sacola,

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
+import { ehHoje } from './hojeNova';
+import { agendaDeHoje } from './palco';
 import type { Pairing } from './pairing';
-import { callRpc } from './rpc';
+import { callRpc, type PainelHoje } from './rpc';
 import { openTelemetryStream, type TelemetryFrame, type TelemetryStatus } from './telemetry';
+import { esquecido, marcadas, naoMarcadas, type TreinoAtivo } from './treinoAtivo';
 
 /**
  * O Modo Mesa (25/11): o celular apoiado ao lado do PC vira a central de controle dele. O que toca e o
@@ -79,31 +82,41 @@ export function acentoDaCapa(cor: string | undefined, padrao: string): string {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 70 ? padrao : cor!;
 }
 
-/** Matiz (0–360) de um #rrggbb. Pura. */
-export function matiz(cor: string): number {
-  const n = parseInt(cor.slice(1, 7), 16);
-  const [r, g, b] = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-  if (!d) return 0;
-  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return (h * 60 + 360) % 360;
-}
-const distancia = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+/** O foco e o timer do PC, e a diferença entre o relógio dele e o daqui. */
+export type FocoETimer = { foco: { ate: number; minutos: number } | null; timer: { nome: string; fimEm: number; duracaoMs: number } | null; diferenca: number };
+/** O que está correndo agora: `ms` é o tempo que aparece grande e `medida` (0 a 1), o quanto já foi. */
+export type AndamentoMesa = { tipo: 'treino' | 'foco' | 'timer'; titulo: string; detalhe: string; ms: number; medida: number };
 
-/**
- * As quatro cores das fileiras da grade (26/11): a primeira é o acento; as outras, a do tema e
- * depois as da lista, pulando a que ficar perto demais (< 60°) de uma já escolhida — no Glass
- * Âmbar o detalhe do tema é o mesmo âmbar fixo que a 4ª fileira usava, e as duas repetiam. Pura.
- */
-export function coresDosGrupos(acento: string, detalhe: string): string[] {
-  const candidatas = [detalhe, '#4ade80', '#5fb4ff', '#b58cff', '#ff7a9a', '#f2c14e', '#3fe0c8'];
-  const escolhidas = [acento];
-  while (escolhidas.length < 4) {
-    const longe = (c: string) => Math.min(...escolhidas.map((e) => distancia(matiz(e), matiz(c))));
-    const livres = candidatas.filter((c) => !escolhidas.includes(c));
-    escolhidas.push(livres.find((c) => longe(c) >= 60) ?? livres.reduce((m, c) => (longe(c) > longe(m) ? c : m)));
+/** 23/12: um só na tela — o treino ganha do foco, que ganha do timer. Esquecido ou vencido não conta. Pura. */
+export function andamentoDaMesa(treino: TreinoAtivo | null, pc: FocoETimer, agora: number): AndamentoMesa | null {
+  if (treino && !esquecido(treino, agora)) {
+    const feitas = marcadas(treino), total = feitas + naoMarcadas(treino), descanso = (treino.descansoAte ?? 0) - agora;
+    return {
+      tipo: 'treino', titulo: treino.nome, detalhe: descanso > 0 ? 'Descanso' : `${feitas} de ${total} séries`,
+      ms: descanso > 0 ? descanso : agora - treino.inicio, medida: total ? feitas / total : 0,
+    };
   }
-  return escolhidas;
+  const la = agora + pc.diferenca, parte = (falta: number, todo: number) => (todo > 0 ? Math.min(1, Math.max(0, 1 - falta / todo)) : 0);
+  if (pc.foco && pc.foco.ate > la) { const falta = pc.foco.ate - la; return { tipo: 'foco', titulo: 'Foco', detalhe: `${pc.foco.minutos} min`, ms: falta, medida: parte(falta, pc.foco.minutos * 60_000) }; }
+  if (pc.timer && pc.timer.fimEm > la) { const falta = pc.timer.fimEm - la; return { tipo: 'timer', titulo: pc.timer.nome || 'Timer', detalhe: 'Timer no PC', ms: falta, medida: parte(falta, pc.timer.duracaoMs) }; }
+  return null;
+}
+
+/** O próximo com hora hoje (tarefa, lembrete ou rotina), da cópia do dia. Pura. */
+export function proximoDeHoje(painel: PainelHoje | null, agora: number): { em: number; hora: string; texto: string } | null {
+  if (!painel || !ehHoje(painel.geradoEm, agora)) return null;
+  return agendaDeHoje({ agora, tarefas: (painel.tarefas ?? []).filter((t) => !t.feita), lembretes: painel.lembretes ?? [], rotinas: painel.rotinasHoje ?? [] }).find((x) => !x.passou) ?? null;
+}
+
+/** A lâmpada da tecla: ligada, desligada ou nenhuma (não é coisa de ligar). Pura. */
+export function luzDoAtalho(a: Pick<Atalho, 'tipo' | 'valor'>, e: { som: SomMesa | null; midia: MidiaMesa | null } & FocoETimer, agora = Date.now()): boolean | undefined {
+  const la = agora + e.diferenca;
+  if (a.tipo === 'app') return /spotify/i.test(a.valor) ? !!e.midia?.tocando && /spotify/i.test(e.midia.app) : undefined;
+  if (a.tipo !== 'acao') return undefined;
+  if (a.valor === 'microfone') return e.som?.micMudo == null ? undefined : !e.som.micMudo;
+  if (a.valor === 'foco') return !!e.foco && e.foco.ate > la;
+  if (a.valor === 'timer') return !!e.timer && e.timer.fimEm > la;
+  return undefined;
 }
 
 /** Nome curto da saída: "SAMSUNG (NVIDIA High Definition Audio)" → "SAMSUNG". Pura. */
@@ -117,7 +130,7 @@ export function teclasDoAtalho(valor: string): string[] {
 }
 
 /** Faz o atalho. Devolve a frase curta para o aviso, ou lança com o erro. */
-export async function executarAtalho(p: Pairing, a: Atalho, som: SomMesa | null): Promise<string> {
+export async function executarAtalho(p: Pairing, a: Atalho, som: SomMesa | null, focado = false): Promise<string> {
   switch (a.tipo) {
     case 'app': await callRpc(p, 'apps.open', { name: a.valor }, { timeoutMs: 15000 }); return `Abrindo ${a.rotulo}`;
     case 'preset': await callRpc(p, 'presets.run', { name: a.valor }, { timeoutMs: 30000 }); return a.rotulo;
@@ -137,7 +150,10 @@ export async function executarAtalho(p: Pairing, a: Atalho, som: SomMesa | null)
     case 'print': return (await callRpc(p, 'screen.screenshot', {}, { timeoutMs: 20000 })).message || 'Print salvo';
     case 'area': await callRpc(p, 'input.combo', { keys: ['win', 'd'] }); return 'Área de trabalho';
     case 'youtube': await callRpc(p, 'mesa.abrir', { url: 'https://www.youtube.com' }); return 'Abrindo o YouTube';
-    case 'foco': await callRpc(p, 'foco.start', { minutos: 25 }, { timeoutMs: 8000 }); return 'Foco de 25 min';
+    case 'foco':
+      // Com o foco correndo, a mesma tecla desliga.
+      if (focado) { await callRpc(p, 'foco.stop', {}, { timeoutMs: 8000 }); return 'Foco desligado'; }
+      await callRpc(p, 'foco.start', { minutos: 25 }, { timeoutMs: 8000 }); return 'Foco de 25 min';
     case 'timer': await callRpc(p, 'timers.start', { minutos: 5 }, { timeoutMs: 8000 }); return 'Timer de 5 min';
     case 'copiar': {
       const { text } = await callRpc(p, 'clipboard.get');

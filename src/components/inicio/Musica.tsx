@@ -19,10 +19,10 @@ import { BRANCO, BRANCO_FRACO, Colorido } from './pecas';
  * 23/12 — a música na Início, refeita: a capa ocupa o card até a borda e se desfaz na cor dela; por
  * cima, o nome, a onda que anda enquanto toca e botões cheios, grandes. Quatro tamanhos.
  */
-const ANTERIOR = 'M5.5 5a1 1 0 0 1 1 1v4.9l9.9-6.2A1.4 1.4 0 0 1 18.6 6v12a1.4 1.4 0 0 1-2.2 1.2L6.5 13v5a1 1 0 0 1-2 0V6a1 1 0 0 1 1-1z';
-const TOCAR = 'M7.2 4.6a1.5 1.5 0 0 1 2.3-1.3l11 7.4a1.6 1.6 0 0 1 0 2.6l-11 7.4a1.5 1.5 0 0 1-2.3-1.3z';
-const PAUSAR = 'M7.6 4h1.8A1.6 1.6 0 0 1 11 5.6v12.8A1.6 1.6 0 0 1 9.4 20H7.6A1.6 1.6 0 0 1 6 18.4V5.6A1.6 1.6 0 0 1 7.6 4zM14.6 4h1.8A1.6 1.6 0 0 1 18 5.6v12.8a1.6 1.6 0 0 1-1.6 1.6h-1.8a1.6 1.6 0 0 1-1.6-1.6V5.6A1.6 1.6 0 0 1 14.6 4z';
-const Forma = ({ d, cor, lado, espelho }: { d: string; cor: string; lado: number; espelho?: boolean }) => (
+export const ANTERIOR = 'M5.5 5a1 1 0 0 1 1 1v4.9l9.9-6.2A1.4 1.4 0 0 1 18.6 6v12a1.4 1.4 0 0 1-2.2 1.2L6.5 13v5a1 1 0 0 1-2 0V6a1 1 0 0 1 1-1z';
+export const TOCAR = 'M7.2 4.6a1.5 1.5 0 0 1 2.3-1.3l11 7.4a1.6 1.6 0 0 1 0 2.6l-11 7.4a1.5 1.5 0 0 1-2.3-1.3z';
+export const PAUSAR = 'M7.6 4h1.8A1.6 1.6 0 0 1 11 5.6v12.8A1.6 1.6 0 0 1 9.4 20H7.6A1.6 1.6 0 0 1 6 18.4V5.6A1.6 1.6 0 0 1 7.6 4zM14.6 4h1.8A1.6 1.6 0 0 1 18 5.6v12.8a1.6 1.6 0 0 1-1.6 1.6h-1.8a1.6 1.6 0 0 1-1.6-1.6V5.6A1.6 1.6 0 0 1 14.6 4z';
+export const Forma = ({ d, cor, lado, espelho }: { d: string; cor: string; lado: number; espelho?: boolean }) => (
   <Svg width={lado} height={lado} viewBox="0 0 24 24" style={espelho ? { transform: [{ scaleX: -1 }] } : undefined}><Path d={d} fill={cor} /></Svg>
 );
 

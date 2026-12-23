@@ -20,18 +20,22 @@ import { confirmDestructive } from '../lib/confirm';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { openTelemetryStream, TelemetryFrame, TelemetryStatus } from '../lib/telemetry';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, SvgXml } from 'react-native-svg';
 import {
-  abertosDosInstalados, agruparProcessos, caminhoDoGrafico, empurrar, nomeDoProcesso, semSufixo, tamanhoMB, tempoLigado, velocidade,
+  abertosDosInstalados, agruparProcessos, caminhoDoGrafico, empurrar, nomeDoProcesso, numerosDosBlocos, semSufixo, tamanhoMB, tempoLigado, velocidade,
 } from '../lib/pcPaineis';
 import { useTheme } from '../theme';
 import TrackpadFullscreen from './TrackpadFullscreen';
 import { ModoMesa, type Origem } from './ModoMesa';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BarraMidia } from '../components/BarraMidia';
 import { MiniTrackpad } from '../components/MiniTrackpad';
-import SpotifyPlayer, { SpotifyBar } from './SpotifyPlayer';
-import { Sugestoes } from '../components/musica/Sugestoes';
+import SpotifyPlayer from './SpotifyPlayer';
+import { FolhaMusica } from '../components/musica/FolhaMusica';
+import { CartaoDaMusica } from '../components/mesa/CartaoDaMusica';
+import { BlocoDoPc, MedidaDoPc } from '../components/pc/BlocosDoPc';
+import { TeclaColorida } from '../components/TeclaColorida';
+import { useMesaAoVivo } from '../lib/mesa';
+import { CORES_TECLA, teclaDe, type CorTecla } from '../lib/teclas';
 import { useAVista } from '../components/AbaViva';
 import { usePrevia, type Previa } from '../components/pc/usePrevia';
 import { useResumosPaineis } from '../components/pc/useResumosPaineis';
@@ -61,30 +65,24 @@ type PainelId =
   | 'lembretes' | 'memoria' | 'monitor' | 'processos'
   | 'programas' | 'janelas' | 'energia' | 'transferencia' | 'armazenamento';
 
-type Painel = { id: PainelId | 'spotify'; titulo: string; icone: keyof typeof Feather.glyphMap; resumo: string; area: 'pc' | 'ely' | 'musica' };
-const GRUPOS_PAINEIS: { titulo: string; paineis: Painel[] }[] = [
-  { titulo: 'No PC agora', paineis: [
-    { id: 'monitor', titulo: 'Monitor', icone: 'activity', resumo: 'CPU, RAM e discos', area: 'pc' },
-    { id: 'programas', titulo: 'Programas', icone: 'grid', resumo: 'Abertos, abrir e fechar', area: 'pc' },
-    { id: 'janelas', titulo: 'Janelas', icone: 'layers', resumo: 'Focar, minimizar, só esta', area: 'pc' },
-    { id: 'processos', titulo: 'Processos', icone: 'cpu', resumo: 'Encerrar à força', area: 'pc' },
-  ] },
-  { titulo: 'Arquivos e energia', paineis: [
-    { id: 'armazenamento', titulo: 'Armazenamento', icone: 'hard-drive', resumo: 'O que ocupa o disco', area: 'pc' },
-    { id: 'transferencia', titulo: 'Transferência', icone: 'clipboard', resumo: 'Colar entre os dois', area: 'pc' },
-    { id: 'energia', titulo: 'Energia', icone: 'power', resumo: 'Bloquear, desligar', area: 'pc' },
-  ] },
-  { titulo: 'Ely e música', paineis: [
-    { id: 'lembretes', titulo: 'Lembretes', icone: 'bell', resumo: 'Ver e cancelar', area: 'ely' },
-    { id: 'memoria', titulo: 'O que a Ely sabe', icone: 'bookmark', resumo: 'Fatos e conversas', area: 'ely' },
-    { id: 'spotify', titulo: 'Spotify', icone: 'music', resumo: 'Player completo', area: 'musica' },
-  ] },
+/** O título de cada gaveta. */
+const TITULOS: Record<PainelId, string> = {
+  monitor: 'Monitor', programas: 'Programas', janelas: 'Janelas', processos: 'Processos', armazenamento: 'Armazenamento',
+  transferencia: 'Transferência', energia: 'Energia', lembretes: 'Lembretes', memoria: 'O que a Ely sabe',
+};
+/** As teclas de baixo; `texto` aparece enquanto o PC não disser o número. */
+const TECLAS_DO_PC: { id: PainelId; nome: string; icone: string; cor: CorTecla; texto: string }[] = [
+  { id: 'programas', nome: 'Programas', icone: 'grid', cor: 'roxo', texto: 'Abrir e fechar' },
+  { id: 'janelas', nome: 'Janelas', icone: 'layers', cor: 'verde', texto: 'Focar uma' },
+  { id: 'processos', nome: 'Processos', icone: 'cpu', cor: 'vermelho', texto: 'Encerrar' },
+  { id: 'transferencia', nome: 'Transferir', icone: 'clipboard', cor: 'rosa', texto: 'Copiar e colar' },
+  { id: 'lembretes', nome: 'Lembretes', icone: 'bell', cor: 'laranja', texto: 'Ver e cancelar' },
+  { id: 'memoria', nome: 'Memória', icone: 'book', cor: 'petroleo', texto: 'O que a Ely sabe' },
 ];
-const PAINEIS = GRUPOS_PAINEIS.flatMap((g) => g.paineis);
 
 /**
- * Guia única de controle do PC: espelho no topo, teclas de mídia logo abaixo (a ação
- * mais frequente de um controle remoto merece ficar sem toque extra) e a grade de painéis.
+ * Guia única de controle do PC: espelho no topo, trackpad, a música num cartão só (23/12: eram
+ * três seguidos), os três números do PC em blocos coloridos e as teclas das gavetas.
  */
 export default function ControlScreen({
   pairing,
@@ -111,7 +109,7 @@ export default function ControlScreen({
   useEffect(() => {
     if (!pedidoPainel) return;
     if (pedidoPainel.id === 'spotify') setPlayerOpen(true);
-    else if (PAINEIS.some((p) => p.id === pedidoPainel.id)) setPainel(pedidoPainel.id as PainelId);
+    else if (pedidoPainel.id in TITULOS) setPainel(pedidoPainel.id as PainelId);
   }, [pedidoPainel]);
   // 25/11: Modo Mesa — a central de controle com o celular ao lado do PC.
   const [mesa, setMesa] = useState<{ aberta: boolean; origem: Origem | null }>({ aberta: false, origem: null });
@@ -129,7 +127,12 @@ export default function ControlScreen({
   // 09/12: uma prévia só para a aba (topo, tela cheia e faixa do trackpad).
   const aVista = useAVista();
   const previa = usePrevia(pairing, aVista, handleError);
-  const resumos = useResumosPaineis(pairing, aVista);
+  const { resumos, dados } = useResumosPaineis(pairing, aVista);
+  const numeros = numerosDosBlocos(dados);
+  // O mesmo canal ao vivo do Modo Mesa: o que toca, o volume e a CPU.
+  const vivo = useMesaAoVivo(pairing, aVista && !mesa.aberta);
+  const medida = (v: unknown, reserva: number | null | undefined) => (typeof v === 'number' && Number.isFinite(v) ? v : reserva ?? null);
+  const [paraVoce, setParaVoce] = useState(false);
   const [telaCheia, setTelaCheia] = useState(false);
   const [printando, setPrintando] = useState(false);
   /** Salva um PNG na Área de Trabalho do PC — a prévia não guarda nada. */
@@ -147,7 +150,7 @@ export default function ControlScreen({
   }, [pairing, handleError]);
 
   const fecharPainel = useCallback(() => setPainel(null), []);
-  const tituloPainel = PAINEIS.find(p => p.id === painel)?.titulo;
+  const tituloPainel = painel ? TITULOS[painel] : undefined;
 
   return (
     <View style={{ flex: 1 }}>
@@ -168,24 +171,29 @@ export default function ControlScreen({
         {/* 09/12: o trackpad colado na prévia (antes ficava lá embaixo, longe dela). */}
         <MiniTrackpad pairing={pairing} onAbrir={() => setTrackpadOpen(true)} />
 
-        {/* Só aparece quando há algo tocando. Toque abre o player em tela cheia. */}
-        <SpotifyBar pairing={pairing} onOpen={() => setPlayerOpen(true)} />
-
-        <Card glass><Sugestoes pairing={pairing} quantas={3} /></Card>
-
-        <BarraMidia pairing={pairing} onError={handleError} />
-
-        {GRUPOS_PAINEIS.map((g) => (
-          <View key={g.titulo} style={{ gap: 6 }}>
-            <SectionHeader titulo={g.titulo} />
-            <ListGroup>
-              {g.paineis.map((p, i) => (
-                <ListRow key={p.id} divisor={i > 0} icone={p.icone} area={p.area} titulo={p.titulo} detalhe={resumos[p.id] ?? p.resumo} acessorio="seta"
-                  onPress={() => (p.id === 'spotify' ? setPlayerOpen(true) : setPainel(p.id))} />
-              ))}
-            </ListGroup>
+        <CartaoDaMusica pairing={pairing} estado={vivo.estado} parado={!aVista} aoErro={(e) => handleError(e, 'Falha na música do PC')} style={styles.musica}>
+          <View style={styles.linhaMusica}>
+            <PilulaDaMusica icone="heart" texto="Para você" onPress={() => setParaVoce(true)} />
+            <PilulaDaMusica icone="list" texto="Spotify" onPress={() => setPlayerOpen(true)} />
           </View>
-        ))}
+        </CartaoDaMusica>
+
+        <BlocoDoPc icone="activity" cor="grafite" titulo="Monitor" onPress={() => setPainel('monitor')}>
+          <MedidaDoPc nome="CPU" valor={medida(vivo.telemetria?.cpu_pct, dados.cpu)} />
+          <MedidaDoPc nome="RAM" valor={medida(vivo.telemetria?.ram_pct, dados.ram)} />
+        </BlocoDoPc>
+        <View style={styles.par}>
+          <BlocoDoPc icone="hard-drive" cor="azul" titulo={numeros.disco ? 'livres no C:' : 'Armazenamento'} valor={numeros.disco} emPe onPress={() => setPainel('armazenamento')} />
+          <BlocoDoPc icone="power" cor="petroleo" titulo="Energia" valor={numeros.ligado} emPe onPress={() => setPainel('energia')} />
+        </View>
+
+        <View style={styles.teclas}>
+          {TECLAS_DO_PC.map((t) => (
+            <View key={t.id} style={styles.tecla}>
+              <TeclaColorida icone={t.icone} rotulo={t.nome} nome={TITULOS[t.id]} detalhe={resumos[t.id] ?? t.texto} cor={t.cor} alto={104} onPress={() => { void haptica.leve(); setPainel(t.id); }} />
+            </View>
+          ))}
+        </View>
       </ScrollView>
 
       <TrackpadFullscreen
@@ -198,6 +206,8 @@ export default function ControlScreen({
       />
 
       <PreviaTelaCheia previa={previa} visivel={telaCheia} aoFechar={() => setTelaCheia(false)} aoPrint={tirarPrint} />
+
+      {paraVoce ? <FolhaMusica pairing={pairing} onFechar={() => setParaVoce(false)} /> : null}
 
       <SpotifyPlayer
         pairing={pairing}
@@ -371,10 +381,10 @@ function MirrorPanel({ pairing, previa, onError, printando, aoPrint, aoTelaCheia
 
 /**
  * O botão do Modo Mesa (25/11): continua o preview para baixo, na mesma largura, e só os cantos de
- * baixo são redondos. Um fio de luz marca o encontro; a central abre crescendo a partir dele.
+ * baixo são redondos; a central abre crescendo a partir dele.
  */
 function BotaoMesa({ aoAbrir }: { aoAbrir: (origem: Origem | null) => void }) {
-  const { palette, tokens } = useTheme();
+  const { tokens } = useTheme();
   const ref = useRef<View>(null);
   function abrir() {
     void haptica.medio();
@@ -384,20 +394,24 @@ function BotaoMesa({ aoAbrir }: { aoAbrir: (origem: Origem | null) => void }) {
   }
   return (
     <Pressable ref={ref} onPress={abrir} accessibilityRole="button" accessibilityLabel="Modo Mesa" accessibilityHint="Abre a central de controle do PC, para usar com o celular ao lado"
-      style={({ pressed }) => [styles.mesa, {
-        borderBottomLeftRadius: tokens.radii.md, borderBottomRightRadius: tokens.radii.md,
-        borderColor: palette.glassBorder, opacity: pressed ? 0.85 : 1,
-      }]}>
-      <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.55)', palette.primarySoft]} locations={[0, 1]} style={StyleSheet.absoluteFill} />
-      <View pointerEvents="none" style={[styles.fioMesa, { backgroundColor: palette.primary }]} />
-      <View style={[styles.iconeMesa, { backgroundColor: palette.primarySoft }]}>
-        <Feather name="sliders" size={18} color={palette.primary} />
+      style={({ pressed }) => [styles.mesa, { borderBottomLeftRadius: tokens.radii.md, borderBottomRightRadius: tokens.radii.md, opacity: pressed ? 0.88 : 1 }]}>
+      <LinearGradient pointerEvents="none" colors={CORES_TECLA.roxo} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View><SvgXml xml={teclaDe('grid').xml} width={42} height={42} /></View>
+      <View style={{ flex: 1 }}>
+        <Text variant="subheading" color="#fff" style={{ fontWeight: '700' }}>Modo Mesa</Text>
+        <Text variant="caption" color="#FFFFFFE0" numberOfLines={1}>Música e atalhos do PC</Text>
       </View>
-      <View style={{ flex: 1, gap: 1 }}>
-        <Text variant="label">Modo Mesa</Text>
-        <Text variant="caption" color={palette.textMuted} numberOfLines={1}>Música, atalhos e o PC na mão, com o celular ao lado</Text>
-      </View>
-      <Feather name="maximize-2" size={16} color={palette.textMuted} />
+      <Feather name="maximize-2" size={18} color="#fff" />
+    </Pressable>
+  );
+}
+
+function PilulaDaMusica({ icone, texto, onPress }: { icone: keyof typeof Feather.glyphMap; texto: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={() => { void haptica.leve(); onPress(); }} accessibilityRole="button" accessibilityLabel={texto === 'Spotify' ? 'Abrir o player do Spotify' : 'Músicas para você'}
+      style={({ pressed }) => [styles.pilulaMusica, pressed && { opacity: 0.7 }]}>
+      <Feather name={icone} size={16} color="#fff" />
+      <Text variant="label" color="#fff">{texto}</Text>
     </Pressable>
   );
 }
@@ -1417,9 +1431,13 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 8, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6,
     borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.28)',
   },
-  mesa: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 60, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderTopWidth: 0 },
-  fioMesa: { position: 'absolute', top: 0, left: 14, right: 14, height: StyleSheet.hairlineWidth * 2, opacity: 0.55 },
-  iconeMesa: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  mesa: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, minHeight: 64, overflow: 'hidden' },
+  musica: { height: 300 },
+  linhaMusica: { flexDirection: 'row', gap: 8 },
+  pilulaMusica: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)' },
+  par: { flexDirection: 'row', gap: 12 },
+  teclas: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tecla: { flexBasis: '30%', flexGrow: 1 },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, minHeight: 36 },
   linhaHero: { flexDirection: 'row', alignItems: 'center', gap: 12 },
