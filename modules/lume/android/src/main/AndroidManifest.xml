@@ -8,6 +8,11 @@
   <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
   <queries>
+    <!-- 24/12: abrir pelo nome os apps instalados. -->
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
     <intent>
       <action android:name="android.speech.RecognitionService" />
     </intent>
@@ -21,6 +26,19 @@
       <property
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="Assistente flutuante por cima dos apps" />
+    </service>
+    <!-- 24/12: o Lume nos apps do celular. Desligado até o dono ligar nas configurações do Android. -->
+    <service
+      android:name="expo.modules.lume.LumeAcesso"
+      android:exported="false"
+      android:label="@string/lume_acesso_nome"
+      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+      </intent-filter>
+      <meta-data
+        android:name="android.accessibilityservice"
+        android:resource="@xml/lume_acesso" />
     </service>
     <!-- Transparente, só enquanto o Lume ouve (o microfone só libera com o app "em cima"). -->
     <activity

@@ -557,6 +557,10 @@
       "destructive": true
     },
     {
+      "method": "lume.celular",
+      "destructive": true
+    },
+    {
       "method": "lume.dados",
       "destructive": true
     },
@@ -582,6 +586,10 @@
     },
     {
       "method": "lume.responder",
+      "destructive": true
+    },
+    {
+      "method": "lume.tarefas",
       "destructive": true
     },
     {

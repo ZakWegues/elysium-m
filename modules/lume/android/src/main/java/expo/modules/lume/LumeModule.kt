@@ -52,6 +52,19 @@ class LumeModule : Module() {
       true
     }
 
+    // ── nos apps do celular (acessibilidade) ──
+    Function("temAcesso") { LumeAcesso.atual != null }
+    Function("pedirAcesso") {
+      runCatching { contexto.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    }
+    /** Android 13+: app instalado por fora só pode ser ligado depois de "Permitir configurações restritas", no menu desta tela. */
+    Function("abrirInfoDoApp") {
+      runCatching { contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${contexto.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    }
+    Function("onde") { Config.noCelular(contexto) }
+    Function("mudarOnde") { celular: Boolean -> Config.noCelular(contexto, celular) }
+    AsyncFunction("noCelular") { pedido: String -> TarefaNoCelular.comecar(contexto, pedido) }
+
     Function("estado") {
       mapOf("ligada" to Config.ligada(contexto), "ativa" to (LumeServico.atual != null), "permissao" to Settings.canDrawOverlays(contexto))
     }
@@ -82,6 +95,17 @@ internal object Config {
   /** Onde ele deixou o botão: o lado e a altura (0 a 1), para valer também com a tela girada. */
   fun lugar(c: Context): Pair<Boolean, Float> = p(c).getBoolean("direita", true) to p(c).getFloat("altura", 0.62f)
   fun lugar(c: Context, direita: Boolean, altura: Float) { p(c).edit().putBoolean("direita", direita).putFloat("altura", altura).apply() }
+
+  /** Onde o Lume mexe quando o pedido não diz: nos apps do celular ou no PC. */
+  fun noCelular(c: Context) = p(c).getBoolean("no_celular", false)
+  fun noCelular(c: Context, v: Boolean) { p(c).edit().putBoolean("no_celular", v).apply() }
+  /** "No PC" ou "no celular" dito na frase manda; sem dizer, vale a chave. Sem a permissão, é o PC. Pura. */
+  fun ehNoCelular(pedido: String, chave: Boolean, temAcesso: Boolean): Boolean {
+    if (!temAcesso) return false
+    val t = Bloqueio.norm(pedido)
+    if (Regex("\\b(no|do|pelo) (meu )?(pc|computador|notebook)\\b").containsMatchIn(t)) return false
+    return chave || Regex("\\b(no|do|pelo|neste|nesse) (meu )?(celular|telefone|aparelho)\\b").containsMatchIn(t)
+  }
 
   private val NOITE = mapOf(
     "ceu0" to "#0A0F2C", "ceu1" to "#19124A", "ceu2" to "#34185C", "selo0" to "#1B1A5C", "selo1" to "#5B34A6", "seta" to "#FFD27A", "texto" to "#F4F0FF",

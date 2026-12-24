@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import { lerAcesso } from '../../lib/lumeFlutuante';
 import type { PeleDoLume } from '../../lib/lumeRegras';
 import { Text } from '../ui';
 import type { ConversaDoLume } from './useConversaDoLume';
@@ -8,6 +9,7 @@ import type { ConversaDoLume } from './useConversaDoLume';
 /** A parte de baixo, igual na cápsula e na tela cheia: Sim/Não quando ele pergunta, campo, microfone e Parar. */
 export function Controles({ c, pele, focar = false }: { c: ConversaDoLume; pele: PeleDoLume; focar?: boolean }) {
   const [texto, setTexto] = useState('');
+  const [acesso] = useState(lerAcesso);
   const mandar = () => { const t = texto; setTexto(''); Keyboard.dismiss(); void c.mandar(t); };
   if (c.estado?.confirma) {
     return (
@@ -21,7 +23,7 @@ export function Controles({ c, pele, focar = false }: { c: ConversaDoLume; pele:
   return (
     <View style={styles.linha}>
       <TextInput value={texto} onChangeText={setTexto} autoFocus={focar} onSubmitEditing={mandar} returnKeyType="send"
-        placeholder={c.estado?.pergunta ? 'Responda aqui' : c.trabalhando ? 'Corrigir: "não, o outro"' : 'O que eu faço no PC?'} placeholderTextColor={pele.fraco}
+        placeholder={c.estado?.pergunta ? 'Responda aqui' : c.trabalhando ? 'Corrigir: "não, o outro"' : acesso.ligado && acesso.noCelular ? 'O que eu faço no celular?' : 'O que eu faço no PC?'} placeholderTextColor={pele.fraco}
         accessibilityLabel="Pedido ao Lume" style={[styles.campo, { backgroundColor: pele.campo, color: pele.texto }]} />
       {texto.trim()
         ? <Redondo icone="arrow-up" rotulo="Mandar" pele={pele} cheio onPress={mandar} />

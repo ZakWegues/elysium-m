@@ -5,7 +5,8 @@ import { falar } from '../../lib/falar';
 import { prepararGravador } from '../../lib/gravador';
 import { haptica } from '../../lib/haptica';
 import { lerEstadoDoLume, pararLume, pedirAoLume, recadoAoLume, responderAoLume, useEstadoDoLume } from '../../lib/lume';
-import { ehMarcaNoPc, limparResposta, linhaDoLume } from '../../lib/lumeRegras';
+import { lerAcesso, pedirNoCelular } from '../../lib/lumeFlutuante';
+import { ehMarcaNoPc, ehNoCelular, limparResposta, linhaDoLume } from '../../lib/lumeRegras';
 import { liberarMicrofone, ocuparMicrofone } from '../../lib/microfone';
 import type { Pairing } from '../../lib/pairing';
 import { callRpc } from '../../lib/rpc';
@@ -69,7 +70,13 @@ export function useConversaDoLume(pairing: Pairing | null, aberto: boolean) {
       if ((await lerEstadoDoLume(pairing))?.trabalhando) { await recadoAoLume(pairing, t); return; }
       setFase('pensando');
       if (ehMarcaNoPc(t)) { dizer('lume', (await callRpc(pairing, 'bolota.marcar', { texto: t }, { timeoutMs: 20000 })).fala || 'Marquei na tela do PC.'); return; }
-      if (await pedirAoLume(pairing, t)) return;
+      const acesso = lerAcesso();
+      if (ehNoCelular(t, acesso.noCelular, acesso.ligado)) {
+        const r = await pedirNoCelular(t);
+        // Daqui em diante quem mostra é a pílula, por cima dos apps.
+        if (r === 'ok') { void lerEstadoDoLume(pairing); return; }
+        if (r !== 'conversa') { dizer('lume', r); return; }
+      } else if (await pedirAoLume(pairing, t)) return;
       const c = ligar()!;
       await c.ready;
       const final = limparResposta((await c.sendText(t, (parcial) => dizer('lume', limparResposta(parcial)), { canal: 'voz' })).reply);

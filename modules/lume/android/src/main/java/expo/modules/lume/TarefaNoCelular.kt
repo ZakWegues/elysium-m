@@ -1,0 +1,78 @@
+package expo.modules.lume
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Uma tarefa do Lume nos apps do celular: pede ao PC (`lume.celular`), faz cada ordem com o
+ * `LumeAcesso` e devolve o que aconteceu, até vir o fim. Uma por vez, em fio próprio.
+ */
+internal object TarefaNoCelular {
+  @Volatile var rodando = false
+    private set
+  private val principal = Handler(Looper.getMainLooper())
+
+  /** Começa (chamar fora da linha principal). "ok", "conversa" (quem responde é a Ely) ou o texto do erro. */
+  fun comecar(c: Context, pedido: String, quem: String? = null): String {
+    val mao = LumeAcesso.atual ?: return "Ligue a permissão do Lume nos apps, em Ajustes, Lume."
+    if (rodando) return "Estou no meio de outra tarefa."
+    val enderecos = Config.enderecos(c); val token = Config.token(c)
+    if (enderecos.isEmpty() || token.isEmpty()) return "Pareie o celular com o PC primeiro."
+    val (r, base) = Rede.rpc(enderecos, token, "lume.celular", JSONObject().put("comecar", pedido).put("decidir", true), quem = quem) ?: return "Não consegui falar com o PC. Quem pensa é ele, então precisa estar ligado e com o ELYSIUM atualizado."
+    if (r.has("erro")) return r.optString("erro")
+    if (!r.optBoolean("lume", true)) return "conversa"
+    val id = r.optString("id"); if (id.isEmpty()) return "O ELYSIUM do PC precisa ser atualizado."
+    rodando = true
+    Thread({ laco(mao, enderecos, token, id, base) }, "lume-celular").start()
+    return "ok"
+  }
+
+  private fun laco(mao: LumeAcesso, enderecos: List<String>, token: String, id: String, primeira: String) {
+    var base = primeira; var parou = false
+    fun ao(metodo: String, p: JSONObject = JSONObject()) = Thread { Rede.rpc(enderecos, token, metodo, p, quem = base) }.start()
+    val acabou = { rodando = false }
+    principal.post {
+      mao.montar(
+        aoParar = { if (rodando) { parou = true; mao.interromper("parado", "parar"); ao("lume.parar") } else mao.desmontar() },
+        aoResponder = { ao("lume.responder", JSONObject().put("sim", it)) },
+        aoDizer = { ao("lume.recado", JSONObject().put("texto", it)) },
+      )
+    }
+    var fim = ""; var respostas = JSONArray(); val feitas = HashSet<Int>(); var ultimoContato = SystemClock.elapsedRealtime()
+    try {
+      while (fim.isEmpty()) {
+        val v = Rede.rpc(enderecos, token, "lume.celular", JSONObject().put("id", id).put("respostas", respostas), prazoMs = 20_000, quem = base, manter = true)
+        if (v == null) {
+          // A rede piscou: as respostas continuam guardadas e vão na próxima.
+          if (parou) { fim = "Parei."; break }
+          if (SystemClock.elapsedRealtime() - ultimoContato > 25_000) { fim = "Perdi o contato com o PC, então parei."; break }
+          Thread.sleep(700); continue
+        }
+        base = v.second; ultimoContato = SystemClock.elapsedRealtime(); respostas = JSONArray()
+        val e = v.first.optJSONObject("estado") ?: JSONObject()
+        principal.post { if (rodando) mao.camada?.mostrar(e.optString("agora"), e.optString("pergunta"), e.optString("confirma")) }
+        v.first.optJSONObject("fim")?.let { fim = it.optString("texto").ifEmpty { "Pronto." } }
+        val cmds = v.first.optJSONArray("cmds") ?: JSONArray()
+        for (i in 0 until cmds.length()) {
+          val o = cmds.getJSONObject(i); val n = o.getInt("n")
+          if (!feitas.add(n)) continue
+          val r = JSONObject().put("n", n)
+          try { r.put("ok", mao.fazer(o.getString("cmd"), o.optJSONObject("dados") ?: JSONObject())) }
+          catch (x: LumeAcesso.Falha) { r.put("erro", x.message); x.parado?.let { r.put("parado", it) } }
+          catch (x: Exception) { r.put("erro", x.message ?: "falhou no celular") }
+          respostas.put(r)
+        }
+      }
+    } catch (x: Exception) {
+      fim = "Parei: ${x.message ?: "algo falhou no celular"}"
+    } finally {
+      acabou()
+      principal.post { mao.camada?.terminar(fim) }
+      principal.postDelayed({ if (!rodando) mao.desmontar() }, 6500)
+    }
+  }
+}

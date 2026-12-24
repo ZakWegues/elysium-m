@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="lume_acesso_nome">Lume nos apps</string>
+  <string name="lume_acesso_descricao">Deixa o Lume ler os botões da tela, tocar, escrever e rolar nos apps quando você pede. Ele só olha enquanto faz uma tarefa sua, mostra o cursor e um botão Parar o tempo todo, e nunca vê nem toca em app de banco. Durante a tarefa, a lista de botões e a foto da tela vão para o seu PC e para a IA que decide o próximo passo.</string>
+</resources>

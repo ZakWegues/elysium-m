@@ -1,0 +1,125 @@
+package expo.modules.lume
+
+import android.content.Context
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.Normalizer
+
+/** Um controle da tela, no formato que o motor do PC já conhece. */
+internal class Item(val no: AccessibilityNodeInfo, val tipo: String, val nome: String, val valor: String, val estado: String, val foco: Boolean, val senha: Boolean, val r: Rect) {
+  fun json(id: Int) = JSONObject().put("id", id).put("tipo", tipo).put("nome", nome)
+    .put("x", r.centerX()).put("y", r.centerY()).put("l", r.left).put("t", r.top).put("w", r.width()).put("h", r.height()).apply {
+      if (valor.isNotEmpty()) put("valor", valor)
+      if (estado.isNotEmpty()) put("estado", estado)
+      if (foco) put("foco", true)
+      if (senha) put("senha", true)
+    }
+}
+
+/** Lê os botões do app da frente. Texto dentro de um botão vira o nome dele e não aparece de novo solto. */
+internal object Olhos {
+  private const val MAXIMO = 130
+  /** Página enorme: olha só o começo, para não travar a tarefa. */
+  private const val VISITAS = 2500
+
+  fun ler(raiz: AccessibilityNodeInfo, tela: Rect): List<Item> {
+    val sai = ArrayList<Item>(); var visitas = 0
+    fun andar(no: AccessibilityNodeInfo, dentroDeBotao: Boolean, fundo: Int) {
+      if (sai.size >= MAXIMO || fundo > 60 || ++visitas > VISITAS) return
+      var aqui = dentroDeBotao
+      if (no.isVisibleToUser) {
+        val r = Rect(); no.getBoundsInScreen(r)
+        val cabe = r.intersect(tela) && r.width() > 3 && r.height() > 3
+        val tocavel = no.isClickable || no.isCheckable || no.isEditable || no.isLongClickable && !no.isScrollable
+        if (cabe && tocavel) {
+          val nome = nomeDe(no)
+          // Um fundo tocável do tamanho da tela não é botão.
+          val fundoDaTela = r.width() >= tela.width() * 0.95 && r.height() >= tela.height() * 0.7
+          if (!no.isEditable && (nome.isEmpty() || fundoDaTela)) { if (!fundoDaTela && no.childCount == 0) sai += item(no, "Button", "botão sem nome", r) }
+          else { sai += item(no, tipoDe(no), nome, r); if (!no.isEditable) aqui = true }
+        } else if (cabe && !dentroDeBotao) {
+          val t = (no.text ?: no.contentDescription)?.toString()?.trim().orEmpty()
+          if (t.isNotEmpty()) sai += item(no, "Text", t.replace(Regex("\\s+"), " ").take(200), r)
+        }
+      }
+      for (i in 0 until no.childCount) no.getChild(i)?.let { andar(it, aqui, fundo + 1) }
+    }
+    andar(raiz, false, 0)
+    return sai
+  }
+
+  private fun item(no: AccessibilityNodeInfo, tipo: String, nome: String, r: Rect): Item {
+    val estado = listOfNotNull(
+      if (no.isCheckable) (if (no.isChecked) "marcado" else "desmarcado") else null,
+      if (no.isSelected) "selecionado" else null, if (!no.isEnabled) "desativado" else null,
+    ).joinToString(", ")
+    val senha = no.isPassword
+    val valor = if (no.isEditable && !senha && !no.isShowingHintText) no.text?.toString().orEmpty().take(300) else ""
+    return Item(no, tipo, nome.ifEmpty { if (no.isEditable) "campo de texto" else "" }, valor, estado, no.isFocused, senha, r)
+  }
+
+  private fun tipoDe(no: AccessibilityNodeInfo): String {
+    val c = no.className?.toString().orEmpty()
+    return when {
+      no.isEditable -> "Edit"
+      no.isCheckable -> "CheckBox"
+      c.endsWith("Spinner") -> "ComboBox"
+      no.parent?.collectionInfo != null || no.collectionItemInfo != null -> "ListItem"
+      else -> "Button"
+    }
+  }
+
+  /** O nome do controle: a descrição, o texto, a dica do campo ou os textos de dentro. */
+  fun nomeDe(no: AccessibilityNodeInfo): String {
+    val direto = if (no.isEditable) no.hintText ?: no.contentDescription ?: (if (no.isShowingHintText) no.text else null) else no.contentDescription ?: no.text
+    val t = direto?.toString()?.trim().orEmpty()
+    if (t.isNotEmpty()) return t.replace(Regex("\\s+"), " ").take(120)
+    if (no.isEditable) return pelaId(no)
+    val dentro = ArrayList<String>()
+    fun juntar(n: AccessibilityNodeInfo, fundo: Int) {
+      if (dentro.size >= 5 || fundo > 8) return
+      for (i in 0 until n.childCount) {
+        val f = n.getChild(i) ?: continue
+        (f.text ?: f.contentDescription)?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { dentro += it.replace(Regex("\\s+"), " ").take(80) }
+        juntar(f, fundo + 1)
+      }
+    }
+    juntar(no, 0)
+    return dentro.distinct().joinToString(" | ").take(160).ifEmpty { pelaId(no) }
+  }
+  private fun pelaId(no: AccessibilityNodeInfo) = no.viewIdResourceName?.substringAfterLast('/')?.replace('_', ' ')?.takeIf { it.length > 3 }.orEmpty().take(60)
+
+  fun json(itens: List<Item>) = JSONArray().apply { itens.forEachIndexed { i, e -> put(e.json(i + 1)) } }
+}
+
+/** O que ele não vê nem toca: banco, carteira, guardador de senha e o que o dono bloqueou nos Ajustes. */
+internal object Bloqueio {
+  private val PACOTE = Regex("bank|banco|\\.bb\\.|itau|bradesco|santander|caixa|sicredi|sicoob|com\\.nu\\.|intermedium|picpay|mercadopago|pagbank|pagseguro|uol\\.ps|btgpactual|xp\\.carteira|neon|binance|paypal|wallet|carteira|walletnfc|spay|authenticator|authy|bitwarden|agilebits|lastpass|dashlane|keepass|proton\\.android\\.pass|\\.gov\\.", RegexOption.IGNORE_CASE)
+  fun norm(t: String) = Normalizer.normalize(t, Normalizer.Form.NFD).replace(Regex("[\\u0300-\\u036f]"), "").lowercase()
+  fun vale(pacote: String, visto: String, dele: List<String>): Boolean {
+    if (PACOTE.containsMatchIn(pacote)) return true
+    val t = " " + norm(visto).replace(Regex("[^\\p{L}\\p{N}]+"), " ") + " "
+    return dele.any { b -> norm(b).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().let { it.length >= 3 && t.contains(" $it ") } }
+  }
+}
+
+/** Os apps instalados que dá para abrir, e o que casa com o nome dito. */
+internal object Apps {
+  private val APELIDOS = mapOf("zap" to "whatsapp", "zapzap" to "whatsapp", "whats" to "whatsapp", "insta" to "instagram", "face" to "facebook", "navegador" to "chrome", "ajustes" to "configuracoes", "config" to "configuracoes", "email" to "gmail", "loja" to "play store", "yt" to "youtube")
+  fun nome(c: Context, pacote: String): String = runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(pacote, 0)).toString() } }.getOrDefault(pacote)
+
+  fun achar(c: Context, dito: String): Pair<String, String>? {
+    val limpo = Bloqueio.norm(dito).trim().removePrefix("app ").removePrefix("o ").removePrefix("a ").trim().let { APELIDOS[it] ?: it }
+    if (limpo.length < 2) return null
+    val todos = c.packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0)
+      .map { it.activityInfo.packageName to it.loadLabel(c.packageManager).toString() }.distinct()
+    val com = todos.map { Triple(it.first, it.second, Bloqueio.norm(it.second).trim()) }
+    return (com.firstOrNull { it.third == limpo }
+      ?: com.filter { it.third.startsWith("$limpo ") || " ${it.third} ".contains(" $limpo ") }.minByOrNull { it.third.length }
+      ?: com.filter { limpo.length >= 4 && it.third.startsWith(limpo) }.minByOrNull { it.third.length }
+      ?: com.filter { it.third.length >= 4 && " $limpo ".contains(" ${it.third} ") }.maxByOrNull { it.third.length }
+      ?: if (limpo == "configuracoes") com.firstOrNull { it.first == "com.android.settings" } else null)?.let { it.first to it.second }
+  }
+}

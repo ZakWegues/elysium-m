@@ -297,6 +297,14 @@ class LumeServico : Service() {
     nomes.addView(rotulo("Lume", 17f, pele.texto, true))
     val st = rotulo("", 13f, pele.fraco); nomes.addView(st)
     topo.addView(nomes, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    // PC ou celular: só aparece depois que ele liga a permissão.
+    if (LumeAcesso.atual != null) {
+      val onde = pilula(if (Config.noCelular(this)) "Celular" else "PC", pele.campo, pele.texto) {}
+      onde.setPadding(dp(16f).toInt(), 0, dp(16f).toInt(), 0)
+      onde.contentDescription = "Onde o Lume mexe"
+      onde.setOnClickListener { val v = !Config.noCelular(this); Config.noCelular(this, v); onde.text = if (v) "Celular" else "PC"; arrumar() }
+      topo.addView(onde, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40f).toInt()).apply { marginEnd = dp(8f).toInt() })
+    }
     topo.addView(redondo(R.drawable.lume_fechar, "Fechar", 40f, pele.campo, pele.texto) { fecharPainel() })
     cartao.addView(topo)
 
@@ -394,7 +402,7 @@ class LumeServico : Service() {
     ac.setImageResource(desenho); ac.contentDescription = nome
     ac.setColorFilter(if (parar) Color.WHITE else pele.sobre)
     (ac.background as? GradientDrawable)?.setColor(if (parar) Color.parseColor("#E5484D") else pele.destaque)
-    campo?.hint = if (trabalhando) "Corrigir: “não, o outro”" else "O que eu faço no PC?"
+    campo?.hint = if (trabalhando) "Corrigir: “não, o outro”" else if (LumeAcesso.atual != null && Config.noCelular(this)) "O que eu faço no celular?" else "O que eu faço no PC?"
     anexos?.visibility = if (trabalhando || ouvindo) View.GONE else View.VISIBLE
     simNao?.visibility = if (confirma.isNotEmpty()) View.VISIBLE else View.GONE
     linha?.visibility = if (confirma.isNotEmpty()) View.GONE else View.VISIBLE
@@ -585,6 +593,19 @@ class LumeServico : Service() {
     principal.postDelayed(ilha, 3000)
     fio.execute {
       val falta = enderecos.isEmpty() || token.isEmpty()
+      if (mostrarComo == null && Config.ehNoCelular(t, Config.noCelular(this), LumeAcesso.atual != null)) {
+        val r = TarefaNoCelular.comecar(this, t, base)
+        if (r != "conversa") {
+          principal.post {
+            principal.removeCallbacks(ilha); ilha(false)
+            if (meu != pedidoAtual) return@post
+            icone?.energia = 0f
+            // A pílula da tarefa toma conta da tela; este painel sai da frente.
+            if (r == "ok") fecharPainel() else { status?.text = ""; mostrar(r) }
+          }
+          return@execute
+        }
+      }
       val lume = if (falta || mostrarComo != null) null else Rede.rpc(enderecos, token, "lume.pedir", JSONObject().put("pedido", t).put("decidir", true), quem = base)
       if (lume != null) base = lume.second
       if (lume != null && lume.first.optBoolean("ok") && lume.first.optBoolean("lume", true)) {

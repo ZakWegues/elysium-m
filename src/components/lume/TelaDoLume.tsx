@@ -7,6 +7,7 @@ import { QuadroDaPrevia } from '../pc/QuadroDaPrevia';
 import { usePrevia } from '../pc/usePrevia';
 import { Text } from '../ui';
 import { AjustesDoLume } from './AjustesDoLume';
+import { LumeNosApps } from './LumeNosApps';
 import { Controles, Redondo } from './Controles';
 import { Ceu, Selo } from './pecas';
 import type { ConversaDoLume } from './useConversaDoLume';
@@ -41,7 +42,7 @@ function Dentro({ pairing, c, pele, onRecolher, onFechar }: Props) {
         {ajustes ? null : <Redondo icone="x" rotulo="Fechar" pele={pele} tamanho={42} onPress={onFechar} />}
       </View>
       {ajustes ? (
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled"><AjustesDoLume pairing={pairing} pele={pele} /></ScrollView>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 26 }} keyboardShouldPersistTaps="handled"><LumeNosApps pele={pele} /><AjustesDoLume pairing={pairing} pele={pele} /></ScrollView>
       ) : (
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1, paddingHorizontal: 14, gap: 12 }}>
           <View style={[styles.previa, { borderColor: pele.borda }]}><QuadroDaPrevia previa={previa} /></View>

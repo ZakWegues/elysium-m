@@ -319,6 +319,8 @@ export type RpcMethod =
   | 'lume.provas'
   | 'lume.ajustes'
   | 'lume.dados'
+  | 'lume.tarefas'
+  | 'lume.celular'
   | 'chat.search'
   | 'comandos.save'
   | 'comandos.delete'
@@ -1001,6 +1003,9 @@ export type RpcResults = {
   'lume.pedir': { ok: true; lume?: boolean };
   'lume.ajustes': AjustesDoLume;
   'lume.dados': DadosDoLume;
+  'lume.tarefas': unknown;
+  /** Quem chama é a parte nativa (TarefaNoCelular.kt): as ordens do PC para os apps daqui. */
+  'lume.celular': unknown;
   'lume.estado': EstadoDoLume;
   'lume.parar': { ok: true };
   'lume.recado': { ok: boolean };

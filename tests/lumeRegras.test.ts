@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alvoDoLume, ehMarcaNoPc, lerAjusteDoLume, limparResposta, linhaDoLume, lugarPadrao, naBorda, nomeDaVelocidade, peleDoLume, TAM } from '../src/lib/lumeRegras';
+import { alvoDoLume, ehMarcaNoPc, ehNoCelular, lerAjusteDoLume, limparResposta, linhaDoLume, lugarPadrao, naBorda, nomeDaVelocidade, peleDoLume, TAM } from '../src/lib/lumeRegras';
 import type { EstadoDoLume } from '../src/lib/rpc';
 
 const W = 390, H = 844;
@@ -7,6 +7,13 @@ const estado = (e: Partial<EstadoDoLume>): EstadoDoLume => ({ trabalhando: true,
 const tema = { claro: false, surface: '#1a1a1a', surfaceRaised: '#262626', text: '#ffffff', textMuted: '#aaaaaa', border: '#333333', primary: '#d9a441', onPrimary: '#111111' };
 
 describe('Lume no celular (24/12)', () => {
+  it('onde fazer: a frase manda, depois a chave; sem permissão, sempre o PC', () => {
+    expect(ehNoCelular('abre o zap', true, true)).toBe(true);
+    expect(ehNoCelular('abre o zap', false, true)).toBe(false);
+    expect(ehNoCelular('abre o zap no celular', false, true)).toBe(true);
+    expect(ehNoCelular('Abre o Chrome no computador', true, true)).toBe(false);
+    expect(ehNoCelular('abre o zap no celular', true, false)).toBe(false);
+  });
   it('marcar na tela do PC só com PC/computador no pedido', () => {
     expect(ehMarcaNoPc('circula o YouTube no PC')).toBe(true);
     expect(ehMarcaNoPc('onde está o Gmail no computador?')).toBe(true);

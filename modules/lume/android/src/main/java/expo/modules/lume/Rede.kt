@@ -66,7 +66,7 @@ internal object Rede {
    * Um método do `/api/rpc` (o mesmo caminho do app). Devolve o resultado e o endereço que atendeu.
    * `quem` é o endereço que já respondeu nesta conversa: vai primeiro, para o acompanhamento ser rápido.
    */
-  fun rpc(enderecos: List<String>, token: String, metodo: String, params: JSONObject = JSONObject(), prazoMs: Int = 10_000, quem: String? = null): Pair<JSONObject, String>? {
+  fun rpc(enderecos: List<String>, token: String, metodo: String, params: JSONObject = JSONObject(), prazoMs: Int = 10_000, quem: String? = null, manter: Boolean = false): Pair<JSONObject, String>? {
     val corpo = JSONObject().put("method", metodo).put("params", params).toString().toByteArray()
     for (base in listOfNotNull(quem) + enderecos.filter { it != quem }) {
       val con = runCatching { abrir(base, "/api/rpc", "POST", token) }.getOrNull() ?: continue
@@ -81,8 +81,10 @@ internal object Rede {
         if (con.responseCode == 401) return null
       } catch (_: Exception) {
         // o próximo endereço
-      } finally {
         con.disconnect()
+      } finally {
+        // `manter`: a tarefa no celular fala o tempo todo, e reabrir a conexão a cada passo atrasa.
+        if (!manter) con.disconnect()
       }
     }
     return null

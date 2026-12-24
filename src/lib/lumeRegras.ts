@@ -76,6 +76,14 @@ export function peleDoLume(design: Design, p: { claro: boolean; surface: string;
     : { ceu: ['#0A0F2C', '#19124A', '#34185C'], selo: ['#1B1A5C', '#5B34A6'], seta: '#FFD27A', texto: '#F4F0FF', fraco: '#B7AEDC', borda: '#4A3D8A', campo: '#FFFFFF17', destaque: '#FFCB6B', sobreDestaque: '#241748', estrelas: '#FFFFFF' };
 }
 
+/** Onde fazer: "no PC" ou "no celular" dito na frase manda; sem dizer, vale a chave. A mesma conta do nativo (Config.ehNoCelular). Pura. */
+export function ehNoCelular(pedido: string, chave: boolean, temAcesso: boolean): boolean {
+  if (!temAcesso) return false;
+  const t = norm(pedido);
+  if (/\b(no|do|pelo) (meu )?(pc|computador|notebook)\b/.test(t)) return false;
+  return chave || /\b(no|do|pelo|neste|nesse) (meu )?(celular|telefone|aparelho)\b/.test(t);
+}
+
 const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 /** "Circula o YouTube no PC": só marca na tela de lá, sem clicar. Precisa dizer PC ou computador. Pura. */
 export function ehMarcaNoPc(texto: string): boolean {

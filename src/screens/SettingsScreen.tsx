@@ -41,6 +41,7 @@ import { trocarModo, useModo } from '../lib/modo';
 import { ligarBrilhoSegueAparelho, useBrilhoSegueAparelho } from '../lib/brilhoAparelho';
 import { mudarLume, useAjusteDoLume } from '../lib/lume';
 import { peleDoLume } from '../lib/lumeRegras';
+import { LumeNosApps } from '../components/lume/LumeNosApps';
 import { AjustesDoLume } from '../components/lume/AjustesDoLume';
 import { ligarBarraVidro, useBarraVidro } from '../lib/barraVidro';
 import { DesignsDosLugares } from '../components/ajustes/DesignsDosLugares';
@@ -535,10 +536,11 @@ function SecaoLume({ pairing }: { pairing: Pairing }) {
       <ListGroup>
         <ListRow icone="navigation" area="pc" titulo="Botão do Lume no app" acessorio="switch" ligado={ligado} onToggle={(v) => mudarLume({ ligado: v })} />
         {TEM_LUME_FORA ? (
-          <ListRow icone="layers" area="ely" titulo="Lume por cima dos outros apps" detalhe={fora.ligada && !fora.permissao ? 'Falta permitir "exibir sobre outros apps"' : undefined}
+          <ListRow icone="layers" area="ely" titulo="Lume por cima dos apps" detalhe={fora.ligada && !fora.permissao ? 'Falta permitir "exibir sobre outros apps"' : undefined}
             acessorio="switch" ligado={fora.ligada} onToggle={(v) => { ligarLumeFora(v); }} divisor />
         ) : null}
       </ListGroup>
+      <LumeNosApps pele={peleDoLume('basico', palette)} />
       <AjustesDoLume pairing={pairing} pele={peleDoLume('basico', palette)} />
     </View>
   );

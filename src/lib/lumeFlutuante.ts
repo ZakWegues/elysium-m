@@ -16,10 +16,28 @@ type Nativo = {
   ligar(): boolean;
   desligar(): boolean;
   estado(): { ligada: boolean; ativa: boolean; permissao: boolean };
+  // A partir do APK 2.37.0: nos apps do celular.
+  temAcesso?(): boolean;
+  pedirAcesso?(): boolean;
+  abrirInfoDoApp?(): boolean;
+  onde?(): boolean;
+  mudarOnde?(celular: boolean): void;
+  noCelular?(pedido: string): Promise<string>;
 };
 const nativo = requireOptionalNativeModule<Nativo>('Lume');
 /** Este aparelho tem a parte nativa? (Na prévia web, não.) */
 export const TEM_LUME_FORA = !!nativo;
+
+/** O Lume nos apps do celular: `existe` = este APK tem a parte nativa; `ligado` = o dono deu a permissão. */
+export type AcessoDoLume = { existe: boolean; ligado: boolean; noCelular: boolean };
+export function lerAcesso(): AcessoDoLume {
+  try { return { existe: !!nativo?.noCelular, ligado: !!nativo?.temAcesso?.(), noCelular: !!nativo?.onde?.() }; } catch { return { existe: false, ligado: false, noCelular: false }; }
+}
+export const pedirAcesso = (): void => { try { nativo?.pedirAcesso?.(); } catch { /* sem a tela */ } };
+export const abrirInfoDoApp = (): void => { try { nativo?.abrirInfoDoApp?.(); } catch { /* sem a tela */ } };
+export const mudarOnde = (celular: boolean): void => { try { nativo?.mudarOnde?.(celular); } catch { /* sem a parte nativa */ } };
+/** Começa uma tarefa nos apps daqui: "ok", "conversa" (não é coisa de tela) ou o que deu errado. */
+export const pedirNoCelular = (pedido: string): Promise<string> => nativo?.noCelular?.(pedido) ?? Promise.resolve('Este app precisa ser atualizado para mexer nos apps do celular.');
 
 export type EstadoLumeFora = { ligada: boolean; ativa: boolean; permissao: boolean };
 let atual: EstadoLumeFora = { ligada: false, ativa: false, permissao: false };
