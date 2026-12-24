@@ -9,12 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.net.Uri
@@ -51,25 +47,10 @@ class AoVivoServico : Service() {
     @Volatile var sessao: Sessao? = null
     /** O módulo escuta (estado, fala, controle) e repassa ao JS. */
     @Volatile var ouvinte: ((evento: String, dados: Map<String, Any?>) -> Unit)? = null
-
-    /** O planeta da logo, pequeno (a figura da ilha e da notificação). */
-    fun planeta(t: Int = 96): Bitmap {
-      val b = Bitmap.createBitmap(t, t, Bitmap.Config.ARGB_8888)
-      val c = Canvas(b)
-      val meio = t / 2f
-      val r = t * 0.3f
-      val anel = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = t * 0.035f; color = Color.parseColor("#F3D58F"); strokeCap = Paint.Cap.ROUND }
-      val oval = RectF(meio - t * 0.46f, meio - t * 0.075f, meio + t * 0.46f, meio + t * 0.075f)
-      c.save(); c.rotate(18f, meio, meio); c.drawArc(oval, 180f, 180f, false, anel); c.restore()
-      val corpo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = RadialGradient(meio - r * 0.35f, meio - r * 0.45f, r * 1.5f,
-          intArrayOf(Color.parseColor("#F7ECD2"), Color.parseColor("#DCB77A"), Color.parseColor("#AD7A30")), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
-      }
-      c.drawCircle(meio, meio, r, corpo)
-      c.save(); c.rotate(18f, meio, meio); c.drawArc(oval, 0f, 180f, false, anel); c.restore()
-      return b
-    }
   }
+
+  /** O planeta do ícone (o PNG fica no módulo de notificações, como o ícone pequeno). */
+  private fun planeta(): Bitmap? = resources.getIdentifier("elysium_planeta", "drawable", packageName).takeIf { it != 0 }?.let { BitmapFactory.decodeResource(resources, it) }
 
   private val principal = Handler(Looper.getMainLooper())
   private var inicio = 0L
@@ -225,7 +206,7 @@ class AoVivoServico : Service() {
       chamar(b, "setRequestPromotedOngoing", true)
       chamar(b, "setShortCriticalText", if (s?.pausada == true) "Pausa" else "Ao vivo")
       extras.putString("miui.focus.param", foco(linha, ultima))
-      extras.putBundle("miui.focus.pics", Bundle().apply { putParcelable("miui.focus.pic_ely", Icon.createWithBitmap(planeta())) })
+      extras.putBundle("miui.focus.pics", Bundle().apply { putParcelable("miui.focus.pic_ely", planeta()?.let { Icon.createWithBitmap(it) }) })
       extras.putBundle("miui.focus.actions", Bundle().apply { acoes.forEach { (chave, a) -> putParcelable("miui.focus.action_$chave", a) } })
       b.addExtras(extras)
     }

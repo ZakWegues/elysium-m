@@ -9,11 +9,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
@@ -107,28 +104,8 @@ internal object Ilha {
 
   private fun numero(id: String) = 7300 + (id.hashCode() and 0x7FFF)
 
-  /**
-   * A figura da ilha. 13/12: o planeta da logo (esfera dourada + anel inclinado), no lugar da esfera
-   * lisa na cor do tema. O mesmo desenho do `AoVivoServico` e da bolha.
-   */
-  @Suppress("UNUSED_PARAMETER")
-  private fun esfera(cor: Int): Bitmap {
-    val t = 96
-    val b = Bitmap.createBitmap(t, t, Bitmap.Config.ARGB_8888)
-    val c = Canvas(b)
-    val meio = t / 2f
-    val r = t * 0.3f
-    val anel = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = t * 0.035f; color = Color.parseColor("#F3D58F"); strokeCap = Paint.Cap.ROUND }
-    val oval = android.graphics.RectF(meio - t * 0.46f, meio - t * 0.075f, meio + t * 0.46f, meio + t * 0.075f)
-    c.save(); c.rotate(18f, meio, meio); c.drawArc(oval, 180f, 180f, false, anel); c.restore()
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      shader = RadialGradient(meio - r * 0.35f, meio - r * 0.45f, r * 1.5f,
-        intArrayOf(Color.parseColor("#F7ECD2"), Color.parseColor("#DCB77A"), Color.parseColor("#AD7A30")), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
-    }
-    c.drawCircle(meio, meio, r, p)
-    c.save(); c.rotate(18f, meio, meio); c.drawArc(oval, 0f, 180f, false, anel); c.restore()
-    return b
-  }
+  /** A figura da ilha: o planeta do ícone (23/12: PNG de `scripts/gerar-planeta.mjs`, o mesmo desenho do app). */
+  private fun planeta(c: Context): Bitmap = BitmapFactory.decodeResource(c.resources, R.drawable.elysium_planeta)
 
   private fun acao(c: Context, d: Dados, chave: String, rotulo: String): Notification.Action {
     val i = Intent(c, IlhaReceptor::class.java).setAction(ACAO).putExtra("id", d.id).putExtra("chave", chave).putExtra("dados", d.json())
@@ -145,7 +122,7 @@ internal object Ilha {
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     val b = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(c, canalId) else @Suppress("DEPRECATION") Notification.Builder(c))
       .setSmallIcon(R.drawable.elysium_ilha)
-      .setLargeIcon(esfera(d.cor))
+      .setLargeIcon(planeta(c))
       .setColor(d.cor)
       .setContentTitle(d.titulo)
       .setContentText(d.texto)
@@ -179,7 +156,7 @@ internal object Ilha {
       // A ilha nativa da Xiaomi: o JSON + a esfera + os botões.
       if (d.foco != null) {
         extras.putString("miui.focus.param", d.foco)
-        extras.putBundle("miui.focus.pics", Bundle().apply { putParcelable("miui.focus.pic_ely", Icon.createWithBitmap(esfera(d.cor))) })
+        extras.putBundle("miui.focus.pics", Bundle().apply { putParcelable("miui.focus.pic_ely", Icon.createWithBitmap(planeta(c))) })
         extras.putBundle("miui.focus.actions", Bundle().apply { d.acoes.forEachIndexed { i, (chave, _) -> putParcelable("miui.focus.action_$chave", acoes[i]) } })
       }
     }

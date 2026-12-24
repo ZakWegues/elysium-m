@@ -5,3 +5,5 @@ assets/ui/* -text
 modules/** text eol=lf
 # Os sons são binários (a regra de cima os trataria como texto).
 *.ogg binary
+# As imagens também.
+*.png binary

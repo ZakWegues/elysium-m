@@ -3,14 +3,18 @@ package expo.modules.bolha
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.SystemClock
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.acos
@@ -59,51 +63,77 @@ internal class CantoView(ctx: Context, var cor: Int, var cor2: Int, private val 
 }
 
 /**
- * A bolinha da Ely. 13/12 (o dono: "muda a bolota da Ely para um planeta igual o da logo, mas
- * mantendo a interatividade"): o planeta dourado da logo com o anel inclinado — a metade de trás do
- * anel passa atrás da esfera. Parada, o anel balança de leve e o halo respira; ouvindo (`energia`),
- * o anel "precessa" mais rápido e o halo cresce. Os toques e o arrastar continuam no serviço.
+ * A bolinha da Ely: o planeta do ícone, com o anel inclinado que passa atrás e na frente. 23/12: o
+ * MESMO desenho do app (camadas em PNG de `scripts/gerar-planeta.mjs`), com as nuvens correndo pelo
+ * corpo. Parada, o anel abre e fecha de leve e o halo respira; ouvindo (`energia`), tudo anda mais
+ * rápido e o halo cresce. Os toques e o arrastar continuam no serviço.
  */
 @SuppressLint("ViewConstructor")
 internal class OrbeView(ctx: Context, var cor: Int, var cor2: Int) : View(ctx) {
-  private val corpo = Paint(Paint.ANTI_ALIAS_FLAG)
-  private val anel = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#F3D58F") }
-  // O halo + o desfoque têm folga na view (r + 16 dp): nada de quadrado cortado em volta.
-  private val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { maskFilter = BlurMaskFilter(ctx.dp(7f), BlurMaskFilter.Blur.NORMAL) }
-  private val oval = RectF()
-  private var angulo = 0f
-  private var pulso = 0f
+  private val tras = figura(R.drawable.elysium_pl_tras)
+  private val corpo = figura(R.drawable.elysium_pl_corpo)
+  private val nuvens = figura(R.drawable.elysium_pl_nuvens)
+  private val sombra = figura(R.drawable.elysium_pl_sombra)
+  private val frente = figura(R.drawable.elysium_pl_frente)
+  private val tinta = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+  private val halo = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val caixa = RectF()
+  private val bola = Path()
+  private var t = 0f
+  private var fase = 0f
+  private var volta = 0f
+  private var antes = 0L
   /** 0 = parada; 1 = ouvindo (o anel gira mais rápido e o halo cresce). */
   var energia = 0f
     set(v) { field = v; invalidate() }
-  private val gira = ValueAnimator.ofFloat(0f, 360f).apply {
-    duration = 4200; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
-    addUpdateListener { angulo = it.animatedValue as Float; pulso = (sin(Math.toRadians(angulo * 2.0)).toFloat() + 1f) / 2f; invalidate() }
+  // Só dá o compasso: o tempo de verdade vem do relógio, para não saltar quando o ciclo recomeça.
+  private val gira = ValueAnimator.ofFloat(0f, 1f).apply {
+    duration = 1000; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
+    addUpdateListener {
+      val agora = SystemClock.uptimeMillis()
+      val dt = min(0.05f, (agora - antes) / 1000f); antes = agora
+      t += dt; fase += dt * (0.9f + 2.4f * energia); volta = (volta + dt * (0.05f + 0.16f * energia)) % 1f
+      invalidate()
+    }
   }
 
-  init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
-  override fun onAttachedToWindow() { super.onAttachedToWindow(); gira.start() }
+  private fun figura(id: Int): Bitmap = BitmapFactory.decodeResource(resources, id)
+
+  override fun onAttachedToWindow() { super.onAttachedToWindow(); antes = SystemClock.uptimeMillis(); gira.start() }
   override fun onDetachedFromWindow() { gira.cancel(); super.onDetachedFromWindow() }
+
+  override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+    val meio = min(w, h) / 2f
+    halo.shader = RadialGradient(w / 2f, h / 2f, meio, intArrayOf(Color.parseColor("#FFB45A"), comAlfa(Color.parseColor("#FFB45A"), 70), 0x00FFB45A), floatArrayOf(0.45f, 0.7f, 1f), Shader.TileMode.CLAMP)
+    bola.reset(); bola.addCircle(w / 2f, h / 2f, RAIO * lado(w, h) * 0.99f, Path.Direction.CW)
+  }
+
+  /** O quadro do desenho: o anel (0,96 dele) fica com folga mesmo inclinado. */
+  private fun lado(w: Int = width, h: Int = height) = min(w, h) * 0.94f
 
   override fun onDraw(c: Canvas) {
     val cx = width / 2f; val cy = height / 2f
-    // O planeta ocupa o mesmo lugar da esfera de antes; o anel passa um pouco da esfera (1,53×).
-    val caixa = min(min(width, height) / 2f - context.dp(10f), context.dp(34f))
-    val r = caixa * 0.62f
-    halo.color = comAlfa(Color.parseColor("#DCB77A"), (50 + 60 * pulso + 80 * energia).toInt().coerceAtMost(255))
-    c.drawCircle(cx, cy, r + context.dp(2f) + context.dp(3f) * min(pulso + energia, 2f), halo)
-    val rx = r * 1.53f
-    val ry = r * (0.22f + 0.07f * sin(Math.toRadians(angulo * (1.0 + 3.0 * energia))).toFloat())
-    val inclina = 18f + 3f * sin(Math.toRadians(angulo.toDouble())).toFloat()
-    anel.strokeWidth = context.dp(2f)
-    oval.set(cx - rx, cy - ry, cx + rx, cy + ry)
-    // A metade de trás do anel (em cima), depois a esfera, depois a metade da frente.
-    c.save(); c.rotate(inclina, cx, cy); c.drawArc(oval, 180f, 180f, false, anel); c.restore()
-    corpo.shader = RadialGradient(cx - r * 0.35f, cy - r * 0.45f, r * 1.5f,
-      intArrayOf(Color.parseColor("#F7ECD2"), Color.parseColor("#DCB77A"), Color.parseColor("#AD7A30")), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
-    c.drawCircle(cx, cy, r, corpo)
-    c.save(); c.rotate(inclina, cx, cy); c.drawArc(oval, 0f, 180f, false, anel); c.restore()
+    val l = lado(); val r = l * RAIO
+    halo.alpha = (70 + 25 * sin(t * 1.4f) + 90 * energia).toInt().coerceIn(0, 255)
+    c.drawCircle(cx, cy, min(width, height) / 2f, halo)
+    val inclina = 20f + 5f * sin(t * 0.45f)
+    val abre = (1f + 0.2f * sin(fase)) + 0.15f * energia
+    caixa.set(cx - l / 2, cy - l / 2, cx + l / 2, cy + l / 2)
+    c.save(); c.rotate(inclina, cx, cy); c.scale(1f, abre, cx, cy); c.drawBitmap(tras, null, caixa, tinta); c.restore()
+    c.drawBitmap(corpo, null, caixa, tinta)
+    // As nuvens: uma faixa de três diâmetros que se repete a cada dois; recortada no corpo.
+    c.save(); c.clipPath(bola); c.rotate(20f, cx, cy)
+    val x = cx - r - (1f - volta) * r * 4f
+    caixa.set(x, cy - r, x + r * 6f, cy + r)
+    c.drawBitmap(nuvens, null, caixa, tinta)
+    c.restore()
+    caixa.set(cx - r, cy - r, cx + r, cy + r); c.drawBitmap(sombra, null, caixa, tinta)
+    caixa.set(cx - l / 2, cy - l / 2, cx + l / 2, cy + l / 2)
+    c.save(); c.rotate(inclina, cx, cy); c.scale(1f, abre, cx, cy); c.drawBitmap(frente, null, caixa, tinta); c.restore()
   }
+
+  /** Raio do corpo no quadro do desenho (`RAIO_DO_CORPO` do app). */
+  private companion object { const val RAIO = 49f / 184f }
 }
 
 /** As ondas de quando ela está ouvindo: barrinhas que seguem o volume da voz. */
