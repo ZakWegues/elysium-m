@@ -27,7 +27,7 @@ export function Abertura({ comLume, aoSumir }: { comLume: boolean; aoSumir: () =
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const ajuste = useAjusteDoLume();
-  const alvo = comLume ? alvoDoLume(ajuste, W, H) : null;
+  const alvo = comLume ? alvoDoLume(ajuste, W, insets.top) : null;
   const ax = useSharedValue(0), ay = useSharedValue(0), ae = useSharedValue(2.4), some = useSharedValue(1);
   useEffect(() => {
     ax.value = alvo ? alvo.x - W / 2 : 0;

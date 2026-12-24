@@ -1003,7 +1003,7 @@ export type RpcResults = {
   'lume.pedir': { ok: true; lume?: boolean };
   'lume.ajustes': AjustesDoLume;
   'lume.dados': DadosDoLume;
-  'lume.tarefas': unknown;
+  'lume.tarefas': { id: string; nome: string }[];
   /** Quem chama é a parte nativa (TarefaNoCelular.kt): as ordens do PC para os apps daqui. */
   'lume.celular': unknown;
   'lume.estado': EstadoDoLume;
@@ -1102,10 +1102,10 @@ export type SyncedChatSession = {
 
 /** Compromisso do Google Agenda (só leitura) — `agenda.ts` do desktop. */
 /** 24/12: o que o Lume está fazendo no PC (`lume.ts` do desktop). */
-export type AjustesDoLume = { lumeVelocidade: number; lumeCor: string; lumeBloqueados: string[] };
+export type AjustesDoLume = { lumeVelocidade: number; lumeFalaNoJogo?: boolean; lumeCor: string; lumeBloqueados: string[] };
 export type FichaDoLume = { conferida: boolean; campos: Record<string, string>; outros: { nome: string; valor: string }[] };
 export type DadosDoLume = { ficha: FichaDoLume; campos: [string, string][]; sugestoes: Record<string, string> };
-export type EstadoDoLume = { trabalhando: boolean; pedido: string; agora: string; passos: { texto: string; em: number }[]; pergunta: string; confirma: string; fim: { fim: 'feito' | 'parado' | 'erro'; texto: string } | null };
+export type EstadoDoLume = { trabalhando: boolean; pedido: string; agora: string; passos: { texto: string; em: number; voz?: true }[]; pergunta: string; confirma: string; fim: { fim: 'feito' | 'parado' | 'erro'; texto: string } | null };
 export type EventoAgenda = { id: string; titulo: string; inicio: number; fim: number; diaInteiro: boolean; local?: string };
 /** Um trecho achado na busca das conversas do PC. */
 export type AchadoConversa = { sessaoId: string; titulo: string; trecho: string; em: number; deQuem: 'eu' | 'elysium' };

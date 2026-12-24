@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { errMessage } from '../../lib/errors';
 import { erroDe } from '../../lib/textos';
@@ -46,6 +46,10 @@ export function AjustesDoLume({ pairing, pele }: { pairing: Pairing; pele: PeleD
             </Pressable>
           ))}
         </View>
+      </View>
+      <View style={styles.linha}>
+        <View style={{ flex: 1, gap: 2 }}><Titulo pele={pele}>Explicar os jogos em voz alta</Titulo><Text variant="caption" color={pele.fraco}>Por escrito ele sempre explica.</Text></View>
+        <Switch value={a.lumeFalaNoJogo !== false} onValueChange={(v) => { void haptica.tique(); gravar({ lumeFalaNoJogo: v }); }} accessibilityLabel="Explicar os jogos em voz alta" trackColor={{ true: pele.destaque, false: pele.borda }} thumbColor="#fff" />
       </View>
       <View style={{ gap: 12 }}>
         <Titulo pele={pele}>Programas que ele não vê nem toca</Titulo>

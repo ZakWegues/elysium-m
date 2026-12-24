@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { alvoDoLume, ehMarcaNoPc, ehNoCelular, lerAjusteDoLume, limparResposta, linhaDoLume, lugarPadrao, naBorda, nomeDaVelocidade, peleDoLume, TAM } from '../src/lib/lumeRegras';
+import { alvoDoLume, ehMarcaNoPc, ehNoCelular, lerAjusteDoLume, limparResposta, linhaDoLume, nomeDaVelocidade, paraFalar, peleDoLume } from '../src/lib/lumeRegras';
 import type { EstadoDoLume } from '../src/lib/rpc';
 
-const W = 390, H = 844;
+const W = 390;
 const estado = (e: Partial<EstadoDoLume>): EstadoDoLume => ({ trabalhando: true, pedido: 'x', agora: '', passos: [], pergunta: null, confirma: null, fim: null, ...e } as EstadoDoLume);
 const tema = { claro: false, surface: '#1a1a1a', surfaceRaised: '#262626', text: '#ffffff', textMuted: '#aaaaaa', border: '#333333', primary: '#d9a441', onPrimary: '#111111' };
 
@@ -24,24 +24,20 @@ describe('Lume no celular (24/12)', () => {
     expect(limparResposta('## Oi\n**tudo** bem\n```js\nx\n```')).toBe('Oi\ntudo bem\n\nx');
   });
   it('o ajuste guardado é conferido', () => {
-    expect(lerAjusteDoLume(null)).toEqual({ ligado: true, pos: null });
-    expect(lerAjusteDoLume('lixo')).toEqual({ ligado: true, pos: null });
-    expect(lerAjusteDoLume('{"ligado":false,"pos":{"x":"a","y":2}}')).toEqual({ ligado: false, pos: null });
-    expect(lerAjusteDoLume('{"pos":{"x":10,"y":200}}')).toEqual({ ligado: true, pos: { x: 10, y: 200 } });
+    expect(lerAjusteDoLume(null)).toEqual({ ligado: true });
+    expect(lerAjusteDoLume('lixo')).toEqual({ ligado: true });
+    // O lugar guardado do botão flutuante de antes não vale mais.
+    expect(lerAjusteDoLume('{"ligado":false,"pos":{"x":10,"y":2}}')).toEqual({ ligado: false });
   });
-  it('solto em qualquer lugar, encosta na borda e nunca sai da tela', () => {
-    for (const [w, h] of [[390, 844], [844, 390], [320, 480]]) for (const x of [-500, 0, 150, 200, 9999]) for (const y of [-500, 100, 9999]) {
-      const p = naBorda({ x, y }, w, h);
-      expect(p.x).toBeGreaterThanOrEqual(10); expect(p.x + TAM).toBeLessThanOrEqual(w);
-      expect(p.y).toBeGreaterThanOrEqual(64); expect(p.y + TAM).toBeLessThanOrEqual(h);
-    }
-    expect(naBorda({ x: 120, y: 300 }, W, H).x).toBe(10);
-    expect(naBorda({ x: 240, y: 300 }, W, H).x).toBe(W - TAM - 10);
+  it('a abertura pousa no botão do topo; desligado, em lugar nenhum', () => {
+    expect(alvoDoLume({ ligado: true }, W, 30)).toEqual({ x: 306, y: 58, tam: 40 });
+    expect(alvoDoLume({ ligado: false }, W, 30)).toBeNull();
   });
-  it('a abertura pousa onde o Lume está; desligado, em lugar nenhum', () => {
-    const p = lugarPadrao(W, H);
-    expect(alvoDoLume({ ligado: true, pos: null }, W, H)).toEqual({ x: p.x + TAM / 2, y: p.y + TAM / 2, tam: TAM });
-    expect(alvoDoLume({ ligado: false, pos: null }, W, H)).toBeNull();
+  it('fala só a explicação nova, e nada depois que acaba', () => {
+    const passos = [{ texto: 'a', em: 1, voz: true as const }, { texto: 'b', em: 2, voz: true as const }, { texto: 'c', em: 3 }];
+    expect(paraFalar(estado({ passos }), 0)?.texto).toBe('b');
+    expect(paraFalar(estado({ passos }), 2)).toBeNull();
+    expect(paraFalar(estado({ passos, trabalhando: false }), 0)).toBeNull();
   });
   it('a linha mostra primeiro o que espera de você', () => {
     expect(linhaDoLume(null)).toBe('');

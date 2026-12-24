@@ -4,31 +4,26 @@ import type { EstadoDoLume } from './rpc';
 
 /** O Lume no celular (24/12), a parte que dá para testar sem React. */
 
-export type AjusteDoLume = { ligado: boolean; pos: { x: number; y: number } | null };
-/** O que está guardado neste aparelho; lixo ou nada = ligado, no lugar de fábrica. Pura. */
+export type AjusteDoLume = { ligado: boolean };
+/** O que está guardado neste aparelho; lixo ou nada = ligado. Pura. */
 export function lerAjusteDoLume(v: string | null): AjusteDoLume {
-  try {
-    const j = JSON.parse(v ?? '') as { ligado?: unknown; pos?: { x?: unknown; y?: unknown } | null };
-    const x = Number(j.pos?.x), y = Number(j.pos?.y);
-    return { ligado: j.ligado !== false, pos: j.pos && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null };
-  } catch { return { ligado: true, pos: null }; }
+  try { return { ligado: (JSON.parse(v ?? '') as { ligado?: unknown } | null)?.ligado !== false }; } catch { return { ligado: true }; }
 }
 
-/** O botão flutuante. */
-export const TAM = 54;
-/** Solto em qualquer lugar, encosta na borda mais perto e não some (tela girada, teclado, barra). Pura. */
-export function naBorda(p: { x: number; y: number }, largura: number, altura: number): { x: number; y: number } {
-  return {
-    x: p.x + TAM / 2 < largura / 2 ? 10 : Math.max(10, largura - TAM - 10),
-    y: Math.max(64, Math.min(Math.max(64, altura - TAM - 120), p.y)),
-  };
+/** O centro e o tamanho do botão no topo (à esquerda da engrenagem), para a abertura pousar nele. Desligado: null. Pura. */
+export function alvoDoLume(a: AjusteDoLume, largura: number, recuoDoTopo: number): { x: number; y: number; tam: number } | null {
+  return a.ligado ? { x: largura - 16 - 40 - 8 - 20, y: recuoDoTopo + 8 + 20, tam: 40 } : null;
 }
-export const lugarPadrao = (largura: number, altura: number) => ({ x: largura - TAM - 10, y: altura - TAM - 170 });
-/** O centro e o tamanho do botão, para a abertura pousar nele. Desligado: null. Pura. */
-export function alvoDoLume(a: AjusteDoLume, largura: number, altura: number): { x: number; y: number; tam: number } | null {
-  if (!a.ligado) return null;
-  const p = naBorda(a.pos ?? lugarPadrao(largura, altura), largura, altura);
-  return { x: p.x + TAM / 2, y: p.y + TAM / 2, tam: TAM };
+
+/** Os jogos com conta própria no PC. */
+export const JOGOS_DO_LUME = ['Xadrez', 'Damas', 'Jogo da velha', '2048', 'Sudoku', 'Campo minado', 'Termo', 'Pôquer', 'GeoGuessr'] as const;
+export const pedidoDeJogo = (nome: string, ensina: boolean): string => (ensina ? `Me ajuda a jogar ${nome}` : `Joga ${nome}`);
+
+/** A última explicação para falar que ainda não saiu, ou null. Pura. */
+export function paraFalar(e: EstadoDoLume | null, ultima: number): { texto: string; em: number } | null {
+  if (!e?.trabalhando) return null;
+  const p = e.passos.filter((x) => x.voz).pop();
+  return p && p.em > ultima ? p : null;
 }
 
 /** A resposta para a cápsula: sem cercas de código nem marcas de Markdown. Pura. */

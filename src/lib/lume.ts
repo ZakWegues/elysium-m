@@ -4,7 +4,7 @@ import { lerAjusteDoLume, type AjusteDoLume } from './lumeRegras';
 import type { Pairing } from './pairing';
 import { callRpc, type EstadoDoLume } from './rpc';
 
-/** O Lume no celular (24/12): o botão flutuante e o que ele está fazendo no PC. */
+/** O Lume no celular (24/12): o botão do topo e o que ele está fazendo no PC. */
 const CHAVE = 'elysium.lume';
 
 let ajuste: AjusteDoLume = lerAjusteDoLume(null), mudou = false;
@@ -27,7 +27,12 @@ export async function lerEstadoDoLume(pairing: Pairing): Promise<EstadoDoLume | 
   try { estado = await callRpc(pairing, 'lume.estado', {}, { timeoutMs: 6000 }); avisar(); } catch { /* fica o de antes */ }
   return estado;
 }
-/** O andamento no PC. Só pergunta com a cápsula ou a tela aberta (`olhar`): fechado, nada roda. */
+let abrir: { modo: 'painel' | 'voz' } | null = null;
+/** O botão do topo pede; quem abre é o `LumeDoApp`. */
+export function abrirLume(modo: 'painel' | 'voz'): void { abrir = { modo }; avisar(); }
+export const usePedidoDeAbrir = () => useSyncExternalStore(assinar, () => abrir);
+
+/** O andamento no PC. Só pergunta com o painel aberto ou uma tarefa andando (`olhar`): fora disso, nada roda. */
 export function useEstadoDoLume(pairing: Pairing | null, olhar: boolean): EstadoDoLume | null {
   const e = useSyncExternalStore(assinar, () => estado);
   useEffect(() => {
@@ -41,13 +46,8 @@ export function useEstadoDoLume(pairing: Pairing | null, olhar: boolean): Estado
 }
 
 const SIM = { confirmed: true, timeoutMs: 8000 } as const;
-/** Manda ao Lume. `false` = não é coisa de mexer na tela: quem responde é a Ely. */
-export async function pedirAoLume(pairing: Pairing, pedido: string): Promise<boolean> {
-  const r = await callRpc(pairing, 'lume.pedir', { pedido, decidir: true }, SIM);
-  if (r.lume === false) return false;
-  void lerEstadoDoLume(pairing);
-  return true;
-}
+/** Manda ao Lume, que entende e responde ou faz. A resposta sai no `fim` do estado. */
+export const pedirAoLume = (pairing: Pairing, pedido: string) => callRpc(pairing, 'lume.pedir', { pedido, decidir: true }, SIM);
 export const recadoAoLume = (pairing: Pairing, texto: string) => callRpc(pairing, 'lume.recado', { texto }, SIM).finally(() => lerEstadoDoLume(pairing));
 export const responderAoLume = (pairing: Pairing, sim: boolean) => callRpc(pairing, 'lume.responder', { sim }, SIM).finally(() => lerEstadoDoLume(pairing));
 export const pararLume = (pairing: Pairing) => callRpc(pairing, 'lume.parar', {}, SIM).finally(() => lerEstadoDoLume(pairing));

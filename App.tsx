@@ -70,6 +70,7 @@ import { aoMudarPalavra, DiagPalavra, palavraLigada, usePalavraNoCelular } from 
 import { useMicrofoneLivre } from './src/lib/microfone';
 import { ComandosIa } from './src/components/ComandosIa';
 import { FalaFlutuante } from './src/components/FalaFlutuante';
+import { BotaoDoLume } from './src/components/lume/BotaoDoLume';
 import { LumeDoApp } from './src/components/lume/LumeDoApp';
 import { peleDoLume } from './src/lib/lumeRegras';
 import { AbaViva } from './src/components/AbaViva';
@@ -809,7 +810,7 @@ function AppInner() {
       </FolgaDaBarraContext.Provider>
       {/* 01/11: busca, Ajustes e o que cada tela pedir no topo — fora do alvo, como a barra. */}
       {/* 09/11: some com Tarefas ou uma gaveta por cima, como a barra; a engrenagem tampava o "+" de Tarefas. */}
-      {sobreposicoes === 0 && <TopoFlutuante />}
+      {sobreposicoes === 0 && <TopoFlutuante lume={pairing && screen !== 'chat' ? <BotaoDoLume /> : null} />}
       {/* A barra e os avisos flutuam numa camada por cima das telas. */}
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: keyboard.height }}>
       {/* Acima da TabBar de propósito: no topo brigaria com o inset de safe area
@@ -847,7 +848,7 @@ function AppInner() {
       </View>
       {/* Fase 22: no Chat a esfera já mostra a fala — a pílula só aparece nas outras abas. */}
       {screen !== 'chat' && <FalaFlutuante />}
-      {/* 24/12: o Lume por cima das abas; no Chat ele só se esconde (desmontar cortaria a resposta). */}
+      {/* 24/12: o painel do Lume por cima das abas (o botão mora no topo); no Chat ele só se esconde (desmontar cortaria a resposta). */}
       {pairing ? <LumeDoApp pairing={pairing} visivel={screen !== 'chat' && !telaMandada && !abrindo} /> : null}
       <StatusBar style={palette.claro ? "dark" : "light"} />
 

@@ -186,6 +186,7 @@ const styles = StyleSheet.create({
 export function GlassCircle({
   size = 44,
   onPress,
+  onLongPress,
   onPressIn,
   onPressOut,
   disabled,
@@ -198,6 +199,7 @@ export function GlassCircle({
 }: {
   size?: number;
   onPress?: () => void;
+  onLongPress?: () => void;
   onPressIn?: () => void;
   onPressOut?: () => void;
   disabled?: boolean;
@@ -245,6 +247,7 @@ export function GlassCircle({
   return (
     <AnimatedPressable
       onPress={onPress}
+      onLongPress={onLongPress}
       onPressIn={() => { aperto.apertar(); if (lente) setGota(true); onPressIn?.(); }}
       onPressOut={() => { aperto.soltar(); if (lente) setGota(false); onPressOut?.(); }}
       disabled={disabled}

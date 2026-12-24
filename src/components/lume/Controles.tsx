@@ -7,8 +7,8 @@ import { Text } from '../ui';
 import type { ConversaDoLume } from './useConversaDoLume';
 
 /** A parte de baixo, igual na cápsula e na tela cheia: Sim/Não quando ele pergunta, campo, microfone e Parar. */
-export function Controles({ c, pele, focar = false }: { c: ConversaDoLume; pele: PeleDoLume; focar?: boolean }) {
-  const [texto, setTexto] = useState('');
+export function Controles({ c, pele, focar = false, inicio = '' }: { c: ConversaDoLume; pele: PeleDoLume; focar?: boolean; inicio?: string }) {
+  const [texto, setTexto] = useState(inicio);
   const [acesso] = useState(lerAcesso);
   const mandar = () => { const t = texto; setTexto(''); Keyboard.dismiss(); void c.mandar(t); };
   if (c.estado?.confirma) {

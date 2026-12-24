@@ -79,7 +79,7 @@ export function ScreenHeader({
 }
 
 /** A camada dos botões do topo. Montada no App por cima das telas, como a TabBar. */
-export function TopoFlutuante() {
+export function TopoFlutuante({ lume }: { lume?: ReactNode }) {
   const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const abrirAjustes = useContext(AjustesContext);
@@ -97,6 +97,7 @@ export function TopoFlutuante() {
         {center}
         <View pointerEvents="box-none" style={[styles.lado, styles.direita]}>
           {right}
+          {!semAjustes && lume}
           {!semAjustes && abrirAjustes && (
             <GlassCircle accessibilityLabel="Ajustes" size={40} onPress={abrirAjustes}>
               <Feather name="settings" size={18} color={palette.textMuted} />

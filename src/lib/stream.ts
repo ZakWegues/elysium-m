@@ -113,7 +113,8 @@ export type OpcoesDeTexto = { canal?: 'voz' | 'texto'; refazer?: boolean; onEtap
 export type VoiceConnection = {
   ready: Promise<void>;
   /** Manda o áudio gravado; o PC transcreve (`onTranscript`, antes dos pedaços) e responde. */
-  sendAudio(audioUri: string, onChunk?: OnChunk, onTranscript?: (texto: string) => void, onEtapa?: (e: Etapa) => void): Promise<StreamResult>;
+  /** `soOuvir`: só quer o texto do que foi dito; o PC não responde. */
+  sendAudio(audioUri: string, onChunk?: OnChunk, onTranscript?: (texto: string) => void, onEtapa?: (e: Etapa) => void, soOuvir?: boolean): Promise<StreamResult>;
   /** Manda texto pelo mesmo WebSocket — é o caminho que recebe a resposta em pedaços. */
   /** `canal: 'texto'` = digitado (resposta de chat); sem ele, o curto da voz (bloco 130). */
   sendText(text: string, onChunk?: OnChunk, opcoes?: OpcoesDeTexto): Promise<StreamResult>;
@@ -452,7 +453,7 @@ export function openVoiceConnection(
     return p;
   }
 
-  function sendAudio(audioUri: string, onChunk?: OnChunk, onTranscript?: (texto: string) => void, onEtapa?: (e: Etapa) => void): Promise<StreamResult> {
+  function sendAudio(audioUri: string, onChunk?: OnChunk, onTranscript?: (texto: string) => void, onEtapa?: (e: Etapa) => void, soOuvir?: boolean): Promise<StreamResult> {
     return new Promise((resolve, reject) => {
       const p = abrirPedido(resolve, reject, onChunk, onTranscript);
       if (!p) return;
@@ -479,7 +480,7 @@ export function openVoiceConnection(
 
         try {
           if (!ws || ws.readyState !== WebSocket.OPEN) throw new Error('sem conexão');
-          ws.send(JSON.stringify({ type: 'audio', id: p.id, telas: true, abre: true }));
+          ws.send(JSON.stringify({ type: 'audio', id: p.id, telas: true, abre: true, ...(soOuvir ? { soOuvir } : {}) }));
           ws.send(bytes);
           console.log('[voice-ws] áudio enviado', bytes.byteLength, 'bytes');
         } catch (err) {
