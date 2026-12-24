@@ -1,7 +1,7 @@
-import { Icone, type NomeDeIcone } from '../Icone';
+import { Icone, Ladrilho, type NomeDeIcone } from '../Icone';
 import { ReactNode } from 'react';
 import { View } from 'react-native';
-import { corDaArea, useTheme, type Area } from '../../theme';
+import { useTheme, type Area } from '../../theme';
 import { altura } from '../../theme/tokens';
 import { Text } from './Text';
 import { Toque } from './Toque';
@@ -30,16 +30,10 @@ export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenh
   linhas?: number;
 }) {
   const { palette } = useTheme();
-  const a = area ? corDaArea(area, palette) : null;
-  const corIcone = perigo ? palette.error : a ? a.cor : palette.textMuted;
   const conteudo = (
     <>
       {esquerda}
-      {icone && !esquerda && (
-        <View style={{ width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: perigo ? palette.errorSoft : a ? a.suave : palette.selecao }}>
-          <Icone name={icone} size={17} color={corIcone} area={!!a && !perigo} />
-        </View>
-      )}
+      {icone && !esquerda && <Ladrilho name={icone} area={area} perigo={perigo} />}
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <Text variant="body" color={perigo ? palette.error : palette.text} numberOfLines={linhas}>{titulo}</Text>
         {detalhe ? <Text variant="caption" numberOfLines={2}>{detalhe}</Text> : null}

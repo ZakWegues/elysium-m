@@ -10,6 +10,13 @@ export const CORES_DO_ICONE = {
   rosa: ['#FFA6D1', '#D03F88'], ciano: ['#86E8F2', '#188FA6'], grafite: ['#BCC7E2', '#616E97'], dourado: ['#FFE391', '#E2931A'],
 } as const;
 export type CorDoIcone = keyof typeof CORES_DO_ICONE;
+/** A cor de cada área do app (theme/areas.ts) nesta família: ícone, quadradinho e barra falam a mesma cor. */
+export const COR_DA_AREA = { hoje: 'dourado', academia: 'verde', musculo: 'laranja', estudo: 'azul', musica: 'laranja', pc: 'grafite', ely: 'roxo', planos: 'ciano', clima: 'azul' } as const satisfies Record<string, CorDoIcone>;
+/** A cor cheia do Colorido: quadradinho, cartão e aba aberta. Branco se lê nas duas pontas. */
+export const CHEIAS: Record<CorDoIcone, readonly [string, string]> = {
+  azul: ['#2F6BDD', '#1B3F91'], roxo: ['#7B4BE0', '#47289A'], verde: ['#17804D', '#0D4F30'], vermelho: ['#CE3F39', '#84201B'], laranja: ['#C24E14', '#7C2E08'],
+  rosa: ['#C93B80', '#7E1F4E'], ciano: ['#0F7A89', '#094B55'], grafite: ['#5D6A92', '#343D5E'], dourado: ['#AE6400', '#743F00'],
+};
 export interface Forma {
   /** A cor do assunto no Colorido. Sem cor: é controle (setas, fechar, tocar), sempre na cor do texto. */
   cor?: CorDoIcone;
@@ -68,7 +75,7 @@ export const FORMAS = {
 
   // Lugares do app e aparelhos.
   home: { cor: 'laranja', c: 'M10.5 3.3a2.4 2.4 0 0 1 3 0l6 4.9a2.6 2.6 0 0 1 1 2v8.3a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5v-8.3c0-.8.4-1.5 1-2z', d: 'M9.3 21v-5a2.7 2.7 0 0 1 5.4 0v5' },
-  'message-circle': { cor: 'ciano', c: BALAO, p: B(8, 11.4, 1.2) + B(12, 11.4, 1.2) + B(16, 11.4, 1.2) }, 'message-square': { cor: 'ciano', c: 'M6 3.5h12A3.5 3.5 0 0 1 21.5 7v7a3.5 3.5 0 0 1-3.5 3.5h-6.5L7 21v-3.5H6A3.5 3.5 0 0 1 2.5 14V7A3.5 3.5 0 0 1 6 3.5z', d: 'M7.5 8.5h9M7.5 12.5h5.5' },
+  'message-circle': { cor: 'roxo', c: BALAO, p: B(8, 11.4, 1.2) + B(12, 11.4, 1.2) + B(16, 11.4, 1.2) }, 'message-square': { cor: 'roxo', c: 'M6 3.5h12A3.5 3.5 0 0 1 21.5 7v7a3.5 3.5 0 0 1-3.5 3.5h-6.5L7 21v-3.5H6A3.5 3.5 0 0 1 2.5 14V7A3.5 3.5 0 0 1 6 3.5z', d: 'M7.5 8.5h9M7.5 12.5h5.5' },
   monitor: { cor: 'azul', c: TELA, h: 'M8 20.7h8M12 16.5v4', d: 'M6.3 7.2h4.5' }, tv: { cor: 'azul', c: R(2.5, 7, 19, 13.5, 3.5), h: 'M7.5 2.5L12 7l4.5-4.5', d: 'M6.3 11h4.5' }, smartphone: { cor: 'roxo', c: R(6, 2.2, 12, 19.6, 3.2), d: 'M10.3 18.5h3.4' },
   settings: { cor: 'grafite', c: ENGRENAGEM, p: B(12, 12, 2.7) }, sliders: { cor: 'grafite', h: 'M5 3.5v8M5 17.5v3M12 3.5v2M12 11.5v9M19 3.5v7M19 16.5v4', c: B(5, 14.5, 2.7) + B(12, 8.5, 2.7) + B(19, 13.5, 2.7) },
   inbox: { cor: 'azul', c: 'M7.3 4h9.4c1 0 1.8.6 2.2 1.4l2.4 5.8c.1.3.2.6.2 1V17.5a2.5 2.5 0 0 1-2.5 2.5H5a2.5 2.5 0 0 1-2.5-2.5v-5.3c0-.4.1-.7.2-1l2.4-5.8C5.5 4.6 6.3 4 7.3 4z', d: 'M3 12.5h4.7l1.6 2.7h5.4l1.6-2.7H21' },
@@ -76,13 +83,13 @@ export const FORMAS = {
   search: { cor: 'azul', c: B(10.5, 10.5, 7), h: 'M15.8 15.8l5 5', d: 'M7 10a3.6 3.6 0 0 1 3-3' }, bell: { cor: 'dourado', c: SINO, h: 'M9.8 20.5a2.5 2.5 0 0 0 4.4 0' }, 'bell-off': { cor: 'grafite', c: SINO, h: 'M9.8 20.5a2.5 2.5 0 0 0 4.4 0', r: true },
   user: { cor: 'roxo', c: B(12, 7.5, 4.5), t: 'M12 14c4.6 0 8 2.3 8.5 5.3.2 1-.6 1.9-1.7 1.9H5.2c-1.1 0-1.9-.9-1.7-1.9C4 16.3 7.4 14 12 14z' }, users: { cor: 'roxo', c: B(9, 8, 4) + 'M9 14.2c3.9 0 6.7 2 7 4.9.1.9-.6 1.6-1.5 1.6h-11c-.9 0-1.6-.7-1.5-1.6.3-2.9 3.1-4.9 7-4.9z', h: 'M15.8 4.5a3.7 3.7 0 0 1 0 7M18 14.7c2.2.7 3.7 2.2 4 4.4' },
   calendar: { cor: 'vermelho', c: R(3, 4.5, 18, 16.5, 4), h: 'M8 2.5V6M16 2.5V6', d: 'M3.5 10h17', p: B(8, 14, 1.2) + B(12, 14, 1.2) + B(16, 14, 1.2) + B(8, 17.5, 1.2) }, clock: { cor: 'laranja', c: RODA, d: 'M12 7v5.3l3.4 2' },
-  book: { cor: 'ciano', c: 'M7.5 2.8h10.5A1.5 1.5 0 0 1 19.5 4.3v15.4a1.5 1.5 0 0 1-1.5 1.5H7.5a3 3 0 0 1-3-3V5.8a3 3 0 0 1 3-3z', d: 'M4.8 18a2.8 2.8 0 0 1 2.7-2h11.8M9 7h6' }, 'book-open': { cor: 'ciano', c: 'M12 6.3C10.3 5 8 4.3 4.3 4.2A1.7 1.7 0 0 0 2.5 6v11.3c0 1 .8 1.7 1.7 1.7 3.5.1 6 .7 7.8 2 1.8-1.3 4.3-1.9 7.8-2 .9 0 1.7-.7 1.7-1.7V6a1.7 1.7 0 0 0-1.8-1.8C16 4.3 13.7 5 12 6.3z', d: 'M12 6.8v13.7' }, graduation: { cor: 'ciano', c: 'M11 4.1a2.4 2.4 0 0 1 2 0l8.2 3.7c.9.4.9 1.6 0 2L13 13.5a2.4 2.4 0 0 1-2 0L2.8 9.8c-.9-.4-.9-1.6 0-2z', t: 'M6.3 13l4.2 1.9c1 .4 2 .4 3 0l4.2-1.9v3.6c0 1.8-2.7 3.2-5.7 3.2s-5.7-1.4-5.7-3.2z', h: 'M21.3 10v5.5' },
+  book: { cor: 'azul', c: 'M7.5 2.8h10.5A1.5 1.5 0 0 1 19.5 4.3v15.4a1.5 1.5 0 0 1-1.5 1.5H7.5a3 3 0 0 1-3-3V5.8a3 3 0 0 1 3-3z', d: 'M4.8 18a2.8 2.8 0 0 1 2.7-2h11.8M9 7h6' }, 'book-open': { cor: 'azul', c: 'M12 6.3C10.3 5 8 4.3 4.3 4.2A1.7 1.7 0 0 0 2.5 6v11.3c0 1 .8 1.7 1.7 1.7 3.5.1 6 .7 7.8 2 1.8-1.3 4.3-1.9 7.8-2 .9 0 1.7-.7 1.7-1.7V6a1.7 1.7 0 0 0-1.8-1.8C16 4.3 13.7 5 12 6.3z', d: 'M12 6.8v13.7' }, graduation: { cor: 'azul', c: 'M11 4.1a2.4 2.4 0 0 1 2 0l8.2 3.7c.9.4.9 1.6 0 2L13 13.5a2.4 2.4 0 0 1-2 0L2.8 9.8c-.9-.4-.9-1.6 0-2z', t: 'M6.3 13l4.2 1.9c1 .4 2 .4 3 0l4.2-1.9v3.6c0 1.8-2.7 3.2-5.7 3.2s-5.7-1.4-5.7-3.2z', h: 'M21.3 10v5.5' },
   activity: { cor: 'verde', c: CAIXA, d: 'M6.3 12.3h2.4l2-5 2.8 9.4 2-4.4h2.2' }, 'bar-chart-2': { cor: 'verde', c: R(3, 12, 5, 9, 1.8) + R(9.5, 3, 5, 18, 1.8), t: R(16, 8, 5, 13, 1.8) }, 'trending-up': { cor: 'verde', h: 'M15 6.5h6v6M21 6.5l-7.5 7.5-4-4L3 16.5' }, award: { cor: 'dourado', c: B(12, 8.7, 6.2), t: 'M8.3 15.3L7 21c-.1.5.4.9.9.6l4.1-2.3 4.1 2.3c.5.3 1-.1.9-.6l-1.3-5.7a7.7 7.7 0 0 1-7.4 0z', d: 'M9.6 8.9l1.7 1.7 3.2-3.5' },
   target: { cor: 'vermelho', c: RODA, d: B(12, 12, 4.7), p: B(12, 12, 1.7) }, flag: { cor: 'vermelho', c: 'M5 4.5c3-1.7 5.5-1.2 8 0 2 1 3.9 1.2 6 .4.5-.2 1 .1 1 .7v7.9c0 .4-.2.7-.6.9-2.6 1-4.7.8-7-.3-2.3-1.1-4.7-1.3-7.4-.1z', h: 'M5 3v18.5' }, compass: { cor: 'vermelho', c: RODA, p: 'M15.9 7.3l-5.2 2.2a2.2 2.2 0 0 0-1.2 1.2l-2.2 5.2c-.2.5.3 1 .8.8l5.2-2.2a2.2 2.2 0 0 0 1.2-1.2l2.2-5.2c.2-.5-.3-1-.8-.8z' },
 
   // Som, música e vídeo.
-  music: { cor: 'verde', c: B(6.5, 17.5, 3.5) + B(17.5, 15.5, 3.5), h: 'M10 17.5V6.2c0-.7.5-1.3 1.2-1.5l8.3-1.9c.8-.2 1.5.4 1.5 1.2v11.5M10 9.5l11-2.6' }, headphones: { cor: 'verde', c: R(2.5, 13, 5.5, 8, 2.5) + R(16, 13, 5.5, 8, 2.5), h: 'M4 13.5V12a8 8 0 0 1 16 0v1.5' }, disc: { cor: 'verde', c: RODA, p: B(12, 12, 2.2), d: 'M6.5 11.5A5.7 5.7 0 0 1 11.5 6.5' }, radio: { cor: 'verde', c: B(12, 12, 3), h: 'M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.8 19.2a10.2 10.2 0 0 1 0-14.4M19.2 4.8a10.2 10.2 0 0 1 0 14.4' },
-  speaker: { cor: 'verde', c: R(5, 2.5, 14, 19, 3.5), d: B(12, 14.5, 3.7), p: B(12, 6.5, 1.3) }, 'volume-1': { cor: 'verde', c: CAIXA_DE_SOM, h: 'M15.3 9a4.3 4.3 0 0 1 0 6' }, 'volume-2': { cor: 'verde', c: CAIXA_DE_SOM, h: 'M15.3 9a4.3 4.3 0 0 1 0 6M18.2 6.2a8.3 8.3 0 0 1 0 11.6' }, 'volume-x': { cor: 'grafite', c: CAIXA_DE_SOM, h: 'M15.5 9.5l5 5M20.5 9.5l-5 5' },
+  music: { cor: 'laranja', c: B(6.5, 17.5, 3.5) + B(17.5, 15.5, 3.5), h: 'M10 17.5V6.2c0-.7.5-1.3 1.2-1.5l8.3-1.9c.8-.2 1.5.4 1.5 1.2v11.5M10 9.5l11-2.6' }, headphones: { cor: 'laranja', c: R(2.5, 13, 5.5, 8, 2.5) + R(16, 13, 5.5, 8, 2.5), h: 'M4 13.5V12a8 8 0 0 1 16 0v1.5' }, disc: { cor: 'laranja', c: RODA, p: B(12, 12, 2.2), d: 'M6.5 11.5A5.7 5.7 0 0 1 11.5 6.5' }, radio: { cor: 'laranja', c: B(12, 12, 3), h: 'M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.8 19.2a10.2 10.2 0 0 1 0-14.4M19.2 4.8a10.2 10.2 0 0 1 0 14.4' },
+  speaker: { cor: 'laranja', c: R(5, 2.5, 14, 19, 3.5), d: B(12, 14.5, 3.7), p: B(12, 6.5, 1.3) }, 'volume-1': { cor: 'verde', c: CAIXA_DE_SOM, h: 'M15.3 9a4.3 4.3 0 0 1 0 6' }, 'volume-2': { cor: 'verde', c: CAIXA_DE_SOM, h: 'M15.3 9a4.3 4.3 0 0 1 0 6M18.2 6.2a8.3 8.3 0 0 1 0 11.6' }, 'volume-x': { cor: 'grafite', c: CAIXA_DE_SOM, h: 'M15.5 9.5l5 5M20.5 9.5l-5 5' },
   mic: { cor: 'vermelho', c: MIC, h: PE_DO_MIC }, 'mic-off': { cor: 'grafite', c: MIC, h: PE_DO_MIC, r: true }, video: { cor: 'vermelho', c: R(2, 5.5, 13.5, 13, 3.5), t: 'M17 10.2l3.7-2.5c.55-.35 1.3 0 1.3.65v7.3c0 .65-.75 1-1.3.65L17 13.8z' }, youtube: { cor: 'vermelho', c: R(2, 5, 20, 14, 4.5), p: 'M10 9.2v5.6c0 .4.4.6.7.4l4.6-2.8a.5.5 0 0 0 0-.8l-4.6-2.8c-.3-.2-.7 0-.7.4z' }, film: { cor: 'laranja', c: CAIXA, d: 'M8 3.8v16.4M16 3.8v16.4M3.8 12h16.4M4 8h4M4 16h4M16 8h4M16 16h4' },
   camera: { cor: 'roxo', c: CAMERA, d: B(12, 13, 3.8) }, 'camera-off': { cor: 'grafite', c: CAMERA, d: B(12, 13, 3.8), r: true }, image: { cor: 'roxo', c: CAIXA, d: 'M4 16.5l4-4a1.8 1.8 0 0 1 2.5 0L18 20M14.5 16l1.7-1.7a1.8 1.8 0 0 1 2.5 0l1.5 1.5', p: B(15, 8.5, 1.7) },
   'pause-circle': { cor: 'verde', c: RODA, d: 'M9.7 8.5v7M14.3 8.5v7' }, square: { c: R(5, 5, 14, 14, 4) }, circle: { c: B(12, 12, 8.5) },
@@ -119,12 +126,12 @@ export const temIcone = (n: string): n is NomeDeIcone => Object.prototype.hasOwn
 /** Uma camada pronta para desenhar. `luz`: o reflexo de cima. `deg`: o degradê da cor. */
 export interface Camada { d: string; cheio?: string; traco?: string; largura?: number; opaco?: number; /** O corpo do Básico: fica cheio quando o ícone está aceso. */ corpo?: true }
 /** O meio do degradê: os traços soltos, que precisam aparecer no claro e no escuro. */
-const meio = (a: string, b: string): string => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * 0.35 + parseInt(b.slice(i, i + 2), 16) * 0.65).toString(16).padStart(2, '0')).join('');
+export const meio = (a: string, b: string): string => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * 0.35 + parseInt(b.slice(i, i + 2), 16) * 0.65).toString(16).padStart(2, '0')).join('');
 export const TINTA = 'currentColor';
 export type PeleDoIcone = 'basico' | 'colorido';
-/** As camadas de um ícone, de baixo para cima. `luz` e `deg` viram os degradês de quem desenha. Pura. */
-export function camadas(nome: NomeDeIcone, pele: PeleDoIcone): Camada[] {
-  const f: Forma = FORMAS[nome], vivo = pele === 'colorido' && f.cor, sai: Camada[] = [];
+/** As camadas de um ícone, de baixo para cima. `corDada`: a da área, no lugar da do assunto. `luz` e `deg` viram os degradês de quem desenha. Pura. */
+export function camadas(nome: NomeDeIcone, pele: PeleDoIcone, corDada?: CorDoIcone): Camada[] {
+  const daForma: Forma = FORMAS[nome], f: Forma = corDada && daForma.cor ? { ...daForma, cor: corDada } : daForma, vivo = pele === 'colorido' && f.cor, sai: Camada[] = [];
   if (vivo) {
     const [claro, fundo] = CORES_DO_ICONE[f.cor!], solto = meio(claro, fundo), corpo = Boolean(f.c);
     if (f.t) sai.push({ d: f.t, cheio: fundo }, { d: f.t, cheio: 'luz', opaco: 0.7 });

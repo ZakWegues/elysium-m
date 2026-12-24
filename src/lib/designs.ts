@@ -12,7 +12,7 @@ export const LUGARES: Record<Lugar, { nome: string; designs: readonly Design[]; 
   inicio: { nome: 'Início', designs: ['basico', 'colorido'], fabrica: 'basico' },
   mesa: { nome: 'Modo Mesa e aba PC', designs: ['basico', 'colorido'], fabrica: 'colorido' },
   widgets: { nome: 'Widgets do Android', designs: ['basico', 'colorido'], fabrica: 'colorido' },
-  icones: { nome: 'Ícones do resto do app', designs: ['basico', 'colorido'], fabrica: 'basico' },
+  icones: { nome: 'Resto do app', designs: ['basico', 'colorido'], fabrica: 'basico' },
   lume: { nome: 'Lume', designs: ['galatico', 'basico', 'colorido'], fabrica: 'galatico' },
 };
 export type Designs = Record<Lugar, Design>;

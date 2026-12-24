@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { FalaDaEly } from '../lib/iniciativas';
 import { BackHandler, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, ReduceMotion } from 'react-native-reanimated';
-import { Icone } from '../components/Icone';
+import { CHEIAS } from '../lib/formasDosIcones';
+import { Icone, useColorido } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { getActiveSessionId, setActiveSessionId } from '../lib/mailboxStore';
 import { MOV } from '../lib/motion';
@@ -207,6 +208,11 @@ function SwitchModo({
     x.value = withTiming(modo === 'ia' ? 0 : 1, { duration: MOV.base, reduceMotion: ReduceMotion.System });
   }, [modo, x]);
 
+  // 24/12: no Colorido, a cor cheia da aba.
+  const colorido = useColorido();
+  const fundo = colorido ? CHEIAS[modo === 'ia' ? 'roxo' : 'azul'][0] : palette.primarySoft;
+  const tinta = colorido ? '#ffffff' : palette.primary;
+
   function trocar(m: 'ia' | 'pc') {
     if (m === modo) return;
     onTroca(m);
@@ -238,7 +244,7 @@ function SwitchModo({
           próprio, e a troca é um único translate. */}
       <Animated.View
         pointerEvents="none"
-        style={[styles.polegar, { borderRadius: tokens.radii.full, backgroundColor: palette.primarySoft, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.bolhaMinhaBorda }, polegarStyle]}
+        style={[styles.polegar, { borderRadius: tokens.radii.full, backgroundColor: fundo, borderWidth: StyleSheet.hairlineWidth, borderColor: colorido ? 'transparent' : palette.bolhaMinhaBorda }, polegarStyle]}
       />
       {(['ia', 'pc'] as const).map(m => (
         <Pressable
@@ -254,9 +260,9 @@ function SwitchModo({
           <Icone
             name={m === 'ia' ? 'cpu' : 'monitor'}
             size={13}
-            color={modo === m ? palette.primary : palette.textMuted}
+            color={modo === m ? tinta : palette.textMuted}
           />
-          <Text variant="caption" color={modo === m ? palette.primary : palette.textMuted}>
+          <Text variant="caption" color={modo === m ? tinta : palette.textMuted}>
             {m === 'ia' ? 'IA' : 'PC'}
           </Text>
           {modo !== m && (m === 'pc' ? temNovidade : novidadeIa) && (

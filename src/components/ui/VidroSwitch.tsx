@@ -21,11 +21,14 @@ export function VidroSwitch({
   onValueChange,
   disabled,
   accessibilityLabel,
+  cor,
 }: {
   value: boolean;
   onValueChange?: (v: boolean) => void;
   disabled?: boolean;
   accessibilityLabel?: string;
+  /** A cor de ligada; sem ela, a de destaque do tema (o Lume tem a dele). */
+  cor?: string;
 }) {
   const { palette, familiaResolvida } = useTheme();
   const lente = VIDRO_NATIVO && familiaResolvida !== 'stark';
@@ -59,7 +62,7 @@ export function VidroSwitch({
       accessibilityState={{ checked: value, disabled: !!disabled }}
       style={{ width: LARGURA, height: ALTURA, opacity: disabled ? 0.45 : 1 }}
     >
-      <View style={[styles.trilha, { backgroundColor: value ? palette.primary : 'rgba(0,0,0,0.28)' }]} />
+      <View style={[styles.trilha, { backgroundColor: value ? cor ?? palette.primary : 'rgba(0,0,0,0.28)' }]} />
       <Animated.View pointerEvents="none" style={[styles.polegar, estiloPolegar]}>
         {lente && segurado && <VidroNativo alvo={null} lente={22} perfil={1} brilho={0.6} segueAparelho={false} tinta={[1, 1, 1, 0.06]} reserva={null} />}
         <Animated.View style={[StyleSheet.absoluteFill, styles.branco, estiloBranco]} />

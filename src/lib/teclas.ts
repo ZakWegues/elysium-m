@@ -16,11 +16,11 @@ type Arte = Desenho | keyof typeof ARTES;
 const TECLAS: Record<string, [Arte, CorTecla]> = {
   camera: ['camera', 'roxo'], mic: ['microfone', 'petroleo'], 'mic-off': ['microfone', 'petroleo'], lock: ['cadeado', 'azul'], monitor: ['pc', 'grafite'],
   copy: ['copiar', 'laranja'], download: ['copiar', 'laranja'], clipboard: ['prancheta', 'rosa'], upload: ['prancheta', 'rosa'], 'rotate-ccw': ['desfazer', 'roxo'], layers: ['janelas', 'verde'],
-  youtube: ['video', 'vermelho'], music: ['musica', 'verde'], 'message-circle': ['mensagem', 'petroleo'], folder: ['pastas', 'azul'],
+  youtube: ['video', 'vermelho'], music: ['musica', 'laranja'], 'message-circle': ['mensagem', 'petroleo'], folder: ['pastas', 'azul'],
   target: ['alvo', 'azul'], clock: ['cronometro', 'laranja'], maximize: ['telaCheia', 'rosa'], activity: ['grafico', 'grafite'],
   zap: ['raio', 'roxo'], globe: ['globo', 'grafite'], chrome: ['globo', 'laranja'], terminal: ['terminal', 'verde'], code: ['codigo', 'azul'], film: ['claquete', 'laranja'], mail: ['carta', 'azul'],
   command: ['engrenagem', 'petroleo'], moon: ['lua', 'roxo'], sun: ['sol', 'azul'], coffee: ['cafe', 'laranja'], book: ['livro', 'petroleo'], 'shopping-cart': ['sacola', 'roxo'],
-  star: ['estrela', 'azul'], heart: ['coracao', 'grafite'], headphones: ['fone', 'verde'],
+  star: ['estrela', 'azul'], heart: ['coracao', 'grafite'], headphones: ['fone', 'laranja'],
   // Só da Central do PC e da aba PC.
   'volume-x': ['altofalante', 'verde'], power: ['energia', 'grafite'], cpu: ['chip', 'verde'], 'hard-drive': ['disco', 'azul'], 'battery-charging': ['bateria', 'laranja'], grid: ['apps', 'grafite'], bell: ['sino', 'roxo'], send: ['aparelhos', 'petroleo'],
 };

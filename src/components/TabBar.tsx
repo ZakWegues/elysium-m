@@ -9,7 +9,8 @@ import { mostrarRotulos, rotulos } from '../lib/barraRolagem';
 import { comAlfa, useTheme } from '../theme';
 import { useMostrarBarraVidro } from '../lib/barraVidro';
 import { BARRA_VIDRO, BarraVidro } from './BarraVidro';
-import { Icone, type NomeDeIcone } from './Icone';
+import { CHEIAS, type CorDoIcone } from '../lib/formasDosIcones';
+import { Icone, useColorido, type NomeDeIcone } from './Icone';
 import { GlassFill, useBlurDaBarra } from './ui';
 
 /** Altura da barra aberta (pílula de 64 + 6 de folga em cima + 10 embaixo), sem a área segura. */
@@ -24,6 +25,7 @@ type Desenho = { cheio: string; contorno: string };
 const desenho = (cheio: string, contorno: string): Desenho => ({ cheio, contorno });
 /** 24/12: na barra comum, os ícones da família do app. Os de cima ficam para a barra de vidro, que é nativa. */
 const daFamilia = (nome: NomeDeIcone) => ({ color, size }: { color: string; size: number }) => <Icone name={nome} size={size} color={color} />;
+const CORES_DAS_ABAS: Record<string, CorDoIcone> = { home: 'laranja', chat: 'roxo', control: 'azul', hoje: 'dourado', estudo: 'azul' };
 const ICONES: Record<string, ReturnType<typeof daFamilia>> = { home: daFamilia('home'), chat: daFamilia('message-circle'), control: daFamilia('monitor'), hoje: daFamilia('sun'), estudo: daFamilia('graduation') };
 const INICIO = desenho(
   'M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z',
@@ -98,10 +100,14 @@ export function TabBar({
 
   // 13/12: no Básico a barra é chapada — o ícone ativo numa pílula cinza, como no app do Claude.
   const basico = semVidro(palette.familia);
-  const cores = useMemo(() => (basico
+  // 24/12: no Colorido a aba aberta fica na cor cheia do ícone dela.
+  const cheia = useColorido() && indiceAtivo >= 0 ? CHEIAS[CORES_DAS_ABAS[TABS[indiceAtivo].screen] ?? 'grafite'][0] : null;
+  const cores = useMemo(() => (cheia
+    ? { surface: basico ? palette.surface : '#16161a', selectedSurface: cheia, activeContent: '#ffffff', inactiveContent: palette.textMuted }
+    : basico
     ? { surface: palette.surface, selectedSurface: palette.surface3, activeContent: palette.text, inactiveContent: palette.textMuted }
     : { surface: '#16161a', selectedSurface: palette.primary, activeContent: palette.onPrimary, inactiveContent: palette.textMuted }
-  ), [basico, palette.surface, palette.surface3, palette.text, palette.primary, palette.onPrimary, palette.textMuted]);
+  ), [cheia, basico, palette.surface, palette.surface3, palette.text, palette.primary, palette.onPrimary, palette.textMuted]);
 
   // 25/11: a barra com liquid glass, quando ligada em Ajustes e o Android aguenta.
   const vidro = useMostrarBarraVidro() && BARRA_VIDRO && !basico;
