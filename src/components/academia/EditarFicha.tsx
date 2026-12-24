@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import type { Pairing } from '../../lib/pairing';
@@ -92,12 +92,12 @@ export function EditarFicha({ pairing, copia, treinos, setTreinos, inicial, fim,
             <Button title="Exercício" icone="plus" variant="secondary" largo onPress={() => setEscolher({ trocar: null })} />
             {musculos.length ? (
               <Toque onPress={() => onMusculos(musculos)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 }}>
-                <Feather name="bar-chart-2" size={18} color={palette.textMuted} />
+                <Icone name="bar-chart-2" size={18} color={palette.textMuted} />
                 <View style={{ flex: 1 }}>
                   <Text variant="label">{fraseDoQueFalta(musculos)}</Text>
                   <Text variant="micro">Fazendo cada treino da ficha uma vez por semana</Text>
                 </View>
-                <Feather name="chevron-right" size={18} color={palette.textFaint} />
+                <Icone name="chevron-right" size={18} color={palette.textFaint} />
               </Toque>
             ) : null}
           </>
@@ -178,7 +178,7 @@ function Linha({ e, i, total, aberta, de, para, dy, pairing, copia, onArrastando
             accessibilityActions={[{ name: 'decrement', label: 'Subir' }, { name: 'increment', label: 'Descer' }]}
             onAccessibilityAction={(a) => { const j = i + (a.nativeEvent.actionName === 'increment' ? 1 : -1); if (j >= 0 && j < total) onMover(i, j); }}
             style={{ width: 36, height: ALTO, alignItems: 'center', justifyContent: 'center' }}>
-            <Feather name="menu" size={18} color={palette.textFaint} />
+            <Icone name="menu" size={18} color={palette.textFaint} />
           </View>
         </GestureDetector>
         <Toque onPress={() => setAberto(aberta ? null : i)} escala={0.985} accessibilityRole="button" accessibilityState={{ expanded: aberta }} style={{ flex: 1, height: ALTO, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -187,7 +187,7 @@ function Linha({ e, i, total, aberta, de, para, dy, pairing, copia, onArrastando
             <Text variant="bodyStrong" numberOfLines={1}>{e.nome}</Text>
             <Text variant="caption" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>{resumoDoExercicio(e)}</Text>
           </View>
-          <Feather name={aberta ? 'chevron-up' : 'chevron-down'} size={18} color={palette.textFaint} />
+          <Icone name={aberta ? 'chevron-up' : 'chevron-down'} size={18} color={palette.textFaint} />
         </Toque>
       </View>
       {aberta ? (

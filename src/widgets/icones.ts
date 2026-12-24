@@ -3,8 +3,8 @@
  * pequenos em viewBox 24, centrados, na cor pedida. E os "climas" do widget de tempo: cada condição
  * com o seu degradê (gelado, calor, chuva, noite…). Tudo puro.
  */
+import { svgDoIcone, type NomeDeIcone } from '../lib/formasDosIcones';
 
-const svg = (corpo: string, tam = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${tam}" height="${tam}" viewBox="0 0 24 24">${corpo}</svg>`;
 
 export type CondicaoTempo = 'sol' | 'noite' | 'nublado' | 'chuva' | 'tempestade' | 'neve' | 'neblina';
 
@@ -19,18 +19,8 @@ export function condicaoDoTempo(icone: string, descricao: string, hora: number):
   return hora >= 18 || hora < 6 ? 'noite' : 'sol';
 }
 
-export function iconeTempo(c: CondicaoTempo, cor = '#FFFFFF', tam = 24): string {
-  const nuvem = `<path d="M7 18.5h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.1 9.6 4.5 4.5 0 0 0 7 18.5z" fill="${cor}"/>`;
-  switch (c) {
-    case 'sol': return svg(`<circle cx="12" cy="12" r="4.6" fill="${cor}"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="11.1" y="1.6" width="1.8" height="3.4" rx=".9" fill="${cor}" transform="rotate(${a} 12 12)"/>`).join('')}`, tam);
-    case 'noite': return svg(`<path d="M20 14.6A8.4 8.4 0 0 1 9.4 4a8.4 8.4 0 1 0 10.6 10.6z" fill="${cor}"/>`, tam);
-    case 'nublado': return svg(nuvem, tam);
-    case 'chuva': return svg(`<g transform="translate(0 -2.5)">${nuvem}</g>${[8, 12, 16].map((x) => `<rect x="${x - 0.8}" y="18" width="1.6" height="4" rx=".8" fill="${cor}" transform="rotate(15 ${x} 20)"/>`).join('')}`, tam);
-    case 'tempestade': return svg(`<g transform="translate(0 -3)">${nuvem}</g><path d="M12.6 14.5 9.6 19h2.6l-1.2 4 4-5.3h-2.6l1.4-3.2z" fill="${cor}"/>`, tam);
-    case 'neve': return svg(`<g transform="translate(0 -3)">${nuvem}</g>${[8, 12, 16].map((x, i) => `<circle cx="${x}" cy="${19 + (i % 2) * 2}" r="1.3" fill="${cor}"/>`).join('')}`, tam);
-    case 'neblina': return svg([8, 12, 16].map((y, i) => `<rect x="${3 + i}" y="${y}" width="${18 - 2 * i}" height="1.8" rx=".9" fill="${cor}"/>`).join(''), tam);
-  }
-}
+const DO_TEMPO: Record<CondicaoTempo, NomeDeIcone> = { sol: 'sun', noite: 'moon', nublado: 'cloud', chuva: 'cloud-rain', tempestade: 'cloud-lightning', neve: 'cloud-snow', neblina: 'cloud-fog' };
+export const iconeTempo = (c: CondicaoTempo, cor = '#FFFFFF', tam = 24): string => svgDoIcone(DO_TEMPO[c], cor, tam);
 
 // ── 09/12: o gradiente vivo ──────────────────────────────────────────────────
 
@@ -93,17 +83,12 @@ export function paletaViva(cores: (string | null | undefined)[] | null | undefin
   };
 }
 
-/** 23/12: os desenhos dos botões (antes eram emojis, cada celular com a sua cara). */
-const DESENHOS = {
-  cadeado: '<rect x="4" y="10.5" width="16" height="10.5" rx="3" fill="C"/><path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" fill="none" stroke="C" stroke-width="2.4"/>',
-  camera: '<path d="M4 7h3.2L9 4.5h6L16.8 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="C"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="#000000" stroke-opacity="0.5" stroke-width="2"/>',
-  tocar: '<path d="M3 5.500v13a1 1 0 0 0 1.5.9l9.5-6.500a1 1 0 0 0 0-1.700L4.5 4.600A1 1 0 0 0 3 5.500z" fill="C"/><rect x="16" y="4.5" width="2.6" height="15" rx="1.3" fill="C"/><rect x="20" y="4.5" width="2.6" height="15" rx="1.3" fill="C"/>',
-  mudo: '<path d="M3 9.500v5a1 1 0 0 0 1 1h3l4.5 3.800a1 1 0 0 0 1.5-.8v-13a1 1 0 0 0-1.5-.8L7 8.500H4a1 1 0 0 0-1 1z" fill="C"/><path d="M16.5 9.500l5 5M21.5 9.500l-5 5" stroke="C" stroke-width="2.3" stroke-linecap="round"/>',
-  lupa: '<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="C" stroke-width="2.5"/><path d="M15.5 15.500L21 21" stroke="C" stroke-width="2.8" stroke-linecap="round"/>',
-  feito: '<path d="M4.5 12.500l5 5 10-11" fill="none" stroke="C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>',
-} as const;
-export type Desenho = keyof typeof DESENHOS;
-export const desenho = (d: Desenho, cor: string): string => `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">${DESENHOS[d].replace(/"C"/g, `"${cor}"`)}</svg>`;
+/** Os desenhos dos botões, da família de ícones do app. */
+const DESENHOS = { cadeado: 'lock', camera: 'camera', mudo: 'volume-x', lupa: 'search', feito: 'check' } as const;
+/** Tocar e pausar no mesmo botão: só existe aqui. */
+const TOCAR = '<path d="M3 5.500v13a1 1 0 0 0 1.5.9l9.5-6.500a1 1 0 0 0 0-1.700L4.5 4.600A1 1 0 0 0 3 5.500z" fill="C"/><rect x="16" y="4.5" width="2.6" height="15" rx="1.3" fill="C"/><rect x="20" y="4.5" width="2.6" height="15" rx="1.3" fill="C"/>';
+export type Desenho = keyof typeof DESENHOS | 'tocar';
+export const desenho = (d: Desenho, cor: string): string => (d === 'tocar' ? `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">${TOCAR.replace(/"C"/g, `"${cor}"`)}</svg>` : svgDoIcone(DESENHOS[d], cor));
 
 /** O anel de 0 a 100, começando no alto. Arco desenhado: o Android não lê o traço pontilhado do mesmo jeito. */
 export function anelSvg(v: number, trilho: string, cores: readonly [string, string]): string {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../../components/Icone';
 import { Markdown } from '../../components/Markdown';
 import { Button, Card, ConfirmDialog, IconButton, ListGroup, ProgressBar, SectionHeader, StatTile, Text, Toque } from '../../components/ui';
 import { definirSessao, type SessaoAtiva } from '../../lib/estudoLocal';
@@ -64,7 +64,7 @@ export function Quiz({ nav, sessao: s, aoMudar, aoCorrigir }: { nav: Nav; sessao
               style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 52, paddingVertical: 10, paddingHorizontal: 14, borderRadius: raioDe.campo, borderWidth: certa || errada || on ? 1.5 : 1, borderColor: certa ? palette.success : errada ? palette.error : on ? palette.primary : palette.border, backgroundColor: certa ? palette.successSoft : errada ? palette.errorSoft : palette.surface, opacity: mostrou && !certa && !errada ? 0.55 : 1 }}>
               <Text variant="label" color={certa ? palette.success : errada ? palette.error : on ? palette.primary : palette.textMuted}>{LETRAS[j]}</Text>
               <View style={{ flex: 1 }}><Markdown texto={a} cor={palette.text} /></View>
-              {(certa || errada) && <Feather name={certa ? 'check' : 'x'} size={18} color={certa ? palette.success : palette.error} />}
+              {(certa || errada) && <Icone name={certa ? 'check' : 'x'} size={18} color={certa ? palette.success : palette.error} />}
             </Toque>
           );
         })}

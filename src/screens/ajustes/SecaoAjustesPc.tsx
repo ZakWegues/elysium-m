@@ -2,7 +2,7 @@ import { avisar } from '../../lib/aviso';
 import { erroDe } from '../../lib/textos';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../../components/Icone';
 import { Pairing } from '../../lib/pairing';
 import { callRpc, CampoAjustePc, GrupoAjustesPc } from '../../lib/rpc';
 import { errMessage } from '../../lib/errors';
@@ -93,11 +93,11 @@ function Campo({ campo: c, ocupado, onMudar }: { campo: CampoAjustePc; ocupado: 
         {cabeca}
         <View style={styles.faixa}>
           <Pressable onPress={() => passo(-1)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Diminuir ${c.rotulo}`} style={[styles.botaoFaixa, { borderColor: palette.border }]}>
-            <Feather name="minus" size={16} color={palette.text} />
+            <Icone name="minus" size={16} color={palette.text} />
           </Pressable>
           <Text variant="body" style={{ minWidth: 44, textAlign: 'center' }}>{`${n > 0 ? '+' : ''}${n}${c.unidade}`}</Text>
           <Pressable onPress={() => passo(1)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Aumentar ${c.rotulo}`} style={[styles.botaoFaixa, { borderColor: palette.border }]}>
-            <Feather name="plus" size={16} color={palette.text} />
+            <Icone name="plus" size={16} color={palette.text} />
           </Pressable>
         </View>
       </View>

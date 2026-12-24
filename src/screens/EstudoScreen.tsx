@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, RefreshControl, ScrollView, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { useAbaAtiva, useAoReativar } from '../components/AbaViva';
 import { ConfirmDialog, GlassCircle, ScreenHeader, Snackbar, useDesfazer, useFolgaDoTopo } from '../components/ui';
 import { useRolagemDaBarra } from '../lib/barraRolagem';
@@ -147,7 +147,7 @@ export default function EstudoScreen({ pairing, onPedir, pedido }: {
   return (
     <View style={{ flex: 1 }}>
       <ScreenHeader title="Estudo" flutuante semAjustes={noQuiz} left={pilha.length > 1
-        ? <GlassCircle accessibilityLabel={noQuiz ? 'Sair das questões' : 'Voltar'} size={40} onPress={aoVoltar}><Feather name={noQuiz ? 'x' : 'arrow-left'} size={19} color={palette.text} /></GlassCircle> : undefined} />
+        ? <GlassCircle accessibilityLabel={noQuiz ? 'Sair das questões' : 'Voltar'} size={40} onPress={aoVoltar}><Icone name={noQuiz ? 'x' : 'arrow-left'} size={19} color={palette.text} /></GlassCircle> : undefined} />
       <ScrollView
         ref={rolagem}
         onScroll={aoRolar}

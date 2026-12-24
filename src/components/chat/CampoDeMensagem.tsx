@@ -1,6 +1,6 @@
 import { forwardRef, ReactNode, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text as RNText, TextInput, TextStyle, useWindowDimensions, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { alturaDoCampo, LINHA_DO_CAMPO, perto, PADDING_DO_CAMPO, proximoTamanho } from '../../lib/campoDeMensagem';
 import { haptica } from '../../lib/haptica';
 import { useTheme } from '../../theme';
@@ -72,7 +72,7 @@ export const CampoDeMensagem = forwardRef<TextInput, {
       {cartao ? (
         <Pressable onPress={() => { haptica.leve(); setAberto((v) => !v); }} hitSlop={8} style={styles.abrir}
           accessibilityRole="button" accessibilityLabel={aberto ? 'Diminuir o campo' : 'Aumentar o campo'}>
-          <Feather name={aberto ? 'minimize-2' : 'maximize-2'} size={15} color={palette.textMuted} />
+          <Icone name={aberto ? 'minimize-2' : 'maximize-2'} size={15} color={palette.textMuted} />
         </Pressable>
       ) : null}
       {sobra !== null ? (

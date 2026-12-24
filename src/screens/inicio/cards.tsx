@@ -2,7 +2,7 @@ import { avisar } from '../../lib/aviso';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../../components/Icone';
 import { carregarHojeOffline, copiaDoHoje, mudarHoje, useHoje } from '../../lib/hojeOffline';
 import { callRpc, DiskEntry, EstadoFoco, ItemSaude, Lista as ListaPc, PowerOperation, Reminder, Sugestao, TimerPc } from '../../lib/rpc';
 import type { Pairing } from '../../lib/pairing';
@@ -217,7 +217,7 @@ function Bolhas({ lista, onToque }: { lista: Sugestao[]; onToque: (s: Sugestao) 
           }]}
         >
           <FundoVidro cor={palette.primarySoft} />
-          <Feather name={(s.icone as keyof typeof Feather.glyphMap) ?? 'zap'} size={13} color={palette.primary} />
+          <Icone name={(s.icone as NomeDeIcone) ?? 'zap'} size={13} color={palette.primary} />
           <Text variant="caption" style={{ flexShrink: 1 }}>{s.texto}</Text>
         </Pressable>
       ))}
@@ -254,7 +254,7 @@ function Lembretes({
         ? <Text variant="caption" color={palette.textMuted}>Nada agendado.</Text>
         : lista.slice(0, 4).map(r => (
           <View key={r.id} style={styles.linhaItem}>
-            <Feather name="bell" size={13} color={palette.primary} />
+            <Icone name="bell" size={13} color={palette.primary} />
             <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>{r.text}</Text>
             <Text variant="caption" color={palette.textMuted}>
               {new Date(r.dueAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
@@ -280,7 +280,7 @@ function Lembretes({
           style={[styles.campo, { width: 68, textAlign: 'center', color: palette.text, borderColor: palette.glassBorder, borderRadius: tokens.radii.md }]}
         />
         <Pressable accessibilityLabel="Enviar" accessibilityRole="button" onPress={enviar} style={[styles.botaoIcone, { backgroundColor: palette.primarySoft, borderRadius: tokens.radii.md }]}>
-          <Feather name="check" size={16} color={palette.primary} />
+          <Icone name="check" size={16} color={palette.primary} />
         </Pressable>
       </View>
     </View>
@@ -290,7 +290,7 @@ function Lembretes({
 function Lista({
   itens, vazio,
 }: {
-  itens: { chave: string; icone: keyof typeof Feather.glyphMap; texto: string; direita?: string }[];
+  itens: { chave: string; icone: NomeDeIcone; texto: string; direita?: string }[];
   vazio: string;
 }) {
   const { palette } = useTheme();
@@ -299,7 +299,7 @@ function Lista({
     <>
       {itens.map(i => (
         <View key={i.chave} style={styles.linhaItem}>
-          <Feather name={i.icone} size={13} color={palette.primary} />
+          <Icone name={i.icone} size={13} color={palette.primary} />
           <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>{i.texto}</Text>
           {i.direita && <Text variant="caption" color={palette.textMuted}>{i.direita}</Text>}
         </View>
@@ -309,14 +309,14 @@ function Lista({
 }
 
 /** Uma lista em que cada linha leva a algum lugar. */
-function Linhas({ itens, vazio }: { itens: { chave: string; icone: keyof typeof Feather.glyphMap; texto: string; direita?: string; ir: () => void }[]; vazio: string }) {
+function Linhas({ itens, vazio }: { itens: { chave: string; icone: NomeDeIcone; texto: string; direita?: string; ir: () => void }[]; vazio: string }) {
   const { palette } = useTheme();
   if (!itens.length) return <Text variant="caption" color={palette.textMuted}>{vazio}</Text>;
   return (
     <View>
       {itens.map((i) => (
         <Pressable key={i.chave} onPress={i.ir} accessibilityRole="button" style={({ pressed }) => [styles.linhaItem, { minHeight: 44, opacity: pressed ? 0.6 : 1 }]}>
-          <Feather name={i.icone} size={16} color={palette.primary} />
+          <Icone name={i.icone} size={16} color={palette.primary} />
           <Text variant="body" style={{ flex: 1 }} numberOfLines={2}>{i.texto}</Text>
           {i.direita ? <Text variant="caption" color={palette.textMuted}>{i.direita}</Text> : null}
         </Pressable>
@@ -390,11 +390,11 @@ function Listas({ listas: doPc, pairing, recarregar }: { listas: ListaPc[] | nul
           {[...l.itens].sort((a, b) => Number(a.feito) - Number(b.feito)).slice(0, 10).map(i => (
             <View key={i.id} style={styles.linhaSaude}>
               <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.feito }} accessibilityLabel={i.texto} hitSlop={6} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.toggle', { listaId: l.id, itemId: i.id, feito: !i.feito }))}>
-                <Feather name={i.feito ? 'check-square' : 'square'} size={18} color={i.feito ? palette.success : palette.textMuted} />
+                <Icone name={i.feito ? 'check-square' : 'square'} size={18} color={i.feito ? palette.success : palette.textMuted} />
               </Pressable>
               <Text variant="body" style={{ flex: 1, textDecorationLine: i.feito ? 'line-through' : 'none', opacity: i.feito ? 0.55 : 1 }}>{i.texto}</Text>
               <Pressable accessibilityLabel="Tirar o item da lista" accessibilityRole="button" hitSlop={6} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.remove', { listaId: l.id, itemId: i.id }))}>
-                <Feather name="x" size={15} color={palette.textMuted} />
+                <Icone name="x" size={15} color={palette.textMuted} />
               </Pressable>
             </View>
           ))}
@@ -410,7 +410,7 @@ function Listas({ listas: doPc, pairing, recarregar }: { listas: ListaPc[] | nul
           returnKeyType="done"
           style={{ flex: 1, color: palette.text, paddingVertical: 8, fontSize: 14 }}
         />
-        <Feather name="plus" size={17} color={palette.primary} />
+        <Icone name="plus" size={17} color={palette.primary} />
       </View>
     </View>
   );
@@ -447,7 +447,7 @@ function Timers({ estado, pairing, recarregar }: { estado: { lista: TimerPc[]; d
           <Text variant="subheading" style={{ fontVariant: ['tabular-nums'] }}>{contagem(t.fimEm - estado.diferenca - agora)}</Text>
           <Text variant="body" color={palette.textMuted} style={{ flex: 1 }} numberOfLines={1}>{t.nome || 'timer'}</Text>
           <Pressable accessibilityLabel="Cancelar o timer" accessibilityRole="button" hitSlop={6} disabled={ocupado} onPress={() => agir(() => callRpc(pairing, 'timers.cancel', { id: t.id }))}>
-            <Feather name="x" size={16} color={palette.textMuted} />
+            <Icone name="x" size={16} color={palette.textMuted} />
           </Pressable>
         </View>
       ))}
@@ -483,7 +483,7 @@ function Hoje({ texto, pairing }: { texto: string | null; pairing: Pairing }) {
       <Text variant="body" style={{ lineHeight: 21 }}>{texto}</Text>
       <Pressable onPress={ouvir} hitSlop={6}
         style={[styles.botaoSaude, { alignSelf: 'flex-start', flexDirection: 'row', gap: 6, paddingHorizontal: 12, borderRadius: tokens.radii.md, backgroundColor: palette.primarySoft }]}>
-        <Feather name={falando ? 'square' : 'volume-2'} size={14} color={palette.primary} />
+        <Icone name={falando ? 'square' : 'volume-2'} size={14} color={palette.primary} />
         <Text variant="label" color={palette.primary}>{falando ? 'Parar' : 'Ouvir'}</Text>
       </Pressable>
     </View>
@@ -509,11 +509,11 @@ function Aprendi({ lista, pairing, recarregar }: { lista: { id: string; text: st
           <Text variant="body" style={{ flex: 1 }}>{s.text}</Text>
           <Pressable accessibilityLabel="Guardar na memória" accessibilityRole="button" onPress={() => decidir(s.id, true)} disabled={!!ocupado} hitSlop={6}
             style={[styles.botaoSaude, { borderRadius: tokens.radii.md, backgroundColor: palette.primarySoft }]}>
-            <Feather name="check" size={15} color={palette.primary} />
+            <Icone name="check" size={15} color={palette.primary} />
           </Pressable>
           <Pressable accessibilityLabel="Não guardar" accessibilityRole="button" onPress={() => decidir(s.id, false)} disabled={!!ocupado} hitSlop={6}
             style={[styles.botaoSaude, { borderRadius: tokens.radii.md, backgroundColor: palette.errorSoft }]}>
-            <Feather name="x" size={15} color={palette.error} />
+            <Icone name="x" size={15} color={palette.error} />
           </Pressable>
         </View>
       ))}
@@ -671,7 +671,7 @@ function Atalhos({
           accessibilityRole="button"
           style={({ pressed }) => [styles.ladrilho, vidroBotao, { borderRadius: tokens.radii.lg, opacity: pressed ? 0.75 : 1 }]}
         >
-          <Feather name={i.icone} size={20} color={palette.primary} />
+          <Icone name={i.icone} size={20} color={palette.primary} />
           <Text variant="label" color={palette.primary}>{i.label}</Text>
         </Pressable>
       ))}
@@ -726,7 +726,7 @@ function Energia({
             disabled={ocupado}
             style={[styles.botaoEnergia, { borderRadius: tokens.radii.md, backgroundColor: palette.primarySoft, opacity: ocupado ? 0.5 : 1 }]}
           >
-            <Feather name={b.icone} size={17} color={b.op === 'shutdown' ? palette.error : palette.primary} />
+            <Icone name={b.icone} size={17} color={b.op === 'shutdown' ? palette.error : palette.primary} />
             <Text variant="caption" color={b.op === 'shutdown' ? palette.error : palette.primary}>{b.label}</Text>
           </Pressable>
         ))}
@@ -741,7 +741,7 @@ function Energia({
           borderColor: palette.error,
           backgroundColor: palette.errorSoft,
         }]}>
-          <Feather name="power" size={15} color={palette.error} />
+          <Icone name="power" size={15} color={palette.error} />
           <View style={{ flex: 1 }}>
             <Text variant="caption" color={palette.error}>Desliga às {relogio(agendado)}</Text>
             <Text variant="caption" color={palette.textMuted}>{faltando(agendado)}</Text>
@@ -771,10 +771,10 @@ function Energia({
             }]}
           />
           <Pressable accessibilityLabel="Confirmar a hora" accessibilityRole="button" onPress={confirmarHora} style={[styles.botaoIcone, { borderRadius: tokens.radii.md, backgroundColor: palette.primarySoft }]}>
-            <Feather name="check" size={16} color={palette.primary} />
+            <Icone name="check" size={16} color={palette.primary} />
           </Pressable>
           <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={() => { setAbrindoHora(false); setHoraTexto(''); }} style={styles.botaoIcone}>
-            <Feather name="x" size={16} color={palette.textMuted} />
+            <Icone name="x" size={16} color={palette.textMuted} />
           </Pressable>
         </View>
       ) : (
@@ -792,7 +792,7 @@ function Energia({
                   opacity: ocupado ? 0.5 : 1,
                 }]}
               >
-                <Feather name="clock" size={12} color={palette.textMuted} />
+                <Icone name="clock" size={12} color={palette.textMuted} />
                 <Text variant="caption" color={palette.text}>
                   {min < 60 ? `${min} min` : `${min / 60} h`}
                 </Text>
@@ -807,7 +807,7 @@ function Energia({
                 opacity: ocupado ? 0.5 : 1,
               }]}
             >
-              <Feather name="edit-2" size={12} color={palette.textMuted} />
+              <Icone name="edit-2" size={12} color={palette.textMuted} />
               <Text variant="caption" color={palette.text}>Escolher hora</Text>
             </Pressable>
           </View>

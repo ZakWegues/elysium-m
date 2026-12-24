@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { useTheme } from '../../theme';
 import { Text, Toque } from '../ui';
@@ -32,7 +32,7 @@ export function CartaoErro({
     >
       <View style={styles.topo}>
         <View style={[styles.placa, { backgroundColor: fila ? palette.primarySoft : palette.errorSoft }]}>
-          <Feather name={fila ? 'clock' : 'alert-circle'} size={16} color={cor} />
+          <Icone name={fila ? 'clock' : 'alert-circle'} size={16} color={cor} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="label">{titulo}</Text>

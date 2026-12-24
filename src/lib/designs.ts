@@ -6,12 +6,13 @@ import { useSyncExternalStore } from 'react';
  * O Galático existe só no Lume. A escolha fica neste aparelho.
  */
 export type Design = 'basico' | 'colorido' | 'galatico';
-export type Lugar = 'inicio' | 'mesa' | 'widgets' | 'lume';
+export type Lugar = 'inicio' | 'mesa' | 'widgets' | 'icones' | 'lume';
 export const NOME_DO_DESIGN: Record<Design, string> = { basico: 'Básico', colorido: 'Colorido', galatico: 'Galático' };
 export const LUGARES: Record<Lugar, { nome: string; designs: readonly Design[]; fabrica: Design }> = {
   inicio: { nome: 'Início', designs: ['basico', 'colorido'], fabrica: 'basico' },
   mesa: { nome: 'Modo Mesa e aba PC', designs: ['basico', 'colorido'], fabrica: 'colorido' },
   widgets: { nome: 'Widgets do Android', designs: ['basico', 'colorido'], fabrica: 'colorido' },
+  icones: { nome: 'Ícones do resto do app', designs: ['basico', 'colorido'], fabrica: 'basico' },
   lume: { nome: 'Lume', designs: ['galatico', 'basico', 'colorido'], fabrica: 'galatico' },
 };
 export type Designs = Record<Lugar, Design>;
@@ -24,7 +25,8 @@ export function lerDesigns(bruto: string | null, coloridos: string | null = null
   let salvo: Partial<Record<Lugar, unknown>> = {};
   try { salvo = (bruto ? JSON.parse(bruto) : null) ?? {}; } catch { /* estragado: fábrica */ }
   return Object.fromEntries((Object.keys(LUGARES) as Lugar[]).map((l) => {
-    const quer = salvo[l] ?? (l === 'inicio' && coloridos === '1' ? 'colorido' : undefined);
+    // Sem escolha para os ícones, eles seguem a Início.
+    const quer = salvo[l] ?? (l === 'icones' ? salvo.inicio : undefined) ?? ((l === 'inicio' || l === 'icones') && coloridos === '1' ? 'colorido' : undefined);
     return [l, LUGARES[l].designs.includes(quer as Design) ? quer : LUGARES[l].fabrica];
   })) as Designs;
 }

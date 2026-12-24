@@ -3,7 +3,7 @@ import { erroDe } from '../lib/textos';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { callRpc, PresetEntry } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
@@ -88,7 +88,7 @@ export default function PresetsPopover({
             disabled={ocupado}
             style={[styles.rodar, { borderRadius: tokens.radii.md, backgroundColor: palette.primarySoft, opacity: ocupado ? 0.5 : 1 }]}
           >
-            <Feather name={(p.icon as keyof typeof Feather.glyphMap) ?? 'sliders'} size={14} color={palette.primary} />
+            <Icone name={(p.icon as NomeDeIcone) ?? 'sliders'} size={14} color={palette.primary} />
             <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>{p.description || p.name}</Text>
             <Text variant="caption" color={palette.textMuted}>
               {p.actions} {p.actions === 1 ? 'ação' : 'ações'}
@@ -102,7 +102,7 @@ export default function PresetsPopover({
             hitSlop={6}
             style={styles.apagar}
           >
-            <Feather name="x" size={15} color={palette.textMuted} />
+            <Icone name="x" size={15} color={palette.textMuted} />
           </Pressable>
         </Animated.View>
       ))}
@@ -111,7 +111,7 @@ export default function PresetsPopover({
         onPress={() => setCriando(true)}
         style={[styles.novo, { borderRadius: tokens.radii.md, borderColor: palette.glassBorder }]}
       >
-        <Feather name="plus" size={14} color={palette.primary} />
+        <Icone name="plus" size={14} color={palette.primary} />
         <Text variant="caption" color={palette.primary}>Criar com o que está aberto</Text>
       </Pressable>
     </View>
@@ -187,7 +187,7 @@ function CriarPreset({
             onPress={() => setMarcados(on ? marcados.filter(x => x !== app) : [...marcados, app])}
             style={styles.check}
           >
-            <Feather name={on ? 'check-square' : 'square'} size={15} color={on ? palette.primary : palette.textMuted} />
+            <Icone name={on ? 'check-square' : 'square'} size={15} color={on ? palette.primary : palette.textMuted} aceso={!!on} />
             <Text variant="body">{app}</Text>
           </Pressable>
         );

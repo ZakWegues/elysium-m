@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../../components/Icone';
 import { Figura } from '../../components/Desenho';
 import { Button, Card, EmptyState, ListGroup, ListRow, ProgressBar, SectionHeader, SegmentedControl, StatTile, Text, Toque } from '../../components/ui';
 import { abrirLinkSeguro } from '../../lib/abrirLink';
@@ -13,7 +13,7 @@ import { useTheme } from '../../theme';
 import type { Nav } from './nav';
 import { Texto } from './Texto';
 
-const ICONE: Record<string, keyof typeof Feather.glyphMap> = { port: 'type', lit: 'feather', hist: 'archive', geo: 'globe', filo: 'users', mat: 'percent', fis: 'zap', qui: 'droplet', bio: 'heart', ing: 'message-square' };
+const ICONE: Record<string, NomeDeIcone> = { port: 'type', lit: 'feather', hist: 'archive', geo: 'globe', filo: 'users', mat: 'percent', fis: 'zap', qui: 'droplet', bio: 'heart', ing: 'message-square' };
 
 export function Materias({ nav }: { nav: Nav }) {
   const { palette } = useTheme();
@@ -26,10 +26,10 @@ export function Materias({ nav }: { nav: Nav }) {
           <Toque key={m.id} escala={0.985} onPress={() => nav.ir({ nome: 'materia', id: m.id })} accessibilityRole="button" accessibilityLabel={`${m.nome}: ${m.vistos} de ${m.total} temas`}
             style={{ paddingVertical: 12, gap: 8, borderTopWidth: i ? 1 : 0, borderTopColor: palette.divisor }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Feather name={ICONE[m.id] ?? 'book'} size={18} color={palette.textMuted} />
+              <Icone name={ICONE[m.id] ?? 'book'} size={18} color={palette.textMuted} />
               <Text variant="body" style={{ flex: 1 }}>{m.nome}</Text>
               <Text variant="caption" style={{ fontVariant: ['tabular-nums'] }}>{m.n ? `${pct(m.ok, m.n)} · ` : ''}{m.vistos}/{m.total}</Text>
-              <Feather name="chevron-right" size={18} color={palette.textFaint} />
+              <Icone name="chevron-right" size={18} color={palette.textFaint} />
             </View>
             <ProgressBar area="estudo" altura={4} valor={m.vistos / m.total} />
           </Toque>

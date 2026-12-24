@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, TextInput, View, RefreshControl } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { MOV } from '../lib/motion';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { AuthError } from '../lib/api';
 import { callRpc, Entrega, Reminder, Rotina } from '../lib/rpc';
@@ -169,7 +169,7 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
       {naGaveta ? (
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: tokens.spacing.lg }}>
           <Pressable onPress={() => setEditando({})} hitSlop={12} accessibilityRole="button" accessibilityLabel="Nova rotina" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Feather name="plus-circle" size={20} color={palette.primary} />
+            <Icone name="plus-circle" size={20} color={palette.primary} />
             <Text variant="label" color={palette.primary}>Nova rotina</Text>
           </Pressable>
         </View>
@@ -179,7 +179,7 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
         flutuante
         right={(
           <GlassCircle size={40} onPress={() => setEditando({})} accessibilityLabel="Nova rotina">
-            <Feather name="plus" size={20} color={palette.primary} />
+            <Icone name="plus" size={20} color={palette.primary} />
           </GlassCircle>
         )}
       />
@@ -284,7 +284,7 @@ export default function RotinasScreen({ pairing, onUnpair, naGaveta }: { pairing
                 <Text variant="caption" color={palette.textMuted}>{quando(l.dueAt)}{l.kind === 'weekly' ? ' · toda semana' : ''}</Text>
               </View>
               <Pressable onPress={() => cancelarLembrete(l)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Cancelar o lembrete ${l.text}`} style={{ minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
-                <Feather name="x" size={20} color={palette.textMuted} />
+                <Icone name="x" size={20} color={palette.textMuted} />
               </Pressable>
             </View>
           ))}
@@ -455,9 +455,9 @@ function FormRotina({ base, eventos, onSalvar, onCancelar, onApagar }: {
       </View>
       <View style={{ gap: 6 }}>
         <Text variant="label">Entregar</Text>
-        <View style={styles.linha}><Feather name="monitor" size={16} color={palette.textMuted} /><Text variant="body" style={{ flex: 1 }}>No PC (notificação)</Text><VidroSwitch value={pc} onValueChange={setPc} accessibilityLabel="No PC (notificação)" /></View>
-        <View style={styles.linha}><Feather name="smartphone" size={16} color={palette.textMuted} /><Text variant="body" style={{ flex: 1 }}>Neste celular</Text><VidroSwitch value={celular} onValueChange={setCelular} accessibilityLabel="Neste celular" /></View>
-        <View style={styles.linha}><Feather name="mic" size={16} color={palette.textMuted} /><Text variant="body" style={{ flex: 1 }}>Falar no PC</Text><VidroSwitch value={falar} onValueChange={setFalar} accessibilityLabel="Falar no PC" /></View>
+        <View style={styles.linha}><Icone name="monitor" size={16} color={palette.textMuted} /><Text variant="body" style={{ flex: 1 }}>No PC (notificação)</Text><VidroSwitch value={pc} onValueChange={setPc} accessibilityLabel="No PC (notificação)" /></View>
+        <View style={styles.linha}><Icone name="smartphone" size={16} color={palette.textMuted} /><Text variant="body" style={{ flex: 1 }}>Neste celular</Text><VidroSwitch value={celular} onValueChange={setCelular} accessibilityLabel="Neste celular" /></View>
+        <View style={styles.linha}><Icone name="mic" size={16} color={palette.textMuted} /><Text variant="body" style={{ flex: 1 }}>Falar no PC</Text><VidroSwitch value={falar} onValueChange={setFalar} accessibilityLabel="Falar no PC" /></View>
       </View>
       <View style={styles.acoes}>
         <Button

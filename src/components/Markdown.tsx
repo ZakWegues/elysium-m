@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Feather } from '@expo/vector-icons';
+import { Icone } from './Icone';
 import { haptica } from '../lib/haptica';
 import { Text } from './ui';
 import { useTheme } from '../theme';
@@ -56,7 +56,7 @@ export const Markdown = memo(function Markdown({ texto, cor }: { texto: string; 
               style={styles.copiarCodigo}
               accessibilityLabel="Copiar o código"
             >
-              <Feather name="copy" size={13} color={palette.textMuted} />
+              <Icone name="copy" size={13} color={palette.textMuted} />
             </Pressable>
             <Text variant="caption" color={cor} style={styles.mono} selectable>{b.texto}</Text>
           </View>

@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from './Icone';
 import Animated, { FadeInUp, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { useTheme } from '../theme';
 import { GlassFill, Text } from './ui';
@@ -22,7 +22,7 @@ export function AvisoOta({ pendente }: { pendente: boolean }) {
       style={[styles.bar, { paddingHorizontal: tokens.spacing.lg, paddingVertical: tokens.spacing.sm, gap: tokens.spacing.sm }]}
     >
       <GlassFill intensity={35} tintColor={palette.primarySoft} edge={false} />
-      <Feather name="download-cloud" size={14} color={palette.primary} />
+      <Icone name="download-cloud" size={14} color={palette.primary} />
       <Text variant="caption" color={palette.primary} style={{ flex: 1 }}>Atualização pronta</Text>
       <Pressable
         onPress={() => { haptica.medio(); aplicarOta(); }}

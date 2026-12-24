@@ -1,5 +1,5 @@
 import { ActivityIndicator, Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { useTheme } from '../../theme';
 import { Text } from '../ui';
 import type { Previa } from './usePrevia';
@@ -32,7 +32,7 @@ export function QuadroDaPrevia({ previa, style, compacto, encher }: {
         />
       ) : !previa.pausada && pcFora ? (
         <View style={styles.centro}>
-          <Feather name="power" size={18} color="#FFFFFF99" />
+          <Icone name="power" size={18} color="#FFFFFF99" />
           {!compacto && <Text variant="caption" color="#FFFFFFB3">O PC está fora. A prévia volta quando ele ligar.</Text>}
         </View>
       ) : !previa.pausada ? (
@@ -48,7 +48,7 @@ export function QuadroDaPrevia({ previa, style, compacto, encher }: {
           </Text>
           <Pressable onPress={previa.iniciar} accessibilityRole="button" accessibilityLabel="Iniciar prévia" hitSlop={8}
             style={({ pressed }) => [styles.iniciar, { opacity: pressed ? 0.8 : 1 }]}>
-            <Feather name="play" size={14} color="#fff" />
+            <Icone name="play" size={14} color="#fff" />
             <Text variant="label" color="#fff">Iniciar prévia</Text>
           </Pressable>
         </View>

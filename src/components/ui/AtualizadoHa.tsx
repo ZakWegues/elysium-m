@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { useTheme } from '../../theme';
 import { Text } from './Text';
 import { useAbaAtiva } from '../AbaViva';
@@ -22,7 +22,7 @@ export function AtualizadoHa({ em }: { em: number | null }) {
   if (!em) return null;
   return (
     <View style={styles.linha} accessibilityLabel={`Dados guardados, atualizados ${haQuanto(em)}`}>
-      <Feather name="clock" size={12} color={palette.textMuted} />
+      <Icone name="clock" size={12} color={palette.textMuted} />
       <Text variant="caption" color={palette.textMuted} style={{ fontSize: 12 }}>Atualizado {haQuanto(em)}</Text>
     </View>
   );

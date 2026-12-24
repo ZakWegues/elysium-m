@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, ToastAndroid, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../../components/Icone';
 import { errMessage } from '../../lib/errors';
 import { haptica } from '../../lib/haptica';
 import { abrirAcessoDeNotificacoes, abrirDetalhesDoApp, atualizarEscuta, desligarEscuta, escolherApps, ligarEscuta, LE_NOTIFICACOES, useEscuta } from '../../lib/notificacoesLidas';
@@ -38,7 +38,7 @@ export function SecaoNotificacoes({ pairing }: { pairing: Pairing }) {
   return (
     <View style={{ gap: tokens.spacing.sm }}>
       <View style={[styles.linha, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
-        <Feather name="bell" size={17} color={e.ligado ? palette.primary : palette.textMuted} />
+        <Icone name="bell" size={17} color={e.ligado ? palette.primary : palette.textMuted} aceso={!!e.ligado} />
         <View style={{ flex: 1 }}>
           <Text variant="body">A Ely lê as notificações</Text>
           <Text variant="caption" color={palette.textMuted}>

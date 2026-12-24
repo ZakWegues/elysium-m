@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from './Icone';
 import Animated, { cancelAnimation, FadeIn, FadeOut, LinearTransition, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../theme';
 import { Text } from './ui';
@@ -45,16 +45,16 @@ export function EstadoPcLinha({ extra }: { extra?: string }) {
         hitSlop={6}
       >
         <Ponto cor={cor} vivo={d.tom === 'ok'} />
-        <Feather name={d.icone} size={13} color={cor} />
+        <Icone name={d.icone} size={13} color={cor} />
         <Text variant="caption" color={palette.text} style={{ flexShrink: 1 }}>
           {d.titulo}
           <Text variant="caption" color={palette.textMuted}>{d.detalhe ? ` · ${d.detalhe}` : ''}{extra ?? ''}</Text>
         </Text>
-        <Feather name={aberto ? 'chevron-up' : 'chevron-down'} size={13} color={palette.textMuted} style={{ marginLeft: 'auto' }} />
+        <Icone name={aberto ? 'chevron-up' : 'chevron-down'} size={13} color={palette.textMuted} style={{ marginLeft: 'auto' }} />
       </Pressable>
       {som && (
         <View style={[styles.linha, { paddingHorizontal: 4, minHeight: 24 }]} accessibilityRole="alert">
-          <Feather name="volume-x" size={13} color={palette.accent} />
+          <Icone name="volume-x" size={13} color={palette.accent} />
           <Text variant="caption" color={palette.accent} style={{ flexShrink: 1 }}>{som}</Text>
         </View>
       )}

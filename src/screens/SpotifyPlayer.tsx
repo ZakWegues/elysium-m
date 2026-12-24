@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Image, Modal, Pressable, StyleSheet, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { paletaViva } from '../widgets/icones';
@@ -57,7 +57,7 @@ function PainelCelular({ cel, controlar, onIr, destaque, raio }: { cel: MidiaCel
         <CapaViva uri={cel.arte} tocando={cel.tocando} raio={raio} sombra={destaque} />
       ) : (
         <View style={[styles.artFallback, { backgroundColor: palette.primarySoft, borderRadius: raio }]}>
-          <Feather name="music" size={56} color={palette.primary} />
+          <Icone name="music" size={56} color={palette.primary} />
         </View>
       )}
       <View style={{ gap: 2 }}>
@@ -68,13 +68,13 @@ function PainelCelular({ cel, controlar, onIr, destaque, raio }: { cel: MidiaCel
       {!!cel.durMs && <Barra posMs={(cel.posMs ?? 0) + (cel.tocando ? Date.now() - (cel.lidoEm ?? Date.now()) : 0)} durMs={cel.durMs} cor={destaque} onIr={onIr} />}
       <View style={[styles.controls, { justifyContent: 'center', gap: 44 }]}>
         <Pressable accessibilityLabel="Faixa anterior" accessibilityRole="button" onPress={() => controlar('previous')} hitSlop={10}>
-          <Feather name="skip-back" size={28} color={palette.text} />
+          <Icone name="skip-back" size={28} color={palette.text} />
         </Pressable>
         <Pressable onPress={() => controlar('play')} accessibilityRole="button" accessibilityLabel={cel.tocando ? 'Pausar' : 'Tocar'} style={[styles.playBtn, { backgroundColor: destaque }]}>
-          <Feather name={cel.tocando ? 'pause' : 'play'} size={26} color="#fff" />
+          <Icone name={cel.tocando ? 'pause' : 'play'} size={26} color="#fff" />
         </Pressable>
         <Pressable accessibilityLabel="Próxima faixa" accessibilityRole="button" onPress={() => controlar('skip')} hitSlop={10}>
-          <Feather name="skip-forward" size={28} color={palette.text} />
+          <Icone name="skip-forward" size={28} color={palette.text} />
         </Pressable>
       </View>
     </View>
@@ -211,7 +211,7 @@ export function SpotifyBar({
       {now.albumArt
         ? <Image source={{ uri: now.albumArt }} style={{ width: 44, height: 44, borderRadius: tokens.radii.sm }} />
         : <View style={[styles.barArtFallback, { backgroundColor: palette.primarySoft, borderRadius: tokens.radii.sm }]}>
-            <Feather name="music" size={18} color={palette.primary} />
+            <Icone name="music" size={18} color={palette.primary} />
           </View>}
 
       <View style={{ flex: 1 }}>
@@ -220,7 +220,7 @@ export function SpotifyBar({
       </View>
 
       <Pressable onPress={togglePlay} hitSlop={10} accessibilityRole="button" accessibilityLabel={now.isPlaying ? 'Pausar' : 'Tocar'} style={[styles.barPlay, { backgroundColor: SPOTIFY_GREEN }]}>
-        <Feather name={now.isPlaying ? 'pause' : 'play'} size={16} color="#fff" />
+        <Icone name={now.isPlaying ? 'pause' : 'play'} size={16} color="#fff" />
       </Pressable>
     </Pressable>
   );
@@ -309,13 +309,13 @@ export default function SpotifyPlayer({
           </View>
         )}
         <View style={[styles.header, { paddingHorizontal: tokens.spacing.lg }]}>
-          <Feather name="music" size={18} color={cores?.acento ?? SPOTIFY_GREEN} />
+          <Icone name="music" size={18} color={cores?.acento ?? SPOTIFY_GREEN} />
           <Text variant="label" style={{ flex: 1 }}>{doCelular ? cel!.app : 'Spotify'}</Text>
           <Pressable accessibilityLabel="Sugestões e meus gostos" accessibilityRole="button" onPress={() => setFolha(true)} hitSlop={10} style={{ marginRight: 14 }}>
-            <Feather name="compass" size={22} color={palette.textMuted} />
+            <Icone name="compass" size={22} color={palette.textMuted} />
           </Pressable>
           <Pressable accessibilityLabel="Fechar o player" accessibilityRole="button" onPress={onClose} hitSlop={12}>
-            <Feather name="chevron-down" size={26} color={palette.textMuted} />
+            <Icone name="chevron-down" size={26} color={palette.textMuted} />
           </Pressable>
         </View>
 
@@ -325,7 +325,7 @@ export default function SpotifyPlayer({
           <View style={styles.center}><ActivityIndicator color={palette.primary} /></View>
         ) : connected === false ? (
           <View style={styles.center}>
-            <Feather name="music" size={40} color={palette.textMuted} />
+            <Icone name="music" size={40} color={palette.textMuted} />
             <Text variant="body" color={palette.textMuted} style={{ textAlign: 'center' }}>
               Conecte sua conta para ver o que está tocando e controlar a faixa.
             </Text>
@@ -343,7 +343,7 @@ export default function SpotifyPlayer({
           </View>
         ) : !now ? (
           <View style={styles.center}>
-            <Feather name="pause-circle" size={40} color={palette.textMuted} />
+            <Icone name="pause-circle" size={40} color={palette.textMuted} />
             <Text variant="body" color={palette.textMuted} style={{ textAlign: 'center' }}>
               Nada tocando. Abra o Spotify em algum dispositivo e dê play.
             </Text>
@@ -355,7 +355,7 @@ export default function SpotifyPlayer({
               <CapaViva uri={now.albumArt} tocando={now.isPlaying} raio={tokens.radii.lg} sombra={destaque} />
             ) : (
               <View style={[styles.artFallback, { backgroundColor: palette.primarySoft, borderRadius: tokens.radii.lg }]}>
-                <Feather name="music" size={56} color={palette.primary} />
+                <Icone name="music" size={56} color={palette.primary} />
               </View>
             )}
 
@@ -369,23 +369,23 @@ export default function SpotifyPlayer({
 
             <View style={styles.controls}>
               <Pressable accessibilityLabel="Aleatório" accessibilityRole="button" onPress={() => send('spotify.shuffle', { on: !now.shuffle })} hitSlop={8}>
-                <Feather name="shuffle" size={20} color={now.shuffle ? (cores?.acento ?? SPOTIFY_GREEN) : palette.textMuted} />
+                <Icone name="shuffle" size={20} color={now.shuffle ? (cores?.acento ?? SPOTIFY_GREEN) : palette.textMuted} aceso={!!now.shuffle} />
               </Pressable>
 
               <Pressable accessibilityLabel="Faixa anterior" accessibilityRole="button" onPress={() => send('spotify.command', { operation: 'previous' })} hitSlop={8}>
-                <Feather name="skip-back" size={26} color={palette.text} />
+                <Icone name="skip-back" size={26} color={palette.text} />
               </Pressable>
 
               <Pressable onPress={togglePlay} accessibilityRole="button" accessibilityLabel={now.isPlaying ? 'Pausar' : 'Tocar'} style={[styles.playBtn, { backgroundColor: destaque }]}>
-                <Feather name={now.isPlaying ? 'pause' : 'play'} size={26} color="#fff" />
+                <Icone name={now.isPlaying ? 'pause' : 'play'} size={26} color="#fff" />
               </Pressable>
 
               <Pressable accessibilityLabel="Próxima faixa" accessibilityRole="button" onPress={() => send('spotify.command', { operation: 'next' })} hitSlop={8}>
-                <Feather name="skip-forward" size={26} color={palette.text} />
+                <Icone name="skip-forward" size={26} color={palette.text} />
               </Pressable>
 
               <Pressable onPress={cycleRepeat} hitSlop={12} accessibilityRole="button" accessibilityLabel={now.repeat === 'off' ? 'Repetir: desligado' : now.repeat === 'track' ? 'Repetir esta faixa' : 'Repetir a lista'}>
-                <Feather
+                <Icone
                   name={now.repeat === 'track' ? 'repeat' : 'repeat'}
                   size={20}
                   color={now.repeat !== 'off' ? SPOTIFY_GREEN : palette.textMuted}
@@ -400,7 +400,7 @@ export default function SpotifyPlayer({
 
             {now.volumePercent !== null && (
               <View style={styles.volRow}>
-                <Feather name="volume-1" size={16} color={palette.textMuted} />
+                <Icone name="volume-1" size={16} color={palette.textMuted} />
                 {[0, 25, 50, 75, 100].map(level => (
                   <Pressable
                     key={level}
@@ -422,10 +422,10 @@ export default function SpotifyPlayer({
               <View style={styles.aparelho}>
                 <Text variant="caption" color={palette.textMuted}>Tocando em {now.device}</Text>
                 <Pressable onPress={() => { void passarPara(pairing, 'celular').then(() => setTimeout(poll, 800)); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Continuar neste celular">
-                  <Feather name="smartphone" size={16} color={palette.textMuted} />
+                  <Icone name="smartphone" size={16} color={palette.textMuted} />
                 </Pressable>
                 <Pressable onPress={() => { void passarPara(pairing, 'pc').then(() => setTimeout(poll, 800)); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Continuar no PC">
-                  <Feather name="monitor" size={16} color={palette.textMuted} />
+                  <Icone name="monitor" size={16} color={palette.textMuted} />
                 </Pressable>
               </View>
             )}

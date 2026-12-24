@@ -1,4 +1,4 @@
-import type Feather from '@expo/vector-icons/Feather';
+import type { NomeDeIcone } from '../../lib/formasDosIcones';
 import { chavePorPc } from '../../lib/pcAtivo';
 import type { Pairing } from '../../lib/pairing';
 import type { Clima, DiskEntry, EventoAgenda, MemoryFact, Rotina, EstadoFoco, ItemSaude, Lista, PowerOperation, ProcessEntry, Reminder, Sugestao, TimerPc } from '../../lib/rpc';
@@ -88,7 +88,7 @@ export type Ctx = {
 
 export type DefCard = {
   titulo: string;
-  icone: keyof typeof Feather.glyphMap;
+  icone: NomeDeIcone;
   /** Chaves de dado que este card consome — só o que os visíveis pedem é buscado. */
   precisa: (keyof Dados)[];
   /** 22/12: desenha a própria moldura (cor, canto, título): a tela não põe outra em volta. */

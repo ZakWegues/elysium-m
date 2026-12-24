@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { avisar } from '../../lib/aviso';
 import { errMessage } from '../../lib/errors';
 import type { ControleDosAvisos } from '../../lib/iniciativas';
@@ -50,7 +50,7 @@ export function GostoDaFala({ pairing, id, op, assunto, aoMudar }: {
         return (
           <Toque key={v} onPress={() => void opinar(v === 'gostou')} haptico="tique" accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={rotulo}
             style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
-            <Feather name={icone} size={17} color={on ? (v === 'gostou' ? palette.success : palette.error) : palette.textMuted} />
+            <Icone name={icone} size={17} color={on ? (v === 'gostou' ? palette.success : palette.error) : palette.textMuted} />
           </Toque>
         );
       })}

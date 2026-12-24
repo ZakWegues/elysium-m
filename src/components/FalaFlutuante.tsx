@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInUp, FadeOut, FadeOutUp, LinearTransition, ReduceMotion, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import { Icone } from './Icone';
 import { useTheme } from '../theme';
 import { Text } from './ui';
 import { Reator } from './Reator';
@@ -85,7 +85,7 @@ export function FalaFlutuante() {
             >
               <Reator tamanho={26} fracao={fala.total > 1 ? fala.parte / fala.total : 1} vivo={!fala.pausada} />
               <Text variant="caption" color={palette.primary}>{fala.pausada ? 'Pausada' : 'Falando'}</Text>
-              <Feather name="chevron-down" size={14} color={palette.primary} />
+              <Icone name="chevron-down" size={14} color={palette.primary} />
             </Pressable>
             </Animated.View>
           ) : (
@@ -108,7 +108,7 @@ export function FalaFlutuante() {
                 >
                   {/* A troca do ícone é uma animação curta: o botão "vira" play, não pisca. */}
                   <Animated.View key={fala.pausada ? 'play' : 'pause'} entering={ZoomIn.duration(160)} exiting={ZoomOut.duration(120)}>
-                    <Feather name={fala.pausada ? 'play' : 'pause'} size={18} color={palette.background} />
+                    <Icone name={fala.pausada ? 'play' : 'pause'} size={18} color={palette.background} />
                   </Animated.View>
                   <Text variant="label" color={palette.background}>{fala.pausada ? 'Retomar' : 'Pausar'}</Text>
                 </Pressable>
@@ -118,7 +118,7 @@ export function FalaFlutuante() {
                   accessibilityLabel="Parar a fala"
                   style={({ pressed }) => [styles.botao, { borderWidth: 1, borderColor: palette.border, opacity: pressed ? 0.7 : 1 }]}
                 >
-                  <Feather name="square" size={16} color={palette.text} />
+                  <Icone name="square" size={16} color={palette.text} />
                   <Text variant="label">Parar</Text>
                 </Pressable>
               </View>

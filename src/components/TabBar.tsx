@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { JellyTabBarHeadless, pathIcon, type TabsItem } from 'react-native-jelly-tabs';
+import { JellyTabBarHeadless, type TabsItem } from 'react-native-jelly-tabs';
 import { haptica } from '../lib/haptica';
 import { mostrarRotulos, rotulos } from '../lib/barraRolagem';
 import { comAlfa, useTheme } from '../theme';
 import { useMostrarBarraVidro } from '../lib/barraVidro';
 import { BARRA_VIDRO, BarraVidro } from './BarraVidro';
+import { Icone, type NomeDeIcone } from './Icone';
 import { GlassFill, useBlurDaBarra } from './ui';
 
 /** Altura da barra aberta (pílula de 64 + 6 de folga em cima + 10 embaixo), sem a área segura. */
@@ -19,8 +20,11 @@ export type Screen = 'home' | 'chat' | 'hoje' | 'estudo' | 'control' | 'conversa
 
 // Os desenhos (cheio na aba ativa, contorno nas outras) são do Material Design Icons (Apache 2.0);
 // só estes, porque o pacote inteiro pesa 2,5 MB.
-type Desenho = { cheio: string; contorno: string; icone: ReturnType<typeof pathIcon> };
-const desenho = (cheio: string, contorno: string): Desenho => ({ cheio, contorno, icone: pathIcon(cheio, { inactivePath: contorno }) });
+type Desenho = { cheio: string; contorno: string };
+const desenho = (cheio: string, contorno: string): Desenho => ({ cheio, contorno });
+/** 24/12: na barra comum, os ícones da família do app. Os de cima ficam para a barra de vidro, que é nativa. */
+const daFamilia = (nome: NomeDeIcone) => ({ color, size }: { color: string; size: number }) => <Icone name={nome} size={size} color={color} />;
+const ICONES: Record<string, ReturnType<typeof daFamilia>> = { home: daFamilia('home'), chat: daFamilia('message-circle'), control: daFamilia('monitor'), hoje: daFamilia('sun'), estudo: daFamilia('graduation') };
 const INICIO = desenho(
   'M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z',
   'M12 5.69L17 10.19V18H15V12H9V18H7V10.19L12 5.69M12 3L2 12H5V20H11V14H13V20H19V12H22',
@@ -84,8 +88,8 @@ export function TabBar({
     return {
       key: t.screen,
       label: t.label,
-      activeIcon: t.desenho.icone,
-      inactiveIcon: t.desenho.icone,
+      activeIcon: ICONES[t.screen],
+      inactiveIcon: ICONES[t.screen],
       labelStyle: fonte ? { fontFamily: fonte[600], fontWeight: 'normal' } : undefined,
       accessibilityLabel: `${t.label}${n > 0 ? `, ${n} não lido${n === 1 ? '' : 's'}` : ''}`,
       ...(n > 0 ? { badge: n > 9 ? '9+' : n, badgeStyle: { backgroundColor: palette.error, color: '#fff' } } : {}),

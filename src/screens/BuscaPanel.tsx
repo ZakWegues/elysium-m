@@ -1,7 +1,7 @@
 import { avisar } from '../lib/aviso';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { callRpc } from '../lib/rpc';
 import { listSessions } from '../lib/chatHistoryStore';
@@ -26,7 +26,7 @@ type Grupo = 'nav' | 'acao' | 'preset' | 'app' | 'lembrete' | 'memoria' | 'conve
 
 type Item = {
   grupo: Grupo;
-  icone: keyof typeof Feather.glyphMap;
+  icone: NomeDeIcone;
   texto: string;
   sub?: string;
   perigo?: boolean;
@@ -187,7 +187,7 @@ export default function BuscaPanel({
   return (
     <GlassModal visible={visible} onClose={onClose}>
       <View style={[styles.campo, { borderRadius: tokens.radii.md, borderColor: palette.glassBorder, backgroundColor: palette.glassSurface }]}>
-        <Feather name="search" size={17} color={palette.textMuted} />
+        <Icone name="search" size={17} color={palette.textMuted} />
         <TextInput
           value={consulta}
           onChangeText={setConsulta}
@@ -202,7 +202,7 @@ export default function BuscaPanel({
         {carregando && <ActivityIndicator size="small" color={palette.primary} />}
         {!!consulta && (
           <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={() => setConsulta('')} hitSlop={8}>
-            <Feather name="x" size={16} color={palette.textMuted} />
+            <Icone name="x" size={16} color={palette.textMuted} />
           </Pressable>
         )}
       </View>
@@ -224,13 +224,13 @@ export default function BuscaPanel({
               <Toque onPress={() => executar(it)} haptico="leve">
                 <View style={[styles.item, { borderRadius: tokens.radii.md }]}>
                   <View style={[styles.iconeItem, { backgroundColor: it.perigo ? palette.errorSoft : palette.primarySoft, borderRadius: tokens.radii.sm }]}>
-                    <Feather name={it.icone} size={16} color={it.perigo ? palette.error : palette.primary} />
+                    <Icone name={it.icone} size={16} color={it.perigo ? palette.error : palette.primary} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text variant="body" numberOfLines={1} color={it.perigo ? palette.error : palette.text}>{it.texto}</Text>
                     {it.sub ? <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{it.sub}</Text> : null}
                   </View>
-                  <Feather name="chevron-right" size={16} color={palette.textMuted} />
+                  <Icone name="chevron-right" size={16} color={palette.textMuted} />
                 </View>
               </Toque>
             </View>

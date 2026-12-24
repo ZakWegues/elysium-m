@@ -1,7 +1,7 @@
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { SvgXml } from 'react-native-svg';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { GradienteVivo, Text } from '../ui';
 import { ceuDaHora } from '../../lib/ceu';
 import { useTheme } from '../../theme';
@@ -31,9 +31,9 @@ export function MiniPlayer({ m, onAbrir, onPlay }: { m: MusicaAgora | null; onAb
           <View style={styles.topo}>
             {m?.arte
               ? <Image source={{ uri: m.arte }} style={styles.capa} />
-              : <View style={[styles.capa, styles.semCapa]}><Feather name="music" size={18} color="#fff" /></View>}
+              : <View style={[styles.capa, styles.semCapa]}><Icone name="music" size={18} color="#fff" /></View>}
             <View style={{ flex: 1 }} />
-            <Feather name="chevron-right" size={18} color="#ffffffcc" />
+            <Icone name="chevron-right" size={18} color="#ffffffcc" />
           </View>
           <View style={styles.base}>
             <View style={{ flex: 1 }}>
@@ -44,7 +44,7 @@ export function MiniPlayer({ m, onAbrir, onPlay }: { m: MusicaAgora | null; onAb
             </View>
             {m && (
               <Pressable onPress={onPlay} hitSlop={10} accessibilityRole="button" accessibilityLabel={m.tocando ? 'Pausar' : 'Tocar'} style={styles.play}>
-                <Feather name={m.tocando ? 'pause' : 'play'} size={15} color={cores.fundo[0]} />
+                <Icone name={m.tocando ? 'pause' : 'play'} size={15} color={cores.fundo[0]} />
               </Pressable>
             )}
           </View>
@@ -60,7 +60,7 @@ export function CartaoClima({ c, onAbrir }: { c: Clima | null; onAbrir: () => vo
     return (
       <Pressable onPress={onAbrir} accessibilityRole="button" accessibilityLabel="Abrir a previsão do tempo" style={(e) => [{ flex: 1 }, afunda(e)]}>
         <View style={[styles.cartao, { backgroundColor: palette.surface, borderColor: palette.border, borderWidth: StyleSheet.hairlineWidth }]}>
-          <Feather name="cloud" size={22} color={palette.textMuted} />
+          <Icone name="cloud" size={22} color={palette.textMuted} />
           <Text variant="caption" color={palette.textMuted}>Toque para ver o tempo</Text>
         </View>
       </Pressable>
@@ -77,7 +77,7 @@ export function CartaoClima({ c, onAbrir }: { c: Clima | null; onAbrir: () => vo
           <View style={styles.topo}>
             <SvgXml xml={iconeTempo(cond, v.texto)} width={30} height={30} />
             <View style={{ flex: 1 }} />
-            <Feather name="chevron-right" size={18} color={v.suave} />
+            <Icone name="chevron-right" size={18} color={v.suave} />
           </View>
           <View>
             <Text variant="display" color={v.texto} style={{ fontSize: 26, lineHeight: 30 }}>{Math.round(c.temperatura)}°</Text>

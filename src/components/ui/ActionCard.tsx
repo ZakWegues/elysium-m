@@ -1,4 +1,4 @@
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import { ReactNode } from 'react';
 import { StyleProp, View, ViewStyle } from 'react-native';
 import { corDaArea, useTheme, type Area } from '../../theme';
@@ -14,7 +14,7 @@ import { Toque } from './Toque';
  */
 export function ActionCard({ area, icone, figura, titulo, detalhe, onPress, destaque, selo, rodape, compacto, style }: {
   area?: Area;
-  icone?: keyof typeof Feather.glyphMap;
+  icone?: NomeDeIcone;
   /** 22/12: um desenho no lugar do ícone de linha (a parte do corpo do treino). */
   figura?: ReactNode;
   titulo: string;
@@ -32,7 +32,7 @@ export function ActionCard({ area, icone, figura, titulo, detalhe, onPress, dest
     <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: compacto ? 'flex-start' : 'center', gap: 12 }}>
       {figura ?? (icone && (
         <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: a.suave }}>
-          <Feather name={icone} size={19} color={a.cor} />
+          <Icone name={icone} size={19} color={a.cor} area />
         </View>
       ))}
       <View style={{ flex: compacto ? undefined : 1, gap: 2, minWidth: 0 }}>
@@ -42,7 +42,7 @@ export function ActionCard({ area, icone, figura, titulo, detalhe, onPress, dest
         </View>
         {detalhe ? <Text variant="caption" numberOfLines={2}>{detalhe}</Text> : null}
       </View>
-      {onPress && !compacto && !rodape ? <Feather name="chevron-right" size={18} color={palette.textFaint} /> : null}
+      {onPress && !compacto && !rodape ? <Icone name="chevron-right" size={18} color={palette.textFaint} /> : null}
     </View>
   );
   const caixa: StyleProp<ViewStyle> = [{ backgroundColor: palette.surface, borderRadius: raioDe.cartao, borderWidth: destaque ? 1.5 : 1, borderColor: destaque ? palette.primary : palette.border, padding: 16, gap: 14 }, style];

@@ -1,4 +1,4 @@
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -115,13 +115,13 @@ export function AcademiaColorida({ entrada, tam, onAbrir }: { entrada: EntradaPa
 }
 
 /** Um card qualquer no tamanho pequeno: um dado, uma linha e o desenho, na cor dele. */
-export function Miudo({ icone, cores, valor, texto, onPress }: { icone: keyof typeof Feather.glyphMap; cores: readonly [string, string, string]; valor?: string; texto: string; onPress: () => void }) {
+export function Miudo({ icone, cores, valor, texto, onPress }: { icone: NomeDeIcone; cores: readonly [string, string, string]; valor?: string; texto: string; onPress: () => void }) {
   const { basico, forte } = usePele();
   return (
     <Colorido cores={cores} luz={forte} onPress={onPress} rotulo={`${valor ? `${valor}, ` : ''}${texto}. Abrir`} style={{ justifyContent: 'flex-end', gap: 0, padding: 13 }}
       fundo={basico ? <View pointerEvents="none" style={styles.desenho}><SvgXml xml={teclaDe(icone).xml} width={44} height={44} /></View> : <>
         <View pointerEvents="none" style={styles.brilho} />
-        <Feather name={icone} size={62} color="#FFFFFF" style={styles.icone} />
+        <Icone name={icone} size={62} color="#FFFFFF" style={styles.icone} />
       </>}>
       {valor ? <Text variant="numero" color={forte} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 25, lineHeight: 30 }}>{valor}</Text> : null}
       <Text variant="label" color={forte} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={valor ? undefined : { fontSize: 16, lineHeight: 21, fontWeight: '700' }}>{texto}</Text>

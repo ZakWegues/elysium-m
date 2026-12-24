@@ -2,7 +2,7 @@ import { avisar } from '../../lib/aviso';
 import { erroDe } from '../../lib/textos';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { fromByteArray } from 'base64-js';
 import { Text } from '../ui';
 import { useTheme } from '../../theme';
@@ -55,7 +55,7 @@ export function CartaoIlha({ pairing }: { pairing: Pairing }) {
   return (
     <View style={[styles.cartao, { borderRadius: tokens.radii.md, borderColor: palette.border }]}>
       <View style={styles.linha}>
-        <Feather name="disc" size={17} color={modo === 'desligado' ? palette.textMuted : palette.primary} />
+        <Icone name="disc" size={17} color={modo === 'desligado' ? palette.textMuted : palette.primary} />
         <View style={{ flex: 1 }}>
           <Text variant="body">Hyper Island</Text>
           <Text variant="caption" color={palette.textMuted}>A Ely trabalhando, timers, lembretes chegando e arquivos aparecem na ilha do topo.</Text>
@@ -72,11 +72,11 @@ export function CartaoIlha({ pairing }: { pairing: Pairing }) {
       <Text variant="caption" color={palette.textMuted}>{MODOS_DA_ILHA.find((m) => m.id === modo)?.dica}</Text>
       <View style={styles.linha}>
         <Pressable onPress={testar} accessibilityRole="button" style={[styles.botao, { borderRadius: tokens.radii.full, backgroundColor: palette.primary }]}>
-          <Feather name="play" size={14} color={palette.onPrimary} />
+          <Icone name="play" size={14} color={palette.onPrimary} />
           <Text variant="label" color={palette.onPrimary} style={{ fontSize: 13 }}>Testar a ilha</Text>
         </Pressable>
         <Pressable onPress={() => void exportar()} accessibilityRole="button" style={[styles.botao, { borderRadius: tokens.radii.full, borderWidth: 1, borderColor: palette.border }]}>
-          <Feather name="download" size={14} color={palette.text} />
+          <Icone name="download" size={14} color={palette.text} />
           <Text variant="label" style={{ fontSize: 13 }}>Tradutor HyperBridge</Text>
         </Pressable>
       </View>

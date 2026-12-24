@@ -10,7 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as Brightness from 'expo-brightness';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { comAlfa, useTheme } from '../theme';
 import { Text } from '../components/ui';
 import { useDesign } from '../lib/designs';
@@ -139,7 +139,7 @@ function Conteudo({ pairing, visivel, origem, aoFechar, aoSumir }: { pairing: Pa
   const fechar = (
     <Pressable onPress={() => { void haptica.leve(); aoFechar(); }} accessibilityRole="button" accessibilityLabel="Fechar o Modo Mesa" hitSlop={10}
       style={[styles.fechar, { backgroundColor: comAlfa(palette.text, 0.08), borderColor: comAlfa(palette.text, 0.10) }]}>
-      <Feather name="chevron-down" size={22} color={palette.text} />
+      <Icone name="chevron-down" size={22} color={palette.text} />
     </Pressable>
   );
   const pilula = <Pilula conectado={vivo.status === 'open'} ondeEsta={ondeEsta} cpu={cpu} ram={ram} bateria={bateria} />;
@@ -241,7 +241,7 @@ function Pilula({ conectado, ondeEsta, cpu, ram, bateria }: { conectado: boolean
         <>
           {sep}
           <View style={styles.bateria}>
-            <Feather name={bateria.carregando ? 'battery-charging' : 'battery'} size={15} color={corBateria} />
+            <Icone name={bateria.carregando ? 'battery-charging' : 'battery'} size={15} color={corBateria} />
             <Text variant="caption" color={corBateria} style={styles.numero}>{bateria.nivel}%</Text>
           </View>
         </>

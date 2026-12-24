@@ -10,7 +10,7 @@ import {
   StyleSheet, View,
 } from 'react-native';
 import Animated, { FadeInDown, FadeOut, useAnimatedRef } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pairing } from '../lib/pairing';
 import { AuthError } from '../lib/api';
@@ -482,7 +482,7 @@ export default function HomeScreen({
           // 01/11: o ponto do PC virou o anel da busca (a frase do estado segue no conteúdo).
           <GlassCircle accessibilityLabel={`Buscar (PC ${online ? 'online' : 'offline'})`} size={40} anel={online ? palette.success : palette.error}
             onPress={() => { haptica.leve(); setBuscaAberta(true); }}>
-            <Feather name="search" size={18} color={palette.textMuted} />
+            <Icone name="search" size={18} color={palette.textMuted} />
           </GlassCircle>
         }
       />
@@ -525,7 +525,7 @@ export default function HomeScreen({
             if (mi) return <Miudo icone={def.icone} cores={mi.cores} valor={mi.valor} texto={mi.texto} onPress={mi.ir} />;
             return (
               <Card glass style={{ gap: tokens.spacing.sm, borderRadius: 24 }}>
-                <View style={styles.cabecalho}><Feather name={def.icone} size={14} color={palette.textMuted} /><Text variant="label" color={palette.textMuted}>{def.titulo}</Text></View>
+                <View style={styles.cabecalho}><Icone name={def.icone} size={14} color={palette.textMuted} /><Text variant="label" color={palette.textMuted}>{def.titulo}</Text></View>
                 {!primeiraLeitura && def.precisa.length ? <Esqueleto /> : corpo}
               </Card>
             );
@@ -548,7 +548,7 @@ export default function HomeScreen({
         {/* Fase 22: o editor saiu do cabeçalho — fica aqui no fim, atrás deste botão. */}
         {!editando && <Pressable onPress={() => { void haptica.leve(); setEditando(true); }} accessibilityRole="button" hitSlop={6}
           style={[styles.personalizar, { borderColor: palette.glassBorder, borderRadius: tokens.radii.full }]}>
-          <Feather name="sliders" size={14} color={palette.primary} />
+          <Icone name="sliders" size={14} color={palette.primary} />
           <Text variant="label" color={palette.primary}>Personalizar</Text>
         </Pressable>}
         {editando && <Text variant="caption" style={{ textAlign: 'center' }}>Segure e leve. Toque ou puxe o canto para mudar o tamanho.</Text>}
@@ -558,23 +558,23 @@ export default function HomeScreen({
       {editando && (
         <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOut.duration(140)} pointerEvents="box-none" style={[styles.arrumando, { bottom: folgaDaBarra + 12 }]}>
           <Pressable onPress={() => setEscolhendo(true)} accessibilityRole="button" style={[styles.acaoArrumar, { backgroundColor: palette.surface, borderColor: palette.border, borderWidth: 1 }]}>
-            <Feather name="plus" size={18} color={palette.text} /><Text variant="label" color={palette.text} style={{ fontSize: 15 }}>Widgets</Text>
+            <Icone name="plus" size={18} color={palette.text} /><Text variant="label" color={palette.text} style={{ fontSize: 15 }}>Widgets</Text>
           </Pressable>
           <Pressable onPress={() => { void haptica.sucesso(); setEditando(false); }} accessibilityRole="button" style={[styles.acaoArrumar, { backgroundColor: palette.primary }]}>
-            <Feather name="check" size={18} color={palette.onPrimary} /><Text variant="label" color={palette.onPrimary} style={{ fontSize: 15 }}>Pronto</Text>
+            <Icone name="check" size={18} color={palette.onPrimary} /><Text variant="label" color={palette.onPrimary} style={{ fontSize: 15 }}>Pronto</Text>
           </Pressable>
         </Animated.View>
       )}
       <Sheet visivel={escolhendo} onFechar={() => setEscolhendo(false)} titulo="Pôr na Início">
         {ordem.filter((id) => ocultos.includes(id)).map((id) => (
           <Pressable key={id} onPress={() => porWidget(id)} accessibilityRole="button" accessibilityLabel={`Pôr ${CARDS[id]!.titulo}`} style={({ pressed }) => [styles.linhaPor, { borderTopColor: palette.divisor, opacity: pressed ? 0.7 : 1 }]}>
-            <Feather name={CARDS[id]!.icone} size={19} color={palette.primary} />
+            <Icone name={CARDS[id]!.icone} size={19} color={palette.primary} />
             <Text variant="body" style={{ flex: 1 }}>{CARDS[id]!.titulo}</Text>
-            <Feather name="plus" size={19} color={palette.textMuted} />
+            <Icone name="plus" size={19} color={palette.textMuted} />
           </Pressable>
         ))}
         <Pressable onPress={() => { voltarAoPadrao(); setEscolhendo(false); }} accessibilityRole="button" style={[styles.linhaPor, { borderTopColor: palette.divisor }]}>
-          <Feather name="rotate-ccw" size={19} color={palette.textMuted} /><Text variant="body" color={palette.textMuted} style={{ flex: 1 }}>Voltar ao arranjo de fábrica</Text>
+          <Icone name="rotate-ccw" size={19} color={palette.textMuted} /><Text variant="body" color={palette.textMuted} style={{ flex: 1 }}>Voltar ao arranjo de fábrica</Text>
         </Pressable>
       </Sheet>
 

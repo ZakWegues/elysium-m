@@ -4,7 +4,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { useKeyboard } from '../lib/useKeyboard';
 import { haptica } from '../lib/haptica';
@@ -273,10 +273,10 @@ export default function TrackpadFullscreen({
             </View>
             <View style={{ flexDirection: 'row', gap: 18 }}>
               <Pressable accessibilityLabel="Ajustes do trackpad" onPress={() => setEngrenagem(v => !v)} hitSlop={12}>
-                <Feather name="settings" size={21} color={engrenagem ? palette.primary : palette.textMuted} />
+                <Icone name="settings" size={21} color={engrenagem ? palette.primary : palette.textMuted} aceso={!!engrenagem} />
               </Pressable>
               <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={onClose} hitSlop={12}>
-                <Feather name="x" size={24} color={palette.textMuted} />
+                <Icone name="x" size={24} color={palette.textMuted} />
               </Pressable>
             </View>
           </View>
@@ -286,11 +286,11 @@ export default function TrackpadFullscreen({
               <View style={styles.linhaAjuste}>
                 <Text variant="label" style={{ flex: 1 }}>Sensibilidade</Text>
                 <Pressable accessibilityLabel="Menos sensível" hitSlop={8} onPress={() => mudarAjustes({ sensibilidade: Math.max(SENSIBILIDADE_MIN, Math.round((ajustes.sensibilidade - 0.2) * 10) / 10) })}>
-                  <Feather name="minus-circle" size={22} color={palette.primary} />
+                  <Icone name="minus-circle" size={22} color={palette.primary} />
                 </Pressable>
                 <Text variant="label" style={{ minWidth: 40, textAlign: 'center' }}>{ajustes.sensibilidade.toFixed(1)}</Text>
                 <Pressable accessibilityLabel="Mais sensível" hitSlop={8} onPress={() => mudarAjustes({ sensibilidade: Math.min(SENSIBILIDADE_MAX, Math.round((ajustes.sensibilidade + 0.2) * 10) / 10) })}>
-                  <Feather name="plus-circle" size={22} color={palette.primary} />
+                  <Icone name="plus-circle" size={22} color={palette.primary} />
                 </Pressable>
               </View>
               <Interruptor rotulo="Inverter rolagem" valor={ajustes.inverterRolagem} aoMudar={(v) => mudarAjustes({ inverterRolagem: v })} />
@@ -305,7 +305,7 @@ export default function TrackpadFullscreen({
               style={{ height: Math.round(altTela * 0.3), marginHorizontal: tokens.spacing.lg, marginBottom: 8, borderRadius: tokens.radii.lg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: palette.glassBorder }}>
               {vivo ? <QuadroAoVivo uri={vivo.uri} w={vivo.w} h={vivo.h} cx={cx} cy={cy} /> : previa ? <QuadroDaPrevia previa={previa} encher compacto /> : null}
               <View pointerEvents="none" style={styles.selo}>
-                <Feather name="maximize-2" size={12} color="#fff" />
+                <Icone name="maximize-2" size={12} color="#fff" />
               </View>
             </Pressable>
           )}
@@ -326,7 +326,7 @@ export default function TrackpadFullscreen({
             >
               {altPad > 140 && (
                 <View pointerEvents="none" style={styles.dica}>
-                  <Feather name="move" size={22} color={palette.primary} style={{ opacity: 0.5 }} />
+                  <Icone name="move" size={22} color={palette.primary} style={{ opacity: 0.5 }} />
                   <Text variant="caption" color={palette.textMuted} style={{ textAlign: 'center' }}>
                     1 dedo move e clica · segure para arrastar{'\n'}2 dedos rolam e clicam com o direito · 3 dedos: Win+Tab / Win+D
                   </Text>
@@ -354,7 +354,7 @@ export default function TrackpadFullscreen({
           <View style={[styles.abas, { marginHorizontal: tokens.spacing.lg }]}>
             {([['teclado', 'Teclado', 'type'], ['atalhos', 'Atalhos', 'command'], ['midia', 'Mídia', 'music']] as const).map(([id, rotulo, icone]) => (
               <Pressable key={id} onPress={() => setAba(id)} style={[styles.aba, aba === id && { borderBottomColor: palette.primary }]}>
-                <Feather name={icone} size={15} color={aba === id ? palette.primary : palette.textMuted} />
+                <Icone name={icone} size={15} color={aba === id ? palette.primary : palette.textMuted} aceso={aba === id} />
                 <Text variant="caption" color={aba === id ? palette.primary : palette.textMuted}>{rotulo}</Text>
               </Pressable>
             ))}

@@ -4,7 +4,7 @@ import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, St
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import type { Pairing } from '../lib/pairing';
@@ -553,7 +553,7 @@ function Resumo({ a, fimInicial, copia, onVoltar, onSalvar, topo }: {
             <ListGroup>
               {melhores.map((m, i) => (
                 <ListRow key={m.exercicio} titulo={m.exercicio} valor={`${m.kg !== null ? `${mostrarNumero(m.kg)} kg × ` : ''}${m.reps}`} divisor={i > 0}
-                  direita={recordes.some((r) => r.exercicio === m.exercicio) ? <Feather name="award" size={16} color={palette.primary} /> : undefined} />
+                  direita={recordes.some((r) => r.exercicio === m.exercicio) ? <Icone name="award" size={16} color={palette.primary} /> : undefined} />
               ))}
             </ListGroup>
           </>

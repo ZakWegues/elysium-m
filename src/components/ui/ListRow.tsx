@@ -1,4 +1,4 @@
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import { ReactNode } from 'react';
 import { View } from 'react-native';
 import { corDaArea, useTheme, type Area } from '../../theme';
@@ -13,7 +13,7 @@ import { VidroSwitch } from './VidroSwitch';
  * `perigo` pinta de vermelho (zona de perigo). `divisor` põe a linha fina em cima.
  */
 export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenhum', ligado, onPress, onToggle, perigo, divisor, esquerda, direita, linhas = 1 }: {
-  icone?: keyof typeof Feather.glyphMap;
+  icone?: NomeDeIcone;
   area?: Area;
   titulo: string;
   detalhe?: string;
@@ -37,7 +37,7 @@ export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenh
       {esquerda}
       {icone && !esquerda && (
         <View style={{ width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: perigo ? palette.errorSoft : a ? a.suave : palette.selecao }}>
-          <Feather name={icone} size={17} color={corIcone} />
+          <Icone name={icone} size={17} color={corIcone} area={!!a && !perigo} />
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
@@ -46,8 +46,8 @@ export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenh
       </View>
       {valor ? <Text variant="caption" numberOfLines={1} style={{ maxWidth: '45%', textAlign: 'right' }}>{valor}</Text> : null}
       {direita}
-      {acessorio === 'seta' && <Feather name="chevron-right" size={18} color={palette.textFaint} />}
-      {acessorio === 'check' && ligado && <Feather name="check" size={19} color={palette.primary} />}
+      {acessorio === 'seta' && <Icone name="chevron-right" size={18} color={palette.textFaint} />}
+      {acessorio === 'check' && ligado && <Icone name="check" size={19} color={palette.primary} />}
       {/* 21/12: o mesmo switch de vidro do resto do app (o do sistema destoava). */}
       {acessorio === 'switch' && <VidroSwitch value={!!ligado} onValueChange={(v) => onToggle?.(v)} accessibilityLabel={titulo} />}
     </>

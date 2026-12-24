@@ -2,7 +2,7 @@ import { avisar } from '../../lib/aviso';
 import { erroDe } from '../../lib/textos';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { Text } from '../ui';
 import { useTheme } from '../../theme';
 import { callRpc, type EscolaStatus } from '../../lib/rpc';
@@ -45,13 +45,13 @@ export function CartaoEscola({ pairing, versao, aoAtualizar }: { pairing: Pairin
       <View style={styles.linha}>
         <Text variant="label" color={palette.textMuted} style={{ flex: 1 }}>Escola</Text>
         <Pressable onPress={atualizar} disabled={lendo} hitSlop={10} accessibilityRole="button" accessibilityLabel="Atualizar Classroom e NSA" style={styles.linha}>
-          {lendo ? <ActivityIndicator size="small" color={palette.primary} /> : <Feather name="refresh-cw" size={15} color={palette.primary} />}
+          {lendo ? <ActivityIndicator size="small" color={palette.primary} /> : <Icone name="refresh-cw" size={15} color={palette.primary} />}
           <Text variant="label" color={palette.primary}>{lendo ? 'Lendo…' : 'Atualizar'}</Text>
         </Pressable>
       </View>
       {prox ? (
         <Pressable onPress={() => void Linking.openURL(prox.link)} accessibilityRole="link" style={styles.linha}>
-          <Feather name="clock" size={15} color={prox.atrasada ? palette.error : palette.textMuted} />
+          <Icone name="clock" size={15} color={prox.atrasada ? palette.error : palette.textMuted} />
           <Text variant="body" numberOfLines={2} style={{ flex: 1 }}>
             {prox.titulo} <Text variant="caption" color={palette.textMuted}>· {prox.materia} · {prox.quando}{e.classroom.pendentes.length > 1 ? ` · +${e.classroom.pendentes.length - 1}` : ''}</Text>
           </Text>

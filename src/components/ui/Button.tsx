@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, PressableProps, StyleSheet } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useTheme } from '../../theme';
 import { altura, raioDe } from '../../theme/tokens';
@@ -34,7 +34,7 @@ export function Button({
   style,
   disabled,
   ...rest
-}: PressableProps & { title: string; variant?: Variant; size?: Tamanho; icone?: keyof typeof Feather.glyphMap; largo?: boolean; loading?: boolean }) {
+}: PressableProps & { title: string; variant?: Variant; size?: Tamanho; icone?: NomeDeIcone; largo?: boolean; loading?: boolean }) {
   const { palette } = useTheme();
   const isDisabled = disabled || loading;
   const isGlass = variant === 'glass';
@@ -96,7 +96,7 @@ export function Button({
         <ActivityIndicator color={cor[variant]} />
       ) : (
         <>
-          {icone && <Feather name={icone} size={size === 'p' ? 15 : 17} color={cor[variant]} />}
+          {icone && <Icone name={icone} size={size === 'p' ? 15 : 17} color={cor[variant]} />}
           <Text variant="label" color={cor[variant]} style={size === 'g' ? { fontSize: 16 } : undefined}>
             {title}
           </Text>

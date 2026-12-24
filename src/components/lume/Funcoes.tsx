@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import { LinearGradient } from 'expo-linear-gradient';
 import { haptica } from '../../lib/haptica';
 import { lerAcesso, mudarOnde } from '../../lib/lumeFlutuante';
@@ -10,7 +10,7 @@ import { callRpc } from '../../lib/rpc';
 import { Text } from '../ui';
 import { IconeDoJogo } from './IconeDoJogo';
 
-type Icone = keyof typeof Feather.glyphMap;
+type Icone = NomeDeIcone;
 type Props = { pairing: Pairing; pele: PeleDoLume; pedir: (texto: string) => void; onVerPc: () => void; onMostrar: () => void };
 
 /** O que dá para pedir ao Lume com um toque: ver o PC, jogar, repetir uma tarefa ensinada e só mostrar. */
@@ -45,7 +45,7 @@ export function Funcoes({ pairing, pele, pedir, onVerPc, onMostrar }: Props) {
   return (
     <View style={{ gap: 10 }}>
       <View style={styles.titulo}>
-        <Pressable onPress={() => setLista('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Voltar" style={[styles.volta, { backgroundColor: pele.campo }]}><Feather name="chevron-left" size={20} color={pele.texto} /></Pressable>
+        <Pressable onPress={() => setLista('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Voltar" style={[styles.volta, { backgroundColor: pele.campo }]}><Icone name="chevron-left" size={20} color={pele.texto} /></Pressable>
         <Text color={pele.texto} style={{ fontWeight: '700', fontSize: 16 }}>{lista === 'jogos' ? 'Jogar no PC' : 'Repetir tarefa'}</Text>
       </View>
       {lista === 'jogos' ? (
@@ -69,7 +69,7 @@ export function Funcoes({ pairing, pele, pedir, onVerPc, onMostrar }: Props) {
                 : tarefas.map((t) => (
                   <Pressable key={t.id} onPress={() => { void haptica.leve(); pedir(t.nome); }} accessibilityRole="button" style={({ pressed }) => [styles.tarefa, { backgroundColor: pele.campo, opacity: pressed ? 0.75 : 1 }]}>
                     <Text color={pele.texto} style={{ flex: 1, fontWeight: '600' }} numberOfLines={1}>{t.nome}</Text>
-                    <Feather name="play" size={18} color={pele.texto} />
+                    <Icone name="play" size={18} color={pele.texto} />
                   </Pressable>
                 ))}
         </ScrollView>
@@ -83,7 +83,7 @@ function Tecla({ icone, nome, cores, pele, onPress }: { icone: Icone; nome: stri
     <Pressable onPress={() => { void haptica.leve(); onPress(); }} accessibilityRole="button" style={({ pressed }) => [styles.tecla, { backgroundColor: pele.campo, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
       <LinearGradient colors={cores} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={styles.icone}>
         <View style={styles.brilho} />
-        <Feather name={icone} size={19} color="#FFFFFF" />
+        <Icone name={icone} size={19} color="#FFFFFF" />
       </LinearGradient>
       <Text color={pele.texto} style={{ flex: 1, fontWeight: '600', fontSize: 14 }} numberOfLines={2}>{nome}</Text>
     </Pressable>

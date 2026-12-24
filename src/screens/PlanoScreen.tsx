@@ -4,7 +4,7 @@ import { useContext, useEffect, useState } from 'react';
 import { Alert, BackHandler, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, SlideInRight, SlideOutRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { callRpc, ItemPlano, ModeloPlano, Plano } from '../lib/rpc';
 import { comModelo, dataDaEtapa, ICONE_MODELO, linhaDoTotal, modeloDe, MODELOS, precoDe, precoDoItem, ROTULO_MODELO, secoesDoPlano } from '../lib/planos';
@@ -150,7 +150,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
   const caixa = (i: ItemPlano, tam = 30) => (
     <Pressable onPress={() => void marcar(i)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: i.feito }} accessibilityLabel={i.titulo}
       style={[styles.check, { width: tam, height: tam, borderRadius: tam / 2, borderColor: i.feito ? palette.primary : palette.textMuted, backgroundColor: i.feito ? palette.primary : 'transparent' }]}>
-      {i.feito && <Feather name="check" size={tam * 0.53} color={palette.onPrimary} />}
+      {i.feito && <Icone name="check" size={tam * 0.53} color={palette.onPrimary} />}
     </Pressable>
   );
 
@@ -173,12 +173,12 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
     <Animated.View entering={SlideInRight.duration(220)} exiting={SlideOutRight.duration(180)} style={[StyleSheet.absoluteFill, styles.camada, { backgroundColor: palette.background }]}>
       <View style={[styles.topo, { paddingTop: insets.top + 8, borderBottomColor: palette.border }]}>
         <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Voltar" style={styles.icone}>
-          <Feather name="arrow-left" size={22} color={palette.text} />
+          <Icone name="arrow-left" size={22} color={palette.text} />
         </Pressable>
         <Desenho emoji={p.emoji} lado={32} />
         <Text variant="heading" numberOfLines={1} style={{ flex: 1 }}>{p.titulo}</Text>
         <Pressable onPress={() => void apagar()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Apagar o plano" style={styles.icone}>
-          <Feather name="trash-2" size={19} color={palette.textMuted} />
+          <Icone name="trash-2" size={19} color={palette.textMuted} />
         </Pressable>
       </View>
 
@@ -188,11 +188,11 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
           <View style={styles.linha}>
             <Text variant="label" style={{ flex: 1 }}>{feitos} de {total}{total && feitos === total ? ' · completo' : ''}</Text>
             <Pressable onPress={() => setEscolhendoModelo(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Modelo: ${ROTULO_MODELO[modelo]}. Toque para trocar`} style={[styles.pilula, { borderColor: palette.border }]}>
-              <Feather name={ICONE_MODELO[modelo] as 'layers'} size={13} color={palette.textMuted} />
+              <Icone name={ICONE_MODELO[modelo] as 'layers'} size={13} color={palette.textMuted} />
               <Text variant="caption" color={palette.textMuted}>{ROTULO_MODELO[modelo]}</Text>
             </Pressable>
             <Pressable onPress={() => setLembrete(p.lembrete ?? { hora: '19:00', dias: [] })} hitSlop={8} accessibilityRole="button" style={[styles.pilula, { borderColor: palette.border }]}>
-              <Feather name={p.lembrete ? 'bell' : 'bell-off'} size={13} color={p.lembrete ? palette.primary : palette.textMuted} />
+              <Icone name={p.lembrete ? 'bell' : 'bell-off'} size={13} color={p.lembrete ? palette.primary : palette.textMuted} aceso={!!p.lembrete} />
               <Text variant="caption" color={p.lembrete ? palette.primary : palette.textMuted}>
                 {p.lembrete ? `${p.lembrete.hora}${p.lembrete.dias.length ? ` · ${p.lembrete.dias.map((d) => DIAS[d]).join('')}` : ' · todo dia'}` : 'Sem lembrete'}
               </Text>
@@ -219,7 +219,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
                 <Text variant="subheading" style={{ flex: 1 }}>{sec.nome}</Text>
                 {sub > 0 ? <Text variant="caption" color={palette.textMuted}>{precoDoItem({ id: '', titulo: '', feito: false, preco: sub })}</Text> : null}
                 <Text variant="caption" color={feitas === sec.itens.length ? palette.primary : palette.textMuted}>{feitas}/{sec.itens.length}</Text>
-                <Feather name={fechada ? 'chevron-down' : 'chevron-up'} size={18} color={palette.textMuted} />
+                <Icone name={fechada ? 'chevron-down' : 'chevron-up'} size={18} color={palette.textMuted} />
               </Pressable>
               {!fechada && sec.itens.map(linhaSimples)}
             </Animated.View>
@@ -259,7 +259,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
               <View style={styles.linha}>
                 <Pressable onPress={() => void marcar(i)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: i.feito }} accessibilityLabel={i.titulo}
                   style={[styles.check, { borderColor: i.feito ? palette.primary : palette.textMuted, backgroundColor: i.feito ? palette.primary : 'transparent' }]}>
-                  {i.feito && <Feather name="check" size={16} color={palette.onPrimary} />}
+                  {i.feito && <Icone name="check" size={16} color={palette.onPrimary} />}
                 </Pressable>
                 <Pressable onPress={() => setAberto(abertoAqui ? null : i.id)} onLongPress={() => { void haptica.medio(); setMenu(i); }} style={{ flex: 1, gap: 4 }} accessibilityRole="button" accessibilityHint="Toque para ver a ficha; segure para mais opções">
                   <Text variant="subheading" style={i.feito ? { textDecorationLine: 'line-through' } : undefined}>{i.titulo}</Text>
@@ -276,7 +276,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
                 {/* 01/12: a seta também abre a ficha (antes era só desenho — tocar nela não fazia nada). */}
                 <Pressable onPress={() => setAberto(abertoAqui ? null : i.id)} hitSlop={14} accessibilityRole="button" accessibilityLabel={abertoAqui ? 'Fechar a ficha' : 'Abrir a ficha'}
                   style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}>
-                  <Feather name={abertoAqui ? 'chevron-up' : 'chevron-down'} size={20} color={palette.textMuted} />
+                  <Icone name={abertoAqui ? 'chevron-up' : 'chevron-down'} size={20} color={palette.textMuted} />
                 </Pressable>
               </View>
               {abertoAqui && (
@@ -287,7 +287,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
                   ))}
                   {i.link ? (
                     <Pressable onPress={() => void Linking.openURL(i.link!)} hitSlop={8} accessibilityRole="link" style={styles.linha}>
-                      <Feather name="external-link" size={14} color={palette.primary} />
+                      <Icone name="external-link" size={14} color={palette.primary} />
                       <Text variant="caption" color={palette.primary}>Abrir</Text>
                     </Pressable>
                   ) : null}
@@ -298,14 +298,14 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
         })}
 
         <View style={[styles.pedir, { borderColor: palette.border, borderRadius: tokens.radii.lg, paddingVertical: 0 }]}>
-          <Feather name="plus" size={16} color={palette.primary} />
+          <Icone name="plus" size={16} color={palette.primary} />
           <TextInput value={novoItem} onChangeText={setNovoItem} onSubmitEditing={() => void adicionar()} returnKeyType="done" blurOnSubmit={false}
             placeholder="Adicionar item" placeholderTextColor={palette.textMuted} accessibilityLabel="Adicionar item ao plano"
             style={{ flex: 1, color: palette.text, paddingVertical: 12, fontSize: 15 }} />
         </View>
 
         <Pressable onPress={() => onPedir(`no plano ${p.titulo}, `)} accessibilityRole="button" style={[styles.pedir, { borderColor: palette.border, borderRadius: tokens.radii.lg }]}>
-          <Feather name="message-circle" size={16} color={palette.primary} />
+          <Icone name="message-circle" size={16} color={palette.primary} />
           <Text variant="label" color={palette.primary}>Pedir à Ely (pôr mais, mudar a ordem…)</Text>
         </Pressable>
       </ScrollView>
@@ -327,7 +327,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
                     );
                   })}
                   <Pressable onPress={() => setEditando({ campo: 'secao', valor: '' })} accessibilityRole="button" style={[styles.pilula, { borderColor: palette.border, paddingVertical: 8 }]}>
-                    <Feather name="plus" size={13} color={palette.textMuted} />
+                    <Icone name="plus" size={13} color={palette.textMuted} />
                     <Text variant="label" color={palette.textMuted}>Nova</Text>
                   </Pressable>
                 </View>
@@ -339,7 +339,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
               { icone: 'trash-2', rotulo: 'Tirar do plano', acao: () => { const i = menu; setMenu(null); void remover(i); } },
             ].map((o) => (
               <Pressable key={o.rotulo} onPress={o.acao} accessibilityRole="button" style={[styles.linha, styles.opcao, { borderColor: palette.border, borderRadius: tokens.radii.md }]}>
-                <Feather name={o.icone as 'edit-3'} size={17} color={o.icone === 'trash-2' ? palette.error : palette.text} />
+                <Icone name={o.icone as 'edit-3'} size={17} color={o.icone === 'trash-2' ? palette.error : palette.text} />
                 <Text variant="body" color={o.icone === 'trash-2' ? palette.error : palette.text}>{o.rotulo}</Text>
               </Pressable>
             ))}
@@ -364,7 +364,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
             return (
               <Pressable key={m} onPress={() => void trocarModelo(m)} accessibilityRole="radio" accessibilityState={{ selected: on }}
                 style={[styles.linha, styles.opcao, { borderColor: on ? palette.primary : palette.border, backgroundColor: on ? palette.primarySoft : 'transparent', borderRadius: tokens.radii.md }]}>
-                <Feather name={ICONE_MODELO[m] as 'layers'} size={18} color={on ? palette.primary : palette.textMuted} />
+                <Icone name={ICONE_MODELO[m] as 'layers'} size={18} color={on ? palette.primary : palette.textMuted} aceso={!!on} />
                 <View style={{ flex: 1 }}>
                   <Text variant="label" color={on ? palette.primary : palette.text}>{ROTULO_MODELO[m]}</Text>
                   <Text variant="caption" color={palette.textMuted}>{dica}</Text>

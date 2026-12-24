@@ -1,4 +1,4 @@
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
@@ -168,7 +168,7 @@ export function MusicaColorida({ m, tam, onAbrir, onPlay, onPular, onIr }: { m: 
     <View>
       <Letreiro texto={m.faixa} cor={forte} style={grande ? styles.nomeG : p || tam === 'l' ? styles.nomeP : styles.nome} />
       <View style={styles.artista}>
-        {m.fonte === 'pc' && <Feather name="monitor" size={12} color={fraco} accessibilityLabel="no PC" />}
+        {m.fonte === 'pc' && <View accessible accessibilityLabel="no PC"><Icone name="monitor" size={12} color={fraco} /></View>}
         <View style={{ flex: 1 }}><Letreiro texto={prova === null ? m.artista : `${minutos(prova)} de ${minutos(m.durMs ?? 0)}`} cor={fraco} style={{ fontSize: p ? 12 : 13.5, lineHeight: p ? 16 : 18, fontWeight: '500' }} /></View>
       </View>
     </View>

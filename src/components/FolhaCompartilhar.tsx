@@ -3,7 +3,7 @@ import { BackHandler, Image, Pressable, StyleSheet, TextInput, useWindowDimensio
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import AnimatedReanimated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from './Icone';
 import { comAlfa, useTheme } from '../theme';
 import { Text } from './ui';
 import { haptica } from '../lib/haptica';
@@ -134,7 +134,7 @@ function Folha({ pedido }: { pedido: PedidoFolha }) {
           {(estado.fase === 'ok' || estado.fase === 'erro') && (
             <View style={[styles.resultado, { marginTop: tokens.spacing.lg }]}>
               <View style={[styles.selo, { backgroundColor: comAlfa(estado.fase === 'ok' ? palette.success : palette.error, 0.16) }]}>
-                <Feather name={estado.fase === 'ok' ? 'check' : 'x'} size={22} color={estado.fase === 'ok' ? palette.success : palette.error} />
+                <Icone name={estado.fase === 'ok' ? 'check' : 'x'} size={22} color={estado.fase === 'ok' ? palette.success : palette.error} />
               </View>
               <Text variant="body">{estado.fase === 'ok' ? estado.mensagem : estado.erro}</Text>
             </View>
@@ -154,13 +154,13 @@ function Cartao({ icone, titulo, nota, onPress }: { icone: 'message-circle' | 'm
         transform: [{ scale: pressed ? 0.98 : 1 }],
       }]}>
       <View style={[styles.icone, { backgroundColor: comAlfa(palette.primary, 0.18) }]}>
-        <Feather name={icone} size={20} color={palette.primary} />
+        <Icone name={icone} size={20} color={palette.primary} />
       </View>
       <View style={{ flex: 1 }}>
         <Text variant="body">{titulo}</Text>
         <Text variant="caption" color={palette.textMuted}>{nota}</Text>
       </View>
-      <Feather name="chevron-right" size={18} color={palette.textMuted} />
+      <Icone name="chevron-right" size={18} color={palette.textMuted} />
     </Pressable>
   );
 }
@@ -202,7 +202,7 @@ function Previa({ pedido }: { pedido: PedidoFolha }) {
     const r = resumoDoLink(item.texto!.trim());
     return (
       <View style={caixa}>
-        <Feather name="link" size={20} color={palette.primary} />
+        <Icone name="link" size={20} color={palette.primary} />
         <View style={{ flex: 1 }}>
           <Text variant="body" numberOfLines={1}>{r.dominio}</Text>
           {r.caminho ? <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{r.caminho}</Text> : null}
@@ -224,7 +224,7 @@ function Previa({ pedido }: { pedido: PedidoFolha }) {
   if (tipo === 'arquivo' && item.arquivo) {
     return (
       <View style={caixa}>
-        <Feather name={/^video\//.test(item.arquivo.mimeType) ? 'film' : /^audio\//.test(item.arquivo.mimeType) ? 'music' : 'file'} size={22} color={palette.primary} />
+        <Icone name={/^video\//.test(item.arquivo.mimeType) ? 'film' : /^audio\//.test(item.arquivo.mimeType) ? 'music' : 'file'} size={22} color={palette.primary} />
         <View style={{ flex: 1 }}>
           <Text variant="body" numberOfLines={1}>{item.arquivo.nome}</Text>
           {item.arquivo.bytes ? <Text variant="caption" color={palette.textMuted}>{tamanhoLegivel(item.arquivo.bytes)}</Text> : null}

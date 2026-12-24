@@ -1,4 +1,4 @@
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PixelRatio, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -178,7 +178,7 @@ function Celula({ item, tam, lugar, w, largura, editando, pego, provando, rolage
       </GestureDetector>
       {editando && !pego && (
         <Pressable onPress={onTirar} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Tirar ${item.nome}`} style={[styles.tirar, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-          <Feather name="minus" size={16} color={palette.text} />
+          <Icone name="minus" size={16} color={palette.text} />
         </Pressable>
       )}
       {editando && !pego && item.permitidos.length > 1 && (

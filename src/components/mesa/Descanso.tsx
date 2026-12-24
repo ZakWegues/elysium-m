@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { SvgXml } from 'react-native-svg';
 import { aoMudarClima, climaDoAparelho, lerClima } from '../../lib/clima';
 import { useHoje } from '../../lib/hojeOffline';
@@ -92,7 +92,7 @@ export function Descanso({ midia, acento, deitado, aoAcordar, bateria, conectado
           <View style={[styles.ponto, { backgroundColor: conectado ? 'rgba(74,222,128,0.8)' : 'rgba(255,255,255,0.35)' }]} />
           {bateria ? (
             <>
-              <Feather name={bateria.carregando ? 'battery-charging' : 'battery'} size={15} color={!bateria.carregando && bateria.nivel < 20 ? '#ff6b6b' : 'rgba(255,255,255,0.72)'} />
+              <Icone name={bateria.carregando ? 'battery-charging' : 'battery'} size={15} color={!bateria.carregando && bateria.nivel < 20 ? '#ff6b6b' : 'rgba(255,255,255,0.72)'} />
               <Text variant="caption" color="rgba(255,255,255,0.72)" style={{ fontVariant: ['tabular-nums'] }}>{bateria.nivel}%</Text>
             </>
           ) : null}

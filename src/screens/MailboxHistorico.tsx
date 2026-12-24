@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useFolgaDaBarra } from '../lib/folgaBarra';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { MailboxMessage } from '../lib/mailbox';
 import {
   deleteSessionLocal, loadCache, loadFavorites, loadSessions,
@@ -164,7 +164,7 @@ export default function MailboxHistorico({
         title="Conversas do PC"
         left={
           <GlassCircle size={40} accessibilityLabel="Voltar" onPress={onFechar}>
-            <Feather name="chevron-left" size={20} color={palette.text} />
+            <Icone name="chevron-left" size={20} color={palette.text} />
           </GlassCircle>
         }
         right={
@@ -172,10 +172,10 @@ export default function MailboxHistorico({
             <GlassCircle size={40} disabled={sincronizando} accessibilityLabel="Atualizar" onPress={sincronizar}>
               {sincronizando
                 ? <ActivityIndicator size="small" color={palette.primary} />
-                : <Feather name="refresh-cw" size={17} color={palette.textMuted} />}
+                : <Icone name="refresh-cw" size={17} color={palette.textMuted} />}
             </GlassCircle>
             <GlassCircle size={40} ativo={soFavoritos} accessibilityLabel="Favoritar" onPress={() => setSoFavoritos(v => !v)}>
-              <Feather name="star" size={18} color={soFavoritos ? palette.accent : palette.textMuted} />
+              <Icone name="star" size={18} color={soFavoritos ? palette.accent : palette.textMuted} aceso={!!soFavoritos} />
             </GlassCircle>
           </>
         }
@@ -220,13 +220,13 @@ export default function MailboxHistorico({
               hitSlop={8}
               style={{ marginRight: 10 }}
             >
-              <Feather name="edit-2" size={17} color={palette.textMuted} />
+              <Icone name="edit-2" size={17} color={palette.textMuted} />
             </Pressable>
             <Pressable accessibilityLabel="Favoritar" accessibilityRole="button" onPress={() => favoritar(s)} hitSlop={8} style={{ marginRight: 10 }}>
-              <Feather name="star" size={18} color={s.favorite ? palette.accent : palette.border} />
+              <Icone name="star" size={18} color={s.favorite ? palette.accent : palette.border} aceso={!!s.favorite} />
             </Pressable>
             <Pressable accessibilityLabel="Apagar" accessibilityRole="button" onPress={() => apagar(s)} hitSlop={8}>
-              <Feather name="trash-2" size={17} color={palette.textMuted} />
+              <Icone name="trash-2" size={17} color={palette.textMuted} />
             </Pressable>
           </Card>
         ))}
@@ -238,7 +238,7 @@ export default function MailboxHistorico({
           borderColor: palette.glassBorder,
           backgroundColor: palette.glassSurface,
         }]}>
-          <Feather name="search" size={15} color={palette.textMuted} />
+          <Icone name="search" size={15} color={palette.textMuted} />
           <TextInput
             value={busca}
             onChangeText={setBusca}
@@ -248,7 +248,7 @@ export default function MailboxHistorico({
           />
           {busca.length > 0 && (
             <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={() => setBusca('')} hitSlop={8}>
-              <Feather name="x" size={15} color={palette.textMuted} />
+              <Icone name="x" size={15} color={palette.textMuted} />
             </Pressable>
           )}
         </View>
@@ -275,7 +275,7 @@ export default function MailboxHistorico({
           return (
             <Card glass style={{ gap: 4 }}>
               <View style={styles.linha}>
-                <Feather
+                <Icone
                   name={meu ? 'smartphone' : 'monitor'}
                   size={12}
                   color={meu ? palette.primary : palette.accent}
@@ -284,14 +284,14 @@ export default function MailboxHistorico({
                   {meu ? 'Do celular' : 'Do PC'} · {hora(m.createdAt)}
                 </Text>
                 {favoritos[m.id] && (
-                  <Feather name="star" size={12} color={palette.accent} style={{ marginLeft: 'auto' }} />
+                  <Icone name="star" size={12} color={palette.accent} style={{ marginLeft: 'auto' }} />
                 )}
               </View>
               {m.text ? (
                 <Text variant="body">{m.text}</Text>
               ) : (
                 <View style={styles.linha}>
-                  <Feather name="paperclip" size={13} color={palette.textMuted} />
+                  <Icone name="paperclip" size={13} color={palette.textMuted} />
                   <Text variant="body" color={palette.textMuted}>
                     {m.attachment?.name ?? 'Anexo'}
                   </Text>

@@ -5,7 +5,7 @@ import { useRolagemDaBarra } from '../lib/barraRolagem';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { aoMudarClima, climaDoAparelho, lerClima } from '../lib/clima';
 import { callRpc, Clima, Habito, Notado, PainelHoje, Plano, Revisao, Tarefa } from '../lib/rpc';
@@ -196,7 +196,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         {/* 13/12: PC fora não é erro vermelho — o Hoje mora no PC e volta com ele. */}
         {erro && !painel && !listaPlanos?.length && (
           <View style={{ alignItems: 'center', gap: 8, marginTop: 48, paddingHorizontal: 24 }}>
-            <Feather name="sun" size={22} color={palette.textMuted} />
+            <Icone name="sun" size={22} color={palette.textMuted} />
             <Text variant="label">O Hoje mora no PC</Text>
             <Text variant="caption" color={palette.textMuted} style={{ textAlign: 'center' }}>
               Ainda não há uma cópia do Hoje neste celular. Ela fica guardada na primeira vez que o PC responder; depois o Hoje abre mesmo sem internet.
@@ -232,7 +232,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
               <Animated.View key={n.id} layout={LinearTransition} entering={FadeIn} exiting={FadeOut}
                 style={[styles.notado, { borderColor: palette.border, backgroundColor: palette.surface, borderRadius: tokens.radii.lg }]}>
                 <View style={[styles.icone, { backgroundColor: palette.primarySoft }]}>
-                  <Feather name={iconeDoNotado(n.tipo)} size={16} color={palette.primary} />
+                  <Icone name={iconeDoNotado(n.tipo)} size={16} color={palette.primary} />
                 </View>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text variant="label" numberOfLines={1}>{n.titulo}</Text>
@@ -244,7 +244,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                   )}
                 </View>
                 <Pressable onPress={() => void dispensar(n)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dispensar">
-                  <Feather name="x" size={16} color={palette.textMuted} />
+                  <Icone name="x" size={16} color={palette.textMuted} />
                 </Pressable>
               </Animated.View>
             ))}
@@ -260,7 +260,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
             )}
             {painel.timers.map((t) => (
               <View key={t.id} style={styles.linha}>
-                <Feather name="clock" size={15} color={palette.primary} />
+                <Icone name="clock" size={15} color={palette.primary} />
                 <Text variant="body">{t.nome} · termina {new Date(t.fimEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
               </View>
             ))}
@@ -281,7 +281,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                 <Animated.View key={i.id} layout={LinearTransition} style={styles.tarefa}>
                   <Pressable onPress={() => void marcarEtec(planoEtec.id, i.id, !i.feito)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: i.feito }} accessibilityLabel={i.titulo}
                     style={[styles.check, { borderColor: i.feito ? palette.primary : atras ? palette.error : palette.textMuted, backgroundColor: i.feito ? palette.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }]}>
-                    {i.feito && <Feather name="check" size={14} color={palette.onPrimary} />}
+                    {i.feito && <Icone name="check" size={14} color={palette.onPrimary} />}
                   </Pressable>
                   <View style={{ flex: 1 }}>
                     <Text variant="body" color={i.feito ? palette.textMuted : palette.text} style={i.feito ? { textDecorationLine: 'line-through' } : undefined}>{i.titulo}</Text>
@@ -295,7 +295,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
               <Animated.View key={b.id} layout={LinearTransition} style={styles.tarefa}>
                 <Pressable onPress={() => void marcarBloco(b.id, !b.feito)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: b.feito }} accessibilityLabel={b.titulo}
                   style={[styles.check, { borderColor: b.feito ? palette.primary : palette.textMuted, backgroundColor: b.feito ? palette.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }]}>
-                  {b.feito && <Feather name="check" size={14} color={palette.onPrimary} />}
+                  {b.feito && <Icone name="check" size={14} color={palette.onPrimary} />}
                 </Pressable>
                 <Pressable onPress={() => onAbrirEstudo?.()} style={{ flex: 1 }} accessibilityRole="button" accessibilityHint="Abre a aba Estudo">
                   <Text variant="body" color={b.feito ? palette.textMuted : palette.text} style={b.feito ? { textDecorationLine: 'line-through' } : undefined}>{b.titulo}</Text>
@@ -380,10 +380,10 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
     </View>
   );
 
-  function Rodape({ icone, rotulo, onPress }: { icone: keyof typeof Feather.glyphMap; rotulo: string; onPress: () => void }) {
+  function Rodape({ icone, rotulo, onPress }: { icone: NomeDeIcone; rotulo: string; onPress: () => void }) {
     return (
       <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" style={[styles.rodape, { borderColor: palette.border }]}>
-        <Feather name={icone} size={14} color={palette.textMuted} />
+        <Icone name={icone} size={14} color={palette.textMuted} />
         <Text variant="caption" color={palette.textMuted}>{rotulo}</Text>
       </Pressable>
     );

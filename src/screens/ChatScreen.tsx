@@ -28,7 +28,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { MotivoParada, resumoRodada } from '../lib/vozDiag';
 import { useAudioRecorder, RecordingPresets, getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { AuthError, pedidoDaTela, sendCommand } from '../lib/api';
 import { TimeoutError } from '../lib/http';
@@ -1404,7 +1404,7 @@ export default function ChatScreen({
         <View style={styles.continuarPc} pointerEvents="box-none">
           <Pressable onPress={() => { haptica.leve(); onSessionChange(doPc.id); }} accessibilityRole="button" accessibilityLabel={`Continuar do PC: ${doPc.title}`}
             style={({ pressed }) => [styles.sugestao, vidroBotao, { borderRadius: tokens.radii.full, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 }]}>
-            <Feather name="monitor" size={14} color={palette.primary} />
+            <Icone name="monitor" size={14} color={palette.primary} />
             <Text variant="caption" color={palette.text} numberOfLines={1} style={{ maxWidth: 240 }}>Continuar do PC: {doPc.title}</Text>
           </Pressable>
         </View>
@@ -1414,7 +1414,7 @@ export default function ChatScreen({
           title="ELYSIUM-M"
           right={
             <Pressable accessibilityLabel="Histórico" accessibilityRole="button" onPress={onOpenConversations} hitSlop={8}>
-              <Feather name="clock" size={22} color={palette.textMuted} />
+              <Icone name="clock" size={22} color={palette.textMuted} />
             </Pressable>
           }
         />
@@ -1502,7 +1502,7 @@ export default function ChatScreen({
               <Pressable onLongPress={() => acoesDaBolha(item)} delayLongPress={350}>
                 {item.from === 'reply' ? <Markdown texto={item.text} cor={color} /> : item.voz && item.text !== '🎤 (áudio)' ? (
                   <View style={styles.falada}>
-                    <Feather name="mic" size={12} color={palette.textMuted} style={{ marginTop: 5 }} />
+                    <Icone name="mic" size={12} color={palette.textMuted} style={{ marginTop: 5 }} />
                     <View style={{ flexShrink: 1 }}><TextoComLinks texto={item.text} cor={color} /></View>
                   </View>
                 ) : <TextoComLinks texto={item.text} cor={color} />}
@@ -1547,7 +1547,7 @@ export default function ChatScreen({
             {item.from === 'reply' && item.desfazer && !sending && messages[messages.length - 1]?.id === item.id ? (
               <Pressable onPress={() => { haptica.leve(); void handleSend('desfaz'); }} accessibilityRole="button" accessibilityLabel={`Desfazer: ${item.desfazer.rotulo}`} hitSlop={6}
                 style={({ pressed }) => [styles.verTela, { borderColor: palette.border, borderStyle: 'solid', opacity: pressed ? 0.7 : 1 }]}>
-                <Feather name="corner-up-left" size={12} color={palette.textMuted} />
+                <Icone name="corner-up-left" size={12} color={palette.textMuted} />
                 <Text variant="caption" color={palette.textMuted}>Desfazer</Text>
               </Pressable>
             ) : null}
@@ -1557,7 +1557,7 @@ export default function ChatScreen({
               return destino ? (
                 <Pressable onPress={() => { haptica.leve(); irPara(destino.tela); }} accessibilityRole="button" accessibilityLabel={`Abrir ${destino.rotulo}`} hitSlop={6}
                   style={({ pressed }) => [styles.verTela, { borderColor: palette.border, borderStyle: 'solid', opacity: pressed ? 0.7 : 1 }]}>
-                  <Feather name="arrow-up-right" size={12} color={palette.textMuted} />
+                  <Icone name="arrow-up-right" size={12} color={palette.textMuted} />
                   <Text variant="caption" color={palette.textMuted}>Abrir {destino.rotulo}</Text>
                 </Pressable>
               ) : null;
@@ -1573,7 +1573,7 @@ export default function ChatScreen({
                 ] as const).filter((a) => a[3]).map(([icone, rotulo, acao]) => (
                   <Pressable key={icone} onPress={() => { haptica.leve(); acao(); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={rotulo}
                     style={({ pressed }) => [styles.acaoResposta, pressed && { opacity: 0.5 }]}>
-                    <Feather name={icone} size={15} color={palette.textMuted} />
+                    <Icone name={icone} size={15} color={palette.textMuted} />
                   </Pressable>
                 ))}
               </View>
@@ -1625,7 +1625,7 @@ export default function ChatScreen({
               <Text variant="caption" color={palette.text}>{modo.icone}  Modo {modo.nome}</Text>
             </Pressable>
             <Pressable onPress={() => escolherModo(null)} hitSlop={10} accessibilityLabel="Sair do modo">
-              <Feather name="x" size={14} color={palette.textMuted} />
+              <Icone name="x" size={14} color={palette.textMuted} />
             </Pressable>
           </View>
         </View>
@@ -1633,21 +1633,21 @@ export default function ChatScreen({
 
       {aoVivo && (
         <View style={[styles.faixaVoz, { backgroundColor: palette.primarySoft, borderColor: palette.glassBorder }]}>
-          <Feather name={aoVivo === 'falando' ? 'volume-2' : aoVivo === 'conectando' || aoVivo === 'retomando' ? 'loader' : aoVivo === 'pausado' ? 'pause' : aoVivoMudo ? 'mic-off' : 'mic'} size={15} color={palette.primary} />
+          <Icone name={aoVivo === 'falando' ? 'volume-2' : aoVivo === 'conectando' || aoVivo === 'retomando' ? 'loader' : aoVivo === 'pausado' ? 'pause' : aoVivoMudo ? 'mic-off' : 'mic'} size={15} color={palette.primary} />
           <Text variant="caption" color={palette.primary} style={{ flex: 1 }}>
             {aoVivo === 'conectando' ? 'Ligando o ao vivo…' : aoVivo === 'retomando' ? 'Reconectando…' : aoVivo === 'pausado' ? 'Ao vivo pausado'
               : aoVivoFazendo ? `No PC: ${aoVivoFazendo.replace(/_/g, ' ')}…` : aoVivoMudo ? 'Ao vivo · microfone mudo' : aoVivo === 'falando' ? 'Ao vivo · pode falar por cima' : 'Ao vivo · pode falar'}
           </Text>
           <Pressable onPress={silenciarAoVivo} hitSlop={10} accessibilityLabel={aoVivoMudo ? 'Ativar o microfone' : 'Silenciar o microfone'}>
-            <Feather name={aoVivoMudo ? 'mic' : 'mic-off'} size={16} color={palette.primary} />
+            <Icone name={aoVivoMudo ? 'mic' : 'mic-off'} size={16} color={palette.primary} />
           </Pressable>
           {controleAoVivoRef.current?.pausar && (
             <Pressable onPress={pausarAoVivo} hitSlop={10} accessibilityLabel={aoVivo === 'pausado' ? 'Continuar' : 'Pausar'}>
-              <Feather name={aoVivo === 'pausado' ? 'play' : 'pause'} size={16} color={palette.primary} />
+              <Icone name={aoVivo === 'pausado' ? 'play' : 'pause'} size={16} color={palette.primary} />
             </Pressable>
           )}
           <Pressable onPress={desligarAoVivo} hitSlop={10} accessibilityLabel="Sair do ao vivo">
-            <Feather name="x" size={16} color={palette.primary} />
+            <Icone name="x" size={16} color={palette.primary} />
           </Pressable>
         </View>
       )}
@@ -1659,7 +1659,7 @@ export default function ChatScreen({
             style={[styles.chipModo, vidroBotao, { borderColor: palette.glassBorder, borderRadius: tokens.radii.full }]}
             accessibilityLabel={`Ely: ${ROTULO_MODO[modoEly]}. Toque para trocar`}>
             <FundoVidro />
-            <Feather name={modoEly === 'pc' ? 'monitor' : 'smartphone'} size={13} color={palette.textMuted} />
+            <Icone name={modoEly === 'pc' ? 'monitor' : 'smartphone'} size={13} color={palette.textMuted} />
             <Text variant="caption" color={palette.textMuted}>
               {modoEly === 'celular' ? 'Só no celular' : modoEly === 'pc' ? 'Só pelo PC' : 'PC fora · respondo daqui'}
             </Text>
@@ -1669,12 +1669,12 @@ export default function ChatScreen({
 
       {faseVoz && faixas.includes('voz') && (
         <View style={[styles.faixaVoz, { backgroundColor: palette.primarySoft, borderColor: palette.glassBorder }]}>
-          <Feather name={faseVoz === 'pensando' ? 'loader' : 'mic'} size={15} color={palette.primary} />
+          <Icone name={faseVoz === 'pensando' ? 'loader' : 'mic'} size={15} color={palette.primary} />
           <Text variant="caption" color={palette.primary} style={{ flex: 1 }}>
             {faseVoz === 'pensando' ? 'Pensando…' : live ? 'Pode falar. "Tchau" sai.' : 'Pode falar o pedido.'}
           </Text>
           <Pressable onPress={cancelarTurno} hitSlop={10} accessibilityLabel={live ? 'Sair do modo live' : 'Cancelar pedido por voz'}>
-            <Feather name="x" size={16} color={palette.primary} />
+            <Icone name="x" size={16} color={palette.primary} />
           </Pressable>
         </View>
       )}
@@ -1690,7 +1690,7 @@ export default function ChatScreen({
             <Pressable key={o.rotulo} disabled={o.off} accessibilityLabel={o.rotulo}
               onPress={() => { haptica.leve(); setMaisAberto(false); o.acao(); }}
               style={[styles.itemMais, { borderColor: palette.glassBorder, borderRadius: tokens.radii.lg, backgroundColor: palette.primarySoft, opacity: o.off ? 0.4 : 1 }]}>
-              <Feather name={o.icone} size={18} color={palette.primary} />
+              <Icone name={o.icone} size={18} color={palette.primary} />
               <Text variant="caption" color={palette.primary}>{o.rotulo}</Text>
             </Pressable>
           ))}
@@ -1720,7 +1720,7 @@ export default function ChatScreen({
           larguraDireita={102}
           esquerda={(
             <GlassCircle size={40} ativo={maisAberto} onPress={() => { haptica.leve(); setMaisAberto(v => !v); }} accessibilityLabel="Mais opções">
-              <Feather name={maisAberto ? 'x' : 'plus'} size={20} color={basicoUi ? palette.text : palette.primary} />
+              <Icone name={maisAberto ? 'x' : 'plus'} size={20} color={basicoUi ? palette.text : palette.primary} />
             </GlassCircle>
           )}
           direita={(
@@ -1734,7 +1734,7 @@ export default function ChatScreen({
                 disabled={sending || (micStatus !== 'ready' && micStatus !== 'pedir') || faseVoz !== null}
                 accessibilityLabel={micStatus === 'pedir' ? 'Permitir o microfone' : 'Segure para falar'}
               >
-                <Feather
+                <Icone
                   name="mic"
                   size={20}
                   color={recording ? palette.error : micStatus !== 'ready' ? palette.textMuted : basicoUi ? palette.text : palette.primary}
@@ -1742,12 +1742,12 @@ export default function ChatScreen({
               </GlassCircle>
               {sending ? (
                 <GlassCircle size={40} ativo onPress={pararResposta} accessibilityLabel="Parar a resposta">
-                  <Feather name="square" size={17} color={palette.error} />
+                  <Icone name="square" size={17} color={palette.error} />
                 </GlassCircle>
               ) : draft.trim() ? (
                 <GlassCircle size={40} ativo={!basicoUi} onPress={() => handleSend()} accessibilityLabel="Enviar"
                   style={basicoUi ? { backgroundColor: palette.botaoForte, borderColor: palette.botaoForte } : undefined}>
-                  <Feather name="arrow-up" size={20} color={basicoUi ? palette.onBotaoForte : palette.primary} />
+                  <Icone name="arrow-up" size={20} color={basicoUi ? palette.onBotaoForte : palette.primary} />
                 </GlassCircle>
               ) : (
                 // Fase 22: o LIVE é um botão — aceso (com anel) enquanto a conversa contínua está ligada.
@@ -1755,7 +1755,7 @@ export default function ChatScreen({
                   <GlassCircle size={40} ativo={live && !basicoUi} pulsando={live} onPress={alternarLive}
                     style={basicoUi ? { backgroundColor: palette.botaoForte, borderColor: palette.botaoForte } : undefined}
                     disabled={micStatus !== 'ready'} accessibilityLabel={live ? 'Sair do modo live' : 'Modo live: conversa contínua'}>
-                    <Feather name="activity" size={19} color={basicoUi ? palette.onBotaoForte : live ? palette.primary : palette.textMuted} />
+                    <Icone name="activity" size={19} color={basicoUi ? palette.onBotaoForte : live ? palette.primary : palette.textMuted} />
                   </GlassCircle>
                 </View>
               )}

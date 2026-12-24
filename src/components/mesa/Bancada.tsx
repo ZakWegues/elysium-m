@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, ToastAndroid, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import { comAlfa, useTheme } from '../../theme';
 import { Text } from '../ui';
 import { haptica } from '../../lib/haptica';
@@ -27,7 +27,7 @@ export function Bancada({ pairing, aba, setAba, aoErro, atalhos, aoNovoAtalho, e
   direita?: ReactNode;
 }) {
   const { palette, tokens } = useTheme();
-  const abas: { id: AbaBancada; rotulo: string; icone: keyof typeof Feather.glyphMap }[] = [
+  const abas: { id: AbaBancada; rotulo: string; icone: NomeDeIcone }[] = [
     { id: 'atalhos', rotulo: 'Atalhos', icone: 'grid' },
     { id: 'mouse', rotulo: 'Mouse', icone: 'mouse-pointer' },
     { id: 'teclado', rotulo: 'Teclado', icone: 'type' },
@@ -42,7 +42,7 @@ export function Bancada({ pairing, aba, setAba, aoErro, atalhos, aoNovoAtalho, e
             return (
               <Pressable key={a.id} onPress={() => { void haptica.tique(); setAba(a.id); }} accessibilityRole="tab" accessibilityLabel={a.rotulo} accessibilityState={{ selected: sel }}
                 style={[styles.aba, { flex: 1, borderRadius: tokens.radii.full, backgroundColor: sel ? palette.primarySoft : 'transparent' }]}>
-                <Feather name={a.icone} size={14} color={sel ? palette.primary : palette.textMuted} />
+                <Icone name={a.icone} size={14} color={sel ? palette.primary : palette.textMuted} aceso={!!sel} />
                 {!estreito ? <Text variant="caption" numberOfLines={1} color={sel ? palette.primary : palette.textMuted}>{a.rotulo}</Text> : null}
               </Pressable>
             );
@@ -51,7 +51,7 @@ export function Bancada({ pairing, aba, setAba, aoErro, atalhos, aoNovoAtalho, e
         {aba === 'atalhos' ? (
           <Pressable onPress={() => { void haptica.leve(); aoNovoAtalho(); }} accessibilityRole="button" accessibilityLabel="Novo atalho" hitSlop={6}
             style={[styles.novo, { backgroundColor: comAlfa(palette.text, 0.05) }]}>
-            <Feather name="plus" size={16} color={palette.textMuted} />
+            <Icone name="plus" size={16} color={palette.textMuted} />
           </Pressable>
         ) : null}
         {direita}
@@ -107,15 +107,15 @@ function Mouse({ pairing }: { pairing: Pairing }) {
       </GestureDetector>
       <GestureDetector gesture={roda}>
         <View style={[styles.roda, { backgroundColor: comAlfa(palette.text, 0.03), borderColor: palette.glassBorder, borderRadius: tokens.radii.lg }]} accessible accessibilityLabel="Rolar a página do PC">
-          <Feather name="chevrons-up" size={14} color={palette.textMuted} />
-          <Feather name="chevrons-down" size={14} color={palette.textMuted} />
+          <Icone name="chevrons-up" size={14} color={palette.textMuted} />
+          <Icone name="chevrons-down" size={14} color={palette.textMuted} />
         </View>
       </GestureDetector>
     </View>
   );
 }
 
-const TECLAS: { rotulo: string; icone?: keyof typeof Feather.glyphMap; keys: string[] }[] = [
+const TECLAS: { rotulo: string; icone?: NomeDeIcone; keys: string[] }[] = [
   { rotulo: 'Enter', icone: 'corner-down-left', keys: ['enter'] },
   { rotulo: 'Apagar', icone: 'delete', keys: ['backspace'] },
   { rotulo: 'Esc', keys: ['esc'] },
@@ -148,7 +148,7 @@ function Teclado({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unknown) =
           returnKeyType="send" blurOnSubmit={false}
           style={[styles.campo, { flex: 1, borderColor: palette.glassBorder, borderRadius: tokens.radii.md, color: palette.text }]} />
         <Pressable onPress={mandar} accessibilityLabel="Mandar o texto" style={[styles.enviar, { backgroundColor: palette.primary, borderRadius: tokens.radii.md }]}>
-          <Feather name="send" size={18} color={palette.onPrimary} />
+          <Icone name="send" size={18} color={palette.onPrimary} />
         </Pressable>
       </View>
       <View style={styles.teclas}>
@@ -156,7 +156,7 @@ function Teclado({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unknown) =
           <Pressable key={k.rotulo} accessibilityRole="button" accessibilityLabel={k.rotulo}
             onPress={() => { void haptica.leve(); callRpc(pairing, 'input.combo', { keys: k.keys }).catch(aoErro); }}
             style={({ pressed }) => [styles.tecla, { borderRadius: tokens.radii.sm, backgroundColor: pressed ? palette.primarySoft : comAlfa(palette.text, 0.06) }]}>
-            {k.icone ? <Feather name={k.icone} size={15} color={palette.text} /> : <Text variant="caption">{k.rotulo}</Text>}
+            {k.icone ? <Icone name={k.icone} size={15} color={palette.text} /> : <Text variant="caption">{k.rotulo}</Text>}
           </Pressable>
         ))}
       </View>
@@ -184,8 +184,8 @@ function Janelas({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unknown) =
             <Text variant="body" numberOfLines={1}>{j.titulo}</Text>
             <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{j.processo}{j.minimizada ? ' · minimizada' : ''}</Text>
           </Pressable>
-          <Pressable onPress={() => agir(j, 'minimizar')} hitSlop={6} accessibilityLabel="Minimizar" style={styles.mini}><Feather name="minus" size={16} color={palette.textMuted} /></Pressable>
-          <Pressable onPress={() => agir(j, 'fechar')} hitSlop={6} accessibilityLabel="Fechar a janela" style={styles.mini}><Feather name="x" size={16} color={palette.error} /></Pressable>
+          <Pressable onPress={() => agir(j, 'minimizar')} hitSlop={6} accessibilityLabel="Minimizar" style={styles.mini}><Icone name="minus" size={16} color={palette.textMuted} /></Pressable>
+          <Pressable onPress={() => agir(j, 'fechar')} hitSlop={6} accessibilityLabel="Fechar a janela" style={styles.mini}><Icone name="x" size={16} color={palette.error} /></Pressable>
         </Animated.View>
       ))}
     </ScrollView>
@@ -219,7 +219,7 @@ export function PorNoPc({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unk
       if (destino !== 'ely') setRecentes(await guardarRecente(pedido));
     } catch (e) { aoErro(e); } finally { setOcupado(false); }
   }
-  const destinos: { id: Destino; icone: keyof typeof Feather.glyphMap; dica: string }[] = [
+  const destinos: { id: Destino; icone: NomeDeIcone; dica: string }[] = [
     { id: 'spotify', icone: 'music', dica: 'Música no Spotify do PC' },
     { id: 'youtube', icone: 'youtube', dica: 'Vídeo no YouTube do PC' },
     { id: 'ely', icone: 'message-circle', dica: 'Pedir para a Ely' },
@@ -231,7 +231,7 @@ export function PorNoPc({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unk
         {destinos.map((d) => (
           <Pressable key={d.id} onPress={() => { void haptica.tique(); setDestino(d.id); }} accessibilityLabel={d.dica} accessibilityState={{ selected: destino === d.id }} hitSlop={4}
             style={[styles.destino, { backgroundColor: destino === d.id ? palette.primarySoft : 'transparent' }]}>
-            <Feather name={d.icone} size={16} color={destino === d.id ? palette.primary : palette.textMuted} />
+            <Icone name={d.icone} size={16} color={destino === d.id ? palette.primary : palette.textMuted} aceso={destino === d.id} />
           </Pressable>
         ))}
         <TextInput value={texto} onChangeText={setTexto} onSubmitEditing={() => mandar()} returnKeyType="send"
@@ -240,13 +240,13 @@ export function PorNoPc({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unk
           placeholderTextColor={palette.textMuted} style={[styles.campoTexto, { color: palette.text }]} />
         <Pressable onPress={() => mandar()} disabled={!texto.trim() || ocupado} accessibilityLabel="Mandar" hitSlop={6}
           style={[styles.destino, { backgroundColor: texto.trim() ? palette.primary : 'transparent' }]}>
-          {ocupado ? <ActivityIndicator size="small" color={palette.onPrimary} /> : <Feather name="arrow-up" size={18} color={texto.trim() ? palette.onPrimary : palette.textMuted} />}
+          {ocupado ? <ActivityIndicator size="small" color={palette.onPrimary} /> : <Icone name="arrow-up" size={18} color={texto.trim() ? palette.onPrimary : palette.textMuted} />}
         </Pressable>
       </View>
       {resposta ? (
         <Animated.View entering={FadeIn.duration(180)} style={[styles.flutua, styles.resposta, { borderRadius: tokens.radii.md, backgroundColor: palette.surfaceRaised, borderColor: palette.glassBorder }]}>
           <Text variant="body" style={{ flex: 1 }}>{resposta}</Text>
-          <Pressable onPress={() => setResposta(null)} hitSlop={8} accessibilityLabel="Fechar a resposta"><Feather name="x" size={16} color={palette.textMuted} /></Pressable>
+          <Pressable onPress={() => setResposta(null)} hitSlop={8} accessibilityLabel="Fechar a resposta"><Icone name="x" size={16} color={palette.textMuted} /></Pressable>
         </Animated.View>
       ) : null}
       {focado && !resposta && recentes.length && destino !== 'ely' ? (
@@ -254,7 +254,7 @@ export function PorNoPc({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unk
           {recentes.map((r) => (
             <Pressable key={r} onPress={() => mandar(r)} accessibilityLabel={`Pôr ${r} de novo`}
               style={[styles.recente, { borderRadius: tokens.radii.full, backgroundColor: comAlfa(palette.text, 0.06) }]}>
-              <Feather name="rotate-ccw" size={11} color={palette.textMuted} />
+              <Icone name="rotate-ccw" size={11} color={palette.textMuted} />
               <Text variant="caption" numberOfLines={1} style={{ maxWidth: 160 }}>{r}</Text>
             </Pressable>
           ))}

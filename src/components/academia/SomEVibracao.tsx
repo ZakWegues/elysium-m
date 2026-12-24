@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { reagendarDescanso } from '../../lib/academiaLocal';
 import { mudarSinais, ouvirSom, RITMOS, sentirVibracao, SONS, useSinais, type Sinais } from '../../lib/sinais';
 import { corDaArea, useTheme } from '../../theme';
@@ -19,7 +19,7 @@ export function SomEVibracao() {
         <View style={styles.grade} accessibilityRole="radiogroup">
           {SONS.map((o) => (
             <Toque key={o.id} onPress={() => { mudar({ som: o.id }); ouvirSom(o.id); }} accessibilityRole="radio" accessibilityState={{ selected: s.som === o.id }} accessibilityLabel={o.nome} style={opcao(s.som === o.id)}>
-              <Feather name={o.id === 'nenhum' ? 'volume-x' : 'play'} size={13} color={s.som === o.id ? area.cor : palette.textMuted} />
+              <Icone name={o.id === 'nenhum' ? 'volume-x' : 'play'} size={13} color={s.som === o.id ? area.cor : palette.textMuted} aceso={s.som === o.id} />
               <Text variant="label" numberOfLines={1}>{o.nome}</Text>
             </Toque>
           ))}

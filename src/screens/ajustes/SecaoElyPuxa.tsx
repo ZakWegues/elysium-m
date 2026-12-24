@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../../components/Icone';
 import { GostoDaFala } from '../../components/chat/GostoDaFala';
 import { ListGroup, ListRow, SectionHeader, SegmentedControl, Text, TextField, Toque } from '../../components/ui';
 import { avisar } from '../../lib/aviso';
@@ -59,7 +59,7 @@ export function SecaoElyPuxa({ pairing }: { pairing: Pairing }) {
                 <Toque key={a} onPress={() => assuntos(c.semAssuntos.filter((x) => x !== a))} haptico="tique" accessibilityRole="button" accessibilityLabel={`Liberar ${a}`}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingLeft: 14, paddingRight: 12, borderRadius: 20, backgroundColor: palette.selecao }}>
                   <Text variant="label" color={palette.text}>{a}</Text>
-                  <Feather name="x" size={14} color={palette.textMuted} />
+                  <Icone name="x" size={14} color={palette.textMuted} />
                 </Toque>
               ))}
             </View>

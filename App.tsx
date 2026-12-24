@@ -24,6 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearPairing, idDoPc, loadPairing, resolveActiveEndpoint, savePairing, trocarPc, Pairing } from './src/lib/pairing';
 import { listMessages } from './src/lib/mailbox';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { LugarDosIcones } from './src/components/Icone';
 import { ThemeProvider, useTheme } from './src/theme';
 import { FOLGA_DA_BARRA, TabBar, Screen } from './src/components/TabBar';
 import { AlturaAvisosContext, FolgaDaBarraContext } from './src/lib/folgaBarra';
@@ -753,7 +754,7 @@ function AppInner() {
       <TelaAnimada key={idDoPc(pairing)} chave={screen}>
         {montadas.has('home') && (
           <AbaViva ativa={screen === 'home'}>
-            <HomeScreen
+            <LugarDosIcones.Provider value="inicio"><HomeScreen
               pairing={pairing}
               onNavigate={(s) => { if (s === 'rotinas') setRotinasAbertas(true); else setScreen(s); }}
               onOpenPlayer={() => setPlayerOpen(true)}
@@ -763,10 +764,10 @@ function AppInner() {
               onAcordarPc={() => { if (pairing) void acordarComIlha(pairing).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => {}); }}
               onUnpair={handleUnpair}
               pedidoBusca={pedidoBusca}
-            />
+            /></LugarDosIcones.Provider>
           </AbaViva>
         )}
-        {montadas.has('control') && <AbaViva ativa={screen === 'control'}><ControlScreen pairing={pairing} onUnpair={handleUnpair} pedidoTrackpad={pedidoTrackpad} pedidoPainel={pedidoPainel} /></AbaViva>}
+        {montadas.has('control') && <AbaViva ativa={screen === 'control'}><LugarDosIcones.Provider value="mesa"><ControlScreen pairing={pairing} onUnpair={handleUnpair} pedidoTrackpad={pedidoTrackpad} pedidoPainel={pedidoPainel} /></LugarDosIcones.Provider></AbaViva>}
         {montadas.has('hoje') && <AbaViva ativa={screen === 'hoje'}><HojeScreen pairing={pairing} pedidoTarefas={pedidoTarefas} pedidoPlano={pedidoPlano} onAbrirRotinas={() => setRotinasAbertas(true)} onResponder={(pergunta) => { setFalaDaEly(pergunta); setModoChat('ia'); setScreen('chat'); }} onPedir={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }} onAbrirPlayer={() => setPlayerOpen(true)} onAbrirClima={() => setClimaAberto(true)} onAbrirEstudo={() => setScreen('estudo')} onAbrirAcademia={() => setAcademiaAberta(true)} /></AbaViva>}
         {screen === 'conversations' && (
           <AbaViva ativa>
@@ -851,7 +852,7 @@ function AppInner() {
       {/* Fase 22: no Chat a esfera já mostra a fala — a pílula só aparece nas outras abas. */}
       {screen !== 'chat' && <FalaFlutuante />}
       {/* 24/12: o painel do Lume por cima das abas (o botão mora no topo); no Chat ele só se esconde (desmontar cortaria a resposta). */}
-      {pairing ? <LumeDoApp pairing={pairing} visivel={screen !== 'chat' && !telaMandada && !abrindo} /> : null}
+      {pairing ? <LugarDosIcones.Provider value="lume"><LumeDoApp pairing={pairing} visivel={screen !== 'chat' && !telaMandada && !abrindo} /></LugarDosIcones.Provider> : null}
       <StatusBar style={palette.claro ? "dark" : "light"} />
 
       <SpotifyPlayer pairing={pairing} visible={playerOpen} onClose={() => setPlayerOpen(false)} />

@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { callRpc } from '../lib/rpc';
 import { useModo } from '../lib/modo';
@@ -108,13 +108,13 @@ export default function CameraAsk({
         <View style={[styles.header, { paddingHorizontal: tokens.spacing.lg }]}>
           <Text variant="subheading">{shot ? 'Perguntar sobre a foto' : 'Fotografar'}</Text>
           <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={close} hitSlop={12}>
-            <Feather name="x" size={24} color={palette.textMuted} />
+            <Icone name="x" size={24} color={palette.textMuted} />
           </Pressable>
         </View>
 
         {!permission?.granted ? (
           <View style={styles.center}>
-            <Feather name="camera-off" size={28} color={palette.textMuted} />
+            <Icone name="camera-off" size={28} color={palette.textMuted} />
             <Text variant="body" color={palette.textMuted} style={{ textAlign: 'center' }}>
               Preciso da câmera para fotografar e perguntar.
             </Text>

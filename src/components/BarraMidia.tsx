@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from './Icone';
 import { Pairing } from '../lib/pairing';
 import { callRpc, MediaOperation } from '../lib/rpc';
 import { haptica } from '../lib/haptica';
@@ -13,7 +13,7 @@ type ErrorHandler = (err: unknown, context: string) => void;
 
 // ── Teclas de mídia e volume ──────────────────────────────────────────────────
 
-const TECLAS_MIDIA: { op: MediaOperation; icone: keyof typeof Feather.glyphMap; rotulo: string }[] = [
+const TECLAS_MIDIA: { op: MediaOperation; icone: NomeDeIcone; rotulo: string }[] = [
   { op: 'previous', icone: 'skip-back', rotulo: 'Anterior' },
   { op: 'play', icone: 'play', rotulo: 'Tocar' },
   { op: 'pause', icone: 'pause', rotulo: 'Pausar' },
@@ -66,20 +66,20 @@ export function BarraMidia({ pairing, onError, semCartao }: { pairing: Pairing; 
         <View style={styles.grupoMidia}>
           {TECLAS_MIDIA.map(t => (
             <GlassCircle key={t.op} accessibilityLabel={t.rotulo} size={38} onPress={() => { haptica.leve(); media(t.op); }}>
-              <Feather name={t.icone} size={17} color={palette.primary} />
+              <Icone name={t.icone} size={17} color={palette.primary} />
             </GlassCircle>
           ))}
         </View>
         <View style={[styles.divisor, { backgroundColor: palette.glassBorder }]} />
         <GlassCircle accessibilityLabel="Silenciar" size={38} onPress={() => { haptica.leve(); volume(vol?.mudo ? 'unmute' : 'mute'); }}>
-          <Feather name="volume-x" size={16} color={vol?.mudo ? palette.error : palette.textMuted} />
+          <Icone name="volume-x" size={16} color={vol?.mudo ? palette.error : palette.textMuted} />
         </GlassCircle>
       </View>
       {/* O slider (fase 12) precisa da leitura real do volume; PC antigo sem `volume.get`
           fica com os botões de passo, como antes. */}
       {vol ? (
         <View style={styles.grupoMidia}>
-          <Feather name="volume-1" size={15} color={palette.textMuted} />
+          <Icone name="volume-1" size={15} color={palette.textMuted} />
           <SliderVolume nivel={vol.nivel} mudo={vol.mudo} aoMudar={arrastou} />
           <Text variant="caption" color={vol.mudo ? palette.error : palette.textMuted} style={{ minWidth: 38, textAlign: 'right' }}>
             {vol.mudo ? 'mudo' : `${vol.nivel}%`}
@@ -88,10 +88,10 @@ export function BarraMidia({ pairing, onError, semCartao }: { pairing: Pairing; 
       ) : (
         <View style={[styles.grupoMidia, { justifyContent: 'center' }]}>
           <GlassCircle accessibilityLabel="Abaixar o volume" size={38} onPress={() => { haptica.leve(); volume('down'); }}>
-            <Feather name="volume-1" size={16} color={palette.primary} />
+            <Icone name="volume-1" size={16} color={palette.primary} />
           </GlassCircle>
           <GlassCircle accessibilityLabel="Aumentar o volume" size={38} onPress={() => { haptica.leve(); volume('up'); }}>
-            <Feather name="volume-2" size={16} color={palette.primary} />
+            <Icone name="volume-2" size={16} color={palette.primary} />
           </GlassCircle>
         </View>
       )}

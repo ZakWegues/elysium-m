@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from './Icone';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SvgXml } from 'react-native-svg';
 import { useDesign } from '../lib/designs';
@@ -46,7 +46,7 @@ export const TeclaColorida = React.memo(function TeclaColorida({ icone, rotulo, 
             <View style={{ width: lado, height: lado, borderRadius: lado * 0.3, overflow: basico ? 'hidden' : 'visible', alignItems: 'center', justifyContent: 'center' }}>
               {basico ? <LinearGradient colors={cores} style={StyleSheet.absoluteFill} /> : null}
               {fazendo ? <ActivityIndicator color="#fff" />
-                : feito ? <Animated.View entering={ZoomIn.springify().damping(14)}><Feather name="check" size={miolo * 0.7} color="#fff" /></Animated.View>
+                : feito ? <Animated.View entering={ZoomIn.springify().damping(14)}><Icone name="check" size={miolo * 0.7} color="#fff" /></Animated.View>
                 : <View><SvgXml xml={t.xml} width={miolo} height={miolo} /></View>}
               {cortado && !fazendo && !feito ? <View style={[styles.risco, { width: lado * 1.15 }]} /> : null}
             </View>

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import { useTheme } from '../../theme';
 import { Text } from './Text';
 import { useContagem } from '../../lib/contagem';
@@ -11,7 +11,7 @@ export function MetricBar({
   percent,
   detail,
 }: {
-  icon: React.ComponentProps<typeof Feather>['name'];
+  icon: NomeDeIcone;
   label: string;
   percent: number;
   detail?: string;
@@ -36,7 +36,7 @@ export function MetricBar({
     <View style={{ gap: tokens.spacing.xs }}>
       <View style={styles.headerRow}>
         <View style={styles.labelRow}>
-          <Feather name={icon} size={16} color={palette.textMuted} />
+          <Icone name={icon} size={16} color={palette.textMuted} />
           <Text variant="label">{label}</Text>
         </View>
         <Text variant="label" color={palette.textMuted}>

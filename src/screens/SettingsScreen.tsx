@@ -3,7 +3,7 @@ import * as Application from 'expo-application';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import * as IntentLauncher from 'expo-intent-launcher';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../components/Icone';
 import * as Clipboard from 'expo-clipboard';
 import * as Updates from 'expo-updates';
 import { CartaoIlha } from '../components/hoje/CartaoIlha';
@@ -62,7 +62,7 @@ import { VIDRO_NATIVO } from '../components/vidro/VidroNativo';
  * mora no fim, em vermelho, com confirmação.
  */
 
-const FAMILIA_OPTIONS: { value: FamiliaEscolha; label: string; icon: keyof typeof Feather.glyphMap; nota: string }[] = [
+const FAMILIA_OPTIONS: { value: FamiliaEscolha; label: string; icon: NomeDeIcone; nota: string }[] = [
   { value: 'dark', label: ROTULO_FAMILIA.dark, icon: 'circle', nota: 'Chapado, claro ou escuro' },
   { value: 'glass', label: ROTULO_FAMILIA.glass, icon: 'droplet', nota: 'Vidro sobre orbes coloridas' },
   { value: 'stark', label: ROTULO_FAMILIA.stark, icon: 'cpu', nota: 'HUD escuro' },
@@ -115,7 +115,7 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
         {ids.map((id, i) => {
           const s = SECOES.find((x) => x.id === id)!;
           return (
-            <ListRow key={id} icone={s.icone as keyof typeof Feather.glyphMap} area={s.area ?? undefined} titulo={s.titulo} valor={resumo[id]} acessorio="seta"
+            <ListRow key={id} icone={s.icone as NomeDeIcone} area={s.area ?? undefined} titulo={s.titulo} valor={resumo[id]} acessorio="seta"
               perigo={id === 'perigo'} divisor={i > 0} onPress={() => setSecao(id)} />
           );
         })}
@@ -168,7 +168,7 @@ function Voltar({ titulo, onPress }: { titulo: string; onPress: () => void }) {
   const { palette } = useTheme();
   return (
     <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button" accessibilityHint="Volta aos Ajustes" style={styles.voltar}>
-      <Feather name="chevron-left" size={20} color={palette.primary} />
+      <Icone name="chevron-left" size={20} color={palette.primary} />
       <Text variant="subheading">{titulo}</Text>
     </Pressable>
   );
@@ -518,7 +518,7 @@ function SecaoFundo() {
         ))}
         <Pressable onPress={() => { void daGaleria(); }} accessibilityRole="button"
           style={[styles.swatch, { borderRadius: 16, borderWidth: fundo.tipo === 'imagem' ? 2 : 1, borderColor: fundo.tipo === 'imagem' ? palette.primary : palette.border, backgroundColor: palette.surface }]}>
-          <Feather name="image" size={18} color={palette.textMuted} />
+          <Icone name="image" size={18} color={palette.textMuted} />
           <Text variant="label">{fundo.tipo === 'imagem' ? 'Trocar imagem' : 'Da galeria'}</Text>
         </Pressable>
       </View>
@@ -575,7 +575,7 @@ function SecaoAvisos({ pairing }: { pairing: Pairing }) {
   );
 }
 
-const CATEGORY_LABEL: Record<PushCategory, { rotulo: string; icone: keyof typeof Feather.glyphMap }> = {
+const CATEGORY_LABEL: Record<PushCategory, { rotulo: string; icone: NomeDeIcone }> = {
   reminder: { rotulo: 'Lembretes', icone: 'clock' },
   anomaly: { rotulo: 'Saúde do PC', icone: 'activity' },
   mailbox: { rotulo: 'Caixa de recados', icone: 'inbox' },

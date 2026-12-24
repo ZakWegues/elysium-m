@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, ToastAndroid, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { comAlfa, useTheme } from '../../theme';
 import { Text } from '../ui';
 import { haptica } from '../../lib/haptica';
@@ -151,8 +151,8 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
               <Text variant="subheading">{atalho ? 'Editar atalho' : 'Novo atalho'}</Text>
               {atalho ? (
                 <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <Pressable disabled={posicao <= 0} onPress={() => aoMover(-1)} accessibilityLabel="Mover para trás" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao <= 0 ? 0.3 : 1 }]}><Feather name="chevron-left" size={18} color={palette.text} /></Pressable>
-                  <Pressable disabled={posicao >= total - 1} onPress={() => aoMover(1)} accessibilityLabel="Mover para a frente" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao >= total - 1 ? 0.3 : 1 }]}><Feather name="chevron-right" size={18} color={palette.text} /></Pressable>
+                  <Pressable disabled={posicao <= 0} onPress={() => aoMover(-1)} accessibilityLabel="Mover para trás" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao <= 0 ? 0.3 : 1 }]}><Icone name="chevron-left" size={18} color={palette.text} /></Pressable>
+                  <Pressable disabled={posicao >= total - 1} onPress={() => aoMover(1)} accessibilityLabel="Mover para a frente" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao >= total - 1 ? 0.3 : 1 }]}><Icone name="chevron-right" size={18} color={palette.text} /></Pressable>
                 </View>
               ) : null}
             </View>
@@ -201,14 +201,14 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
             <View style={styles.acoes}>
               {atalho ? (
                 <Pressable onPress={aoApagar} style={[styles.botao, { borderRadius: tokens.radii.md }]} accessibilityRole="button">
-                  <Feather name="trash-2" size={16} color={palette.error} />
+                  <Icone name="trash-2" size={16} color={palette.error} />
                   <Text variant="label" color={palette.error}>Apagar</Text>
                 </Pressable>
               ) : <View />}
               <Pressable disabled={!pronto} accessibilityRole="button"
                 onPress={() => aoSalvar({ id: atalho?.id ?? `m${Date.now().toString(36)}`, tipo, rotulo: rotulo.trim(), valor: valor.trim(), icone })}
                 style={[styles.botao, { borderRadius: tokens.radii.md, backgroundColor: palette.primary, opacity: pronto ? 1 : 0.4 }]}>
-                <Feather name="check" size={16} color={palette.onPrimary} />
+                <Icone name="check" size={16} color={palette.onPrimary} />
                 <Text variant="label" color={palette.onPrimary}>Salvar</Text>
               </Pressable>
             </View>

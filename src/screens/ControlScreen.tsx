@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { falar } from '../lib/falar';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { AuthError } from '../lib/api';
 import {
@@ -294,12 +294,12 @@ function MirrorPanel({ pairing, previa, onError, printando, aoPrint, aoTelaCheia
           <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.55)']} style={styles.descida} />
           <Pressable onPress={aoTrackpad} accessibilityRole="button" accessibilityLabel="Abrir o trackpad com a prévia" hitSlop={6}
             style={({ pressed }) => [styles.expandir, { left: 8, opacity: pressed ? 0.75 : 1 }]}>
-            <Feather name="mouse-pointer" size={13} color="#fff" />
+            <Icone name="mouse-pointer" size={13} color="#fff" />
             <Text variant="caption" color="#fff">Trackpad</Text>
           </Pressable>
           <Pressable onPress={aoTelaCheia} accessibilityRole="button" accessibilityLabel="Prévia em tela cheia" hitSlop={6}
             style={({ pressed }) => [styles.expandir, { right: 8, opacity: pressed ? 0.75 : 1 }]}>
-            <Feather name="maximize-2" size={13} color="#fff" />
+            <Icone name="maximize-2" size={13} color="#fff" />
             <Text variant="caption" color="#fff">Tela cheia</Text>
           </Pressable>
         </View>
@@ -311,7 +311,7 @@ function MirrorPanel({ pairing, previa, onError, printando, aoPrint, aoTelaCheia
           onPress={previa.pausada ? previa.iniciar : previa.pausar}
           style={pilula()}
         >
-          <Feather name={previa.pausada ? 'play' : 'pause'} size={14} color={palette.primary} />
+          <Icone name={previa.pausada ? 'play' : 'pause'} size={14} color={palette.primary} />
           <Text variant="caption" color={palette.primary}>{previa.pausada ? 'Iniciar prévia' : 'Pausar prévia'}</Text>
         </Pressable>
 
@@ -319,7 +319,7 @@ function MirrorPanel({ pairing, previa, onError, printando, aoPrint, aoTelaCheia
           onPress={() => { void haptica.leve(); previa.mudarQualidade(proxima); }}
           style={pilula()}
         >
-          <Feather name="sliders" size={14} color={palette.primary} />
+          <Icone name="sliders" size={14} color={palette.primary} />
           <Text variant="caption" color={palette.primary}>{QUALIDADES[previa.qualidade].rotulo}</Text>
         </Pressable>
 
@@ -330,7 +330,7 @@ function MirrorPanel({ pairing, previa, onError, printando, aoPrint, aoTelaCheia
         >
           {printando
             ? <ActivityIndicator size="small" color={palette.primary} />
-            : <Feather name="camera" size={14} color={palette.primary} />}
+            : <Icone name="camera" size={14} color={palette.primary} />}
           <Text variant="caption" color={palette.primary}>Print</Text>
         </Pressable>
 
@@ -341,7 +341,7 @@ function MirrorPanel({ pairing, previa, onError, printando, aoPrint, aoTelaCheia
         >
           {asking
             ? <ActivityIndicator size="small" color={palette.onPrimary} />
-            : <Feather name="help-circle" size={14} color={palette.onPrimary} />}
+            : <Icone name="help-circle" size={14} color={palette.onPrimary} />}
           <Text variant="caption" color={palette.onPrimary}>Perguntar sobre a tela</Text>
         </Pressable>
 
@@ -364,11 +364,11 @@ function MirrorPanel({ pairing, previa, onError, printando, aoPrint, aoTelaCheia
       {answer && (
         <Card glass style={{ gap: tokens.spacing.xs }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
-            <Feather name="eye" size={14} color={palette.primary} />
+            <Icone name="eye" size={14} color={palette.primary} />
             <Text variant="label" color={palette.primary}>O que ele viu</Text>
             <View style={{ flex: 1 }} />
             <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={() => setAnswer(null)} hitSlop={10}>
-              <Feather name="x" size={16} color={palette.textMuted} />
+              <Icone name="x" size={16} color={palette.textMuted} />
             </Pressable>
           </View>
           <Text variant="body">{answer}</Text>
@@ -402,17 +402,17 @@ function BotaoMesa({ aoAbrir }: { aoAbrir: (origem: Origem | null) => void }) {
         <Text variant="subheading" color={forte} style={{ fontWeight: '700' }}>Modo Mesa</Text>
         <Text variant="caption" color={basico ? palette.textMuted : '#FFFFFFE0'} numberOfLines={1}>Música e atalhos do PC</Text>
       </View>
-      <Feather name="maximize-2" size={18} color={forte} />
+      <Icone name="maximize-2" size={18} color={forte} />
     </Pressable>
   );
 }
 
-function PilulaDaMusica({ icone, texto, onPress }: { icone: keyof typeof Feather.glyphMap; texto: string; onPress: () => void }) {
+function PilulaDaMusica({ icone, texto, onPress }: { icone: NomeDeIcone; texto: string; onPress: () => void }) {
   const { palette } = useTheme(), basico = useDesign('mesa') === 'basico', cor = basico ? palette.text : '#fff';
   return (
     <Pressable onPress={() => { void haptica.leve(); onPress(); }} accessibilityRole="button" accessibilityLabel={texto === 'Spotify' ? 'Abrir o player do Spotify' : 'Músicas para você'}
       style={({ pressed }) => [styles.pilulaMusica, basico && { backgroundColor: palette.primarySoft }, pressed && { opacity: 0.7 }]}>
-      <Feather name={icone} size={16} color={cor} />
+      <Icone name={icone} size={16} color={cor} />
       <Text variant="label" color={cor}>{texto}</Text>
     </Pressable>
   );
@@ -470,7 +470,7 @@ function PainelLembretes({ pairing, onError }: { pairing: Pairing; onError: Erro
             </Text>
           </View>
           <Pressable accessibilityLabel="Cancelar o lembrete" accessibilityRole="button" onPress={() => cancel(r)} hitSlop={10}>
-            <Feather name="x-circle" size={20} color={palette.error} />
+            <Icone name="x-circle" size={20} color={palette.error} />
           </Pressable>
         </View>
       ))}
@@ -596,7 +596,7 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
               <Text variant="caption" color={palette.textMuted}>aprendi em {new Date(f.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} · toque para corrigir</Text>
             </Pressable>
             <Pressable onPress={() => remove(f)} hitSlop={12} accessibilityLabel={`Esquecer: ${f.text}`} style={{ minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
-              <Feather name="x-circle" size={20} color={palette.error} />
+              <Icone name="x-circle" size={20} color={palette.error} />
             </Pressable>
           </View>
         )
@@ -624,7 +624,7 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
           onPress={add}
           style={[styles.sendBtn, { borderRadius: tokens.radii.md, backgroundColor: palette.primary }]}
         >
-          <Feather name="plus" size={18} color={palette.onPrimary} />
+          <Icone name="plus" size={18} color={palette.onPrimary} />
         </Pressable>
       </View>
 
@@ -642,12 +642,12 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
                 </Text>
               </View>
               <Pressable onPress={() => apagarEpisodio(ep)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Apagar da memória: ${ep.resumo}`} style={{ minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
-                <Feather name="x-circle" size={20} color={palette.error} />
+                <Icone name="x-circle" size={20} color={palette.error} />
               </Pressable>
             </View>
           ))}
           <View style={[styles.procRow, { gap: tokens.spacing.sm }]}>
-            <Feather name="eye-off" size={18} color={anonimo ? palette.primary : palette.textMuted} />
+            <Icone name="eye-off" size={18} color={anonimo ? palette.primary : palette.textMuted} aceso={!!anonimo} />
             <View style={{ flex: 1 }}>
               <Text variant="body">Modo anônimo</Text>
               <Text variant="caption" color={palette.textMuted}>
@@ -717,7 +717,7 @@ function PainelMonitor({ pairing }: { pairing: Pairing }) {
   const grupos = agruparProcessos(pesados).slice(0, 5);
   const ALT = 96;
 
-  const blocos: { rotulo: string; valor: string; nota: string; icone: keyof typeof Feather.glyphMap }[] = [
+  const blocos: { rotulo: string; valor: string; nota: string; icone: NomeDeIcone }[] = [
     { rotulo: 'CPU', valor: cpu === null ? '—' : `${Math.round(cpu)}%`, nota: 'processador', icone: 'cpu' },
     { rotulo: 'RAM', valor: ram === null ? '—' : `${Math.round(ram)}%`, nota: ramUsada !== null && ramTotal ? `${String(ramUsada).replace('.', ',')} de ${Math.round(ramTotal)} GB` : 'memória', icone: 'server' },
     { rotulo: 'GPU', valor: gpu === null ? '—' : `${Math.round(gpu)}%`, nota: gpuTemp !== null ? `${Math.round(gpuTemp)} °C` : 'placa de vídeo', icone: 'monitor' },
@@ -737,7 +737,7 @@ function PainelMonitor({ pairing }: { pairing: Pairing }) {
         {blocos.map((b) => (
           <View key={b.rotulo} style={[styles.blocoMonitor, { borderRadius: tokens.radii.md, borderColor: palette.glassBorder, backgroundColor: palette.surface }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Feather name={b.icone} size={12} color={palette.textMuted} />
+              <Icone name={b.icone} size={12} color={palette.textMuted} />
               <Text variant="caption" color={palette.textMuted}>{b.rotulo}</Text>
             </View>
             <Text variant="heading" numberOfLines={1}>{b.valor}</Text>
@@ -778,7 +778,7 @@ function PainelMonitor({ pairing }: { pairing: Pairing }) {
           <Text variant="label" color={palette.textMuted}>Consumindo mais</Text>
           {grupos.map(g => (
             <View key={g.app} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Feather name={g.sistema ? 'shield' : 'box'} size={13} color={g.sistema ? palette.textMuted : palette.primary} />
+              <Icone name={g.sistema ? 'shield' : 'box'} size={13} color={g.sistema ? palette.textMuted : palette.primary} />
               <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>{g.app}</Text>
               <Text variant="caption" color={palette.textMuted}>{Math.round(g.cpu)}% · {tamanhoMB(g.ramMB)}</Text>
             </View>
@@ -851,7 +851,7 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
         </Text>
       </View>
       <Pressable accessibilityLabel="Encerrar o processo" accessibilityRole="button" onPress={() => kill(proc)} hitSlop={10}>
-        <Feather name="x-circle" size={20} color={proc.isSystem ? palette.textMuted : palette.error} />
+        <Icone name="x-circle" size={20} color={proc.isSystem ? palette.textMuted : palette.error} />
       </Pressable>
     </View>
   );
@@ -860,7 +860,7 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
     <View style={{ gap: tokens.spacing.md }}>
       <View style={styles.procRow}>
         <View style={[styles.campoBusca, { borderRadius: tokens.radii.md, borderColor: palette.border, backgroundColor: palette.surface }]}>
-          <Feather name="search" size={15} color={palette.textMuted} />
+          <Icone name="search" size={15} color={palette.textMuted} />
           <TextInput
             value={busca}
             onChangeText={setBusca}
@@ -870,7 +870,7 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
           />
         </View>
         <Pressable accessibilityLabel="Atualizar" accessibilityRole="button" onPress={load} hitSlop={8}>
-          <Feather name="refresh-cw" size={18} color={palette.textMuted} />
+          <Icone name="refresh-cw" size={18} color={palette.textMuted} />
         </Pressable>
       </View>
 
@@ -885,18 +885,18 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
       {agrupar
         ? grupos.map(g => g.partes.length === 1 ? (
           <View key={g.app} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Feather name={g.sistema ? 'shield' : 'box'} size={14} color={g.sistema ? palette.textMuted : palette.primary} />
+            <Icone name={g.sistema ? 'shield' : 'box'} size={14} color={g.sistema ? palette.textMuted : palette.primary} />
             <View style={{ flex: 1 }}>{linhaDoProcesso(g.partes[0])}</View>
           </View>
         ) : (
           <View key={g.app} style={{ gap: 8 }}>
             <Pressable onPress={() => setAberto(a => (a === g.app ? null : g.app))} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Feather name={g.sistema ? 'shield' : 'box'} size={14} color={g.sistema ? palette.textMuted : palette.primary} />
+              <Icone name={g.sistema ? 'shield' : 'box'} size={14} color={g.sistema ? palette.textMuted : palette.primary} />
               <View style={{ flex: 1 }}>
                 <Text variant="body" numberOfLines={1}>{g.app}</Text>
                 <Text variant="caption" color={palette.textMuted}>{g.partes.length} partes · {Math.round(g.cpu)}% CPU · {tamanhoMB(g.ramMB)}</Text>
               </View>
-              <Feather name={aberto === g.app ? 'chevron-up' : 'chevron-down'} size={18} color={palette.textMuted} />
+              <Icone name={aberto === g.app ? 'chevron-up' : 'chevron-down'} size={18} color={palette.textMuted} />
             </Pressable>
             {aberto === g.app && g.partes.map(p => linhaDoProcesso(p, true))}
           </View>
@@ -945,7 +945,7 @@ function PainelJanelas({ pairing, onError }: { pairing: Pairing; onError: ErrorH
       {janelas.map(j => (
         <Card key={j.hwnd} style={{ gap: tokens.spacing.sm, opacity: ocupada === j.hwnd ? 0.5 : 1 }}>
           <View style={styles.procRow}>
-            <Feather name={j.emFoco ? 'eye' : j.minimizada ? 'minus' : 'monitor'} size={16} color={j.emFoco ? palette.primary : palette.textMuted} />
+            <Icone name={j.emFoco ? 'eye' : j.minimizada ? 'minus' : 'monitor'} size={16} color={j.emFoco ? palette.primary : palette.textMuted} aceso={!!j.emFoco} />
             <View style={{ flex: 1 }}>
               <Text variant="body" numberOfLines={1}>{j.titulo}</Text>
               <Text variant="caption" color={palette.textMuted} numberOfLines={1}>
@@ -962,7 +962,7 @@ function PainelJanelas({ pairing, onError }: { pairing: Pairing; onError: ErrorH
             ] as const).map(([op, icone, rotulo]) => (
               <Toque key={op} onPress={() => agir(j, op)} style={{ flex: 1 }}>
                 <View style={[styles.botaoJanela, { borderRadius: tokens.radii.md, backgroundColor: op === 'fechar' ? palette.errorSoft : palette.primarySoft }]}>
-                  <Feather name={icone} size={15} color={op === 'fechar' ? palette.error : palette.primary} />
+                  <Icone name={icone} size={15} color={op === 'fechar' ? palette.error : palette.primary} />
                   <Text variant="caption" color={op === 'fechar' ? palette.error : palette.primary}>{rotulo}</Text>
                 </View>
               </Toque>
@@ -1033,7 +1033,7 @@ function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: 
     );
   }
 
-  const linhas: { id: 'lixeira' | 'temp' | 'downloads'; icone: keyof typeof Feather.glyphMap; nome: string; nota: string; bytes: number }[] = [
+  const linhas: { id: 'lixeira' | 'temp' | 'downloads'; icone: NomeDeIcone; nome: string; nota: string; bytes: number }[] = [
     { id: 'lixeira', icone: 'trash-2', nome: 'Lixeira', nota: 'Some de vez ao esvaziar', bytes: dado.lixeira },
     { id: 'temp', icone: 'rotate-ccw', nome: 'Temporários', nota: 'Só o que tem mais de 2 dias', bytes: dado.temp },
     { id: 'downloads', icone: 'download', nome: 'Downloads', nota: 'Você decide o que sai', bytes: dado.downloads },
@@ -1059,7 +1059,7 @@ function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: 
       <Text variant="label">O que dá para liberar</Text>
       {linhas.map(l => (
         <Card key={l.id} style={[styles.procRow, { opacity: ocupado === l.id ? 0.5 : 1 }]}>
-          <Feather name={l.icone} size={16} color={palette.textMuted} />
+          <Icone name={l.icone} size={16} color={palette.textMuted} />
           <View style={{ flex: 1 }}>
             <Text variant="body">{l.nome}</Text>
             <Text variant="caption" color={palette.textMuted}>{l.nota}</Text>
@@ -1080,7 +1080,7 @@ function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: 
         const base = partes.pop();
         return (
           <Card key={g.nome} style={styles.procRow}>
-            <Feather name="file" size={16} color={palette.textMuted} />
+            <Icone name="file" size={16} color={palette.textMuted} />
             <View style={{ flex: 1 }}>
               <Text variant="body" numberOfLines={1}>{base}</Text>
               <Text variant="caption" color={palette.textMuted} numberOfLines={1}>
@@ -1089,7 +1089,7 @@ function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: 
             </View>
             <Text variant="label">{tamanho(g.bytes)}</Text>
             <Pressable onPress={() => abrir('arquivo', g.nome)} hitSlop={8} accessibilityLabel="Mostrar no PC">
-              <Feather name="external-link" size={16} color={palette.primary} />
+              <Icone name="external-link" size={16} color={palette.primary} />
             </Pressable>
           </Card>
         );
@@ -1209,7 +1209,7 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
     <View style={{ gap: tokens.spacing.md }}>
       <View style={styles.procRow}>
         <View style={[styles.campoBusca, { borderRadius: tokens.radii.md, borderColor: palette.border, backgroundColor: palette.surface }]}>
-          <Feather name="search" size={15} color={palette.textMuted} />
+          <Icone name="search" size={15} color={palette.textMuted} />
           <TextInput
             value={busca}
             onChangeText={setBusca}
@@ -1219,7 +1219,7 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
           />
         </View>
         <Pressable accessibilityLabel="Atualizar a lista" accessibilityRole="button" onPress={() => load(true)} hitSlop={8}>
-          <Feather name="refresh-cw" size={18} color={palette.textMuted} />
+          <Icone name="refresh-cw" size={18} color={palette.textMuted} />
         </Pressable>
       </View>
 
@@ -1244,7 +1244,7 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
                     ? <ActivityIndicator size="small" color={palette.primary} />
                     : (
                       <Pressable accessibilityLabel={`Fechar ${a.app.nome}`} accessibilityRole="button" onPress={() => fechar(a)} hitSlop={8}>
-                        <Feather name="x" size={14} color={palette.error} />
+                        <Icone name="x" size={14} color={palette.error} />
                       </Pressable>
                     )}
                 </View>
@@ -1264,7 +1264,7 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
           <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>{i.nome}</Text>
           {ocupado === i.nome
             ? <ActivityIndicator size="small" color={palette.primary} />
-            : <Feather name="arrow-up-right" size={16} color={palette.textMuted} />}
+            : <Icone name="arrow-up-right" size={16} color={palette.textMuted} />}
         </Pressable>
       ))}
     </View>
@@ -1273,7 +1273,7 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
 
 // ── Energia ───────────────────────────────────────────────────────────────────
 
-const POWER_BUTTONS: { op: PowerOperation; label: string; icon: keyof typeof Feather.glyphMap; warn: string }[] = [
+const POWER_BUTTONS: { op: PowerOperation; label: string; icon: NomeDeIcone; warn: string }[] = [
   { op: 'lock', label: 'Bloquear', icon: 'lock', warn: 'A tela do PC será bloqueada.' },
   { op: 'sleep', label: 'Suspender', icon: 'moon', warn: 'O PC vai suspender.' },
   { op: 'restart', label: 'Reiniciar', icon: 'rotate-cw', warn: 'O PC reinicia em 30 segundos. Trabalho não salvo se perde.' },
@@ -1323,7 +1323,7 @@ function PainelEnergia({ pairing, onError }: { pairing: Pairing; onError: ErrorH
               onPress={() => power(b.op, b.label, b.warn)}
               style={[styles.powerTile, { borderRadius: tokens.radii.md, backgroundColor: perigo ? palette.errorSoft : palette.primarySoft }]}
             >
-              <Feather name={b.icon} size={22} color={perigo ? palette.error : palette.primary} />
+              <Icone name={b.icon} size={22} color={perigo ? palette.error : palette.primary} />
               <Text variant="label" color={perigo ? palette.error : palette.primary}>
                 {b.label}
               </Text>
@@ -1416,11 +1416,11 @@ function Dica({ texto }: { texto: string }) {
  * Estado vazio com ícone, no lugar de uma linha cinza perdida: uma lista vazia ainda
  * precisa parecer uma tela terminada, não uma tela que falhou em carregar.
  */
-function Vazio({ icone, texto }: { icone: keyof typeof Feather.glyphMap; texto: string }) {
+function Vazio({ icone, texto }: { icone: NomeDeIcone; texto: string }) {
   const { palette, tokens } = useTheme();
   return (
     <View style={[styles.vazio, { paddingVertical: tokens.spacing.xl }]}>
-      <Feather name={icone} size={26} color={palette.textMuted} />
+      <Icone name={icone} size={26} color={palette.textMuted} />
       <Text variant="caption" color={palette.textMuted}>{texto}</Text>
     </View>
   );

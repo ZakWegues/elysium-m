@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FalaDaEly } from '../lib/iniciativas';
 import { BackHandler, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, ReduceMotion } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { getActiveSessionId, setActiveSessionId } from '../lib/mailboxStore';
 import { MOV } from '../lib/motion';
@@ -138,7 +138,7 @@ export default function ChatHub({
             size={40}
             onPress={() => (modo === 'ia' ? onOpenConversations() : setHistoricoPcAberto(true))}
           >
-            <Feather name="clock" size={17} color={palette.textMuted} />
+            <Icone name="clock" size={17} color={palette.textMuted} />
           </GlassCircle>
         }
         center={<SwitchModo modo={modo} onTroca={setModo} temNovidade={(naoLidos ?? 0) > 0} novidadeIa={respondeuFora} />}
@@ -251,7 +251,7 @@ function SwitchModo({
           accessibilityState={{ selected: modo === m }}
           accessibilityLabel={m === 'ia' ? `Conversar com a IA${novidadeIa && modo !== 'ia' ? ', resposta nova' : ''}` : `Recados do PC${temNovidade && modo !== 'pc' ? ', com novidade' : ''}`}
         >
-          <Feather
+          <Icone
             name={m === 'ia' ? 'cpu' : 'monitor'}
             size={13}
             color={modo === m ? palette.primary : palette.textMuted}

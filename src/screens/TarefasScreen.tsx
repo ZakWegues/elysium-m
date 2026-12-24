@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, BackHandler, Pressable, ScrollView, SectionLi
 import Animated, { FadeIn, FadeOut, LinearTransition, SlideInRight, SlideOutRight } from 'react-native-reanimated';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { mudarHoje, sincronizarHoje, useHoje } from '../lib/hojeOffline';
 import { callRpc, Tarefa } from '../lib/rpc';
@@ -28,7 +28,7 @@ import { useAbaAtiva } from '../components/AbaViva';
  */
 
 type Filtro = 'abertas' | 'feitas' | 'todas';
-const ADIAMENTOS: { k: '1h' | 'hoje16' | 'amanha' | 'semana'; t: string; icone: keyof typeof Feather.glyphMap }[] = [
+const ADIAMENTOS: { k: '1h' | 'hoje16' | 'amanha' | 'semana'; t: string; icone: NomeDeIcone }[] = [
   { k: '1h', t: 'Daqui a 1 hora', icone: 'clock' },
   { k: 'hoje16', t: 'Hoje às 16h', icone: 'sun' },
   { k: 'amanha', t: 'Amanhã', icone: 'sunrise' },
@@ -153,7 +153,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
     <Animated.View entering={SlideInRight.duration(220)} exiting={SlideOutRight.duration(180)} style={[StyleSheet.absoluteFill, styles.camada, { backgroundColor: palette.background }]}>
       <View style={[styles.topo, { paddingTop: insets.top + 8, borderBottomColor: palette.border }]}>
         <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Voltar" style={styles.icone}>
-          <Feather name="arrow-left" size={22} color={palette.text} />
+          <Icone name="arrow-left" size={22} color={palette.text} />
         </Pressable>
         <Text variant="heading" style={{ flex: 1 }}>Tarefas</Text>
       </View>
@@ -173,7 +173,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
           );
         })}
         <View style={[styles.busca, { borderColor: palette.border, borderRadius: tokens.radii.md }]}>
-          <Feather name="search" size={14} color={palette.textMuted} />
+          <Icone name="search" size={14} color={palette.textMuted} />
           <TextInput value={busca} onChangeText={setBusca} placeholder="Buscar" placeholderTextColor={palette.textMuted} style={{ flex: 1, color: palette.text, paddingVertical: 6, fontSize: 14 }} />
         </View>
       </View>
@@ -203,7 +203,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
               <Text variant="label" color={section.chave === 'atrasadas' ? palette.error : palette.textMuted} style={{ letterSpacing: 1.4, flex: 1 }}>{section.titulo} · {section.data.length}</Text>
               {section.chave === 'atrasadas' && (
                 <Pressable onPress={reagendarAtrasadas} hitSlop={13} accessibilityRole="button" style={styles.linha}>
-                  <Feather name="calendar" size={13} color={palette.primary} />
+                  <Icone name="calendar" size={13} color={palette.primary} />
                   <Text variant="label" color={palette.primary}>Reagendar</Text>
                 </Pressable>
               )}
@@ -244,7 +244,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
             <Text variant="caption" color={palette.textMuted} numberOfLines={2}>{adiando.texto}</Text>
             {ADIAMENTOS.map(a => (
               <Pressable key={a.k} onPress={() => void adiar(adiando, a.k)} accessibilityRole="button" style={[styles.linha, { minHeight: 52 }]}>
-                <Feather name={a.icone} size={18} color={palette.primary} />
+                <Icone name={a.icone} size={18} color={palette.primary} />
                 <Text variant="body">{a.t}</Text>
               </Pressable>
             ))}
@@ -286,18 +286,18 @@ function LinhaTarefa({ t, aoTocarCirculo, aoEditar, aoConcluirRapido, aoAdiar, a
       enabled={!t.feita}
       renderLeftActions={() => (
         <View style={[styles.acaoEsq, { backgroundColor: palette.primary }]}>
-          <Feather name="check" size={20} color={palette.background} />
+          <Icone name="check" size={20} color={palette.background} />
           <Text variant="label" color={palette.background}>Concluir</Text>
         </View>
       )}
       renderRightActions={() => (
         <View style={styles.acoesDir}>
           <Pressable onPress={() => { fechar(); aoAdiar(); }} accessibilityLabel="Adiar" style={[styles.acaoDir, { backgroundColor: palette.accent }]}>
-            <Feather name="clock" size={18} color={palette.background} />
+            <Icone name="clock" size={18} color={palette.background} />
             <Text variant="caption" color={palette.background}>Adiar</Text>
           </Pressable>
           <Pressable onPress={() => { fechar(); aoApagar(); }} accessibilityLabel="Apagar" style={[styles.acaoDir, { backgroundColor: palette.error }]}>
-            <Feather name="trash-2" size={18} color={palette.background} />
+            <Icone name="trash-2" size={18} color={palette.background} />
             <Text variant="caption" color={palette.background}>Apagar</Text>
           </Pressable>
         </View>
@@ -312,7 +312,7 @@ function LinhaTarefa({ t, aoTocarCirculo, aoEditar, aoConcluirRapido, aoAdiar, a
       <View style={[styles.item, { backgroundColor: palette.background, borderBottomColor: palette.border }]}>
         <Pressable onPress={aoTocarCirculo} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: t.feita }} accessibilityLabel={t.feita ? `Reabrir ${t.texto}` : `Concluir ${t.texto}`}
           style={[styles.check, { borderColor: t.prioridade === 'alta' ? palette.accent : palette.primary, backgroundColor: t.feita ? palette.primary : 'transparent' }]}>
-          {t.feita && <Feather name="check" size={15} color={palette.background} />}
+          {t.feita && <Icone name="check" size={15} color={palette.background} />}
         </Pressable>
         <Pressable onPress={aoEditar} accessibilityRole="button" accessibilityHint="Toque para editar; deslize para concluir, adiar ou apagar" style={{ flex: 1, gap: 2, paddingVertical: 2, minHeight: 44, justifyContent: 'center' }}>
           <View style={styles.tituloDaLinha}>
@@ -321,7 +321,7 @@ function LinhaTarefa({ t, aoTocarCirculo, aoEditar, aoConcluirRapido, aoAdiar, a
           </View>
           {detalhe ? (
             <View style={styles.tituloDaLinha}>
-              {t.repete ? <Feather name="repeat" size={12} color={late ? palette.error : palette.textMuted} /> : null}
+              {t.repete ? <Icone name="repeat" size={12} color={late ? palette.error : palette.textMuted} /> : null}
               <Text variant="caption" color={late ? palette.error : palette.textMuted} numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ flex: 1 }}>{detalhe}</Text>
             </View>
           ) : null}
@@ -380,12 +380,12 @@ function QuickAdd({ pairing, aoCriar, aoAbrir }: { pairing: Pairing; aoCriar: (d
           style={[styles.campo, { flex: 1, borderColor: palette.border, color: palette.text, borderRadius: tokens.radii.md }]}
         />
         <Pressable onPress={() => { if (texto.trim()) void criar(); else { haptica.leve(); aoAbrir(); } }} disabled={enviando} accessibilityRole="button" accessibilityLabel={texto.trim() ? 'Adicionar tarefa' : 'Nova tarefa com dia e hora'} style={[styles.redondo, { backgroundColor: palette.primary, opacity: enviando ? 0.6 : 1 }]}>
-          {enviando ? <ActivityIndicator size="small" color={palette.background} /> : <Feather name="plus" size={20} color={palette.background} />}
+          {enviando ? <ActivityIndicator size="small" color={palette.background} /> : <Icone name="plus" size={20} color={palette.background} />}
         </Pressable>
       </View>
       {previa && (
         <Animated.View entering={FadeIn.duration(160)} style={styles.linha}>
-          <Feather name={previa.passou ? 'alert-triangle' : 'calendar'} size={13} color={previa.passou ? palette.error : palette.accent} />
+          <Icone name={previa.passou ? 'alert-triangle' : 'calendar'} size={13} color={previa.passou ? palette.error : palette.accent} />
           <Text variant="caption" color={previa.passou ? palette.error : palette.accent} style={{ flex: 1 }} numberOfLines={2}>
             {previa.passou ? 'Esse horário já passou' : `"${previa.texto}" · ${previa.rotulo ?? ''}${previa.vespera ? ' · aviso na véspera 16h' : ''}`}
           </Text>

@@ -1,4 +1,4 @@
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import { StyleProp, ViewStyle } from 'react-native';
 import { useTheme } from '../../theme';
 import { altura } from '../../theme/tokens';
@@ -10,7 +10,7 @@ import { Toque } from './Toque';
  * `destaque` (dourado) ou `perigo`. `fundo` dá o círculo suave atrás.
  */
 export function IconButton({ icone, rotulo, onPress, tom = 'neutro', fundo = false, tamanho = 20, desligado, style }: {
-  icone: keyof typeof Feather.glyphMap;
+  icone: NomeDeIcone;
   rotulo: string;
   onPress: () => void;
   tom?: 'neutro' | 'destaque' | 'perigo';
@@ -24,7 +24,7 @@ export function IconButton({ icone, rotulo, onPress, tom = 'neutro', fundo = fal
   return (
     <Toque onPress={onPress} disabled={desligado} haptico="tique" accessibilityRole="button" accessibilityLabel={rotulo} accessibilityState={{ disabled: !!desligado }}
       style={[{ width: altura.toqueMin, height: altura.toqueMin, borderRadius: altura.toqueMin / 2, alignItems: 'center', justifyContent: 'center', opacity: desligado ? 0.4 : 1, backgroundColor: fundo ? palette.selecao : 'transparent' }, style]}>
-      <Feather name={icone} size={tamanho} color={cor} />
+      <Icone name={icone} size={tamanho} color={cor} />
     </Toque>
   );
 }

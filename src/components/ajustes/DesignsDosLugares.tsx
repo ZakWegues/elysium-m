@@ -1,6 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 import { escolherDesign, LUGARES, NOME_DO_DESIGN, usarEmTodos, useDesign, type Design, type Lugar } from '../../lib/designs';
+import { svgDoIcone } from '../../lib/formasDosIcones';
 import { haptica } from '../../lib/haptica';
 import { peleDoLume } from '../../lib/lumeRegras';
 import { comAlfa, useTheme } from '../../theme';
@@ -57,6 +59,11 @@ function Miniatura({ lugar, design }: { lugar: Lugar; design: Design }) {
       {liso ? null : <LinearGradient colors={cores} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
       <View style={{ width: '46%', height: 4, borderRadius: 2, backgroundColor: liso ? comAlfa(palette.text, 0.35) : '#FFFFFFB3' }} />
       {botao ? <View style={{ width: '34%', height: 7, borderRadius: 4, marginTop: 5, backgroundColor: liso ? palette.primary : '#FFFFFF' }} /> : null}
+    </View>
+  );
+  if (lugar === 'icones') return (
+    <View style={[styles.quadro, { alignItems: 'center', justifyContent: 'space-evenly' }]}>
+      {(['home', 'music', 'bell', 'cloud'] as const).map((n) => <SvgXml key={n} xml={svgDoIcone(n, palette.primary, 24, liso ? 'basico' : 'colorido')} width={24} height={24} />)}
     </View>
   );
   if (lugar === 'lume') return <MiniaturaDoLume design={design} />;

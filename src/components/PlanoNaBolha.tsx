@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from './Icone';
 import type { PlanoDaBolha } from '../lib/planoDaBolha';
 import { irPara } from '../lib/irPara';
 import { haptica } from '../lib/haptica';
@@ -29,7 +29,7 @@ export default function PlanoNaBolha({ plano }: { plano: PlanoDaBolha }) {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Text variant="label" color={palette.primary}>Abrir</Text>
-          <Feather name="chevron-right" size={16} color={palette.primary} />
+          <Icone name="chevron-right" size={16} color={palette.primary} />
         </View>
       </Pressable>
     </Animated.View>

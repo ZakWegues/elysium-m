@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -192,7 +192,7 @@ function Cena({ o, i, x, largura, ativo, escondida, onAcao, onMenu }: {
       <View style={styles.topo} pointerEvents="box-none">
         <View style={{ flex: 1 }} pointerEvents="none"><Text variant="label" color={fraco} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{treinando && !o.grande ? (esquecido(treinando, Date.now()) ? 'Esqueceu de terminar?' : treinando.nome) : o.porque}</Text></View>
         <Pressable onPress={onMenu} hitSlop={12} accessibilityRole="button" accessibilityLabel="Mais opções deste destaque" style={styles.menu}>
-          <Feather name="more-horizontal" size={20} color={fraco} />
+          <Icone name="more-horizontal" size={20} color={fraco} />
         </Pressable>
       </View>
       {treinando ? <Treinando ativo={treinando} /> : (

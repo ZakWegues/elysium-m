@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import { lerAcesso } from '../../lib/lumeFlutuante';
 import type { PeleDoLume } from '../../lib/lumeRegras';
 import { Text } from '../ui';
@@ -48,11 +48,11 @@ export function BotaoAoVivo({ c, pele, tamanho }: { c: ConversaDoLume; pele: Pel
   return <Redondo icone="radio" rotulo={c.aoVivo ? 'Desligar a conversa ao vivo' : 'Conversar ao vivo'} pele={pele} cheio={c.aoVivo} tamanho={tamanho} onPress={c.alternarAoVivo} />;
 }
 
-export function Redondo({ icone, rotulo, pele, cheio, parar, ocupado, tamanho = 50, onPress }: { icone: keyof typeof Feather.glyphMap; rotulo: string; pele: PeleDoLume; cheio?: boolean; parar?: boolean; ocupado?: boolean; tamanho?: number; onPress: () => void }) {
+export function Redondo({ icone, rotulo, pele, cheio, parar, ocupado, tamanho = 50, onPress }: { icone: NomeDeIcone; rotulo: string; pele: PeleDoLume; cheio?: boolean; parar?: boolean; ocupado?: boolean; tamanho?: number; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} disabled={ocupado} accessibilityRole="button" accessibilityLabel={rotulo} hitSlop={tamanho < 44 ? 6 : 0}
       style={({ pressed }) => ({ width: tamanho, height: tamanho, borderRadius: tamanho / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: parar ? '#E5484D' : cheio ? pele.destaque : pele.campo, opacity: ocupado ? 0.5 : pressed ? 0.8 : 1 })}>
-      <Feather name={icone} size={tamanho * 0.42} color={parar ? '#FFFFFF' : cheio ? pele.sobreDestaque : pele.texto} />
+      <Icone name={icone} size={tamanho * 0.42} color={parar ? '#FFFFFF' : cheio ? pele.sobreDestaque : pele.texto} />
     </Pressable>
   );
 }

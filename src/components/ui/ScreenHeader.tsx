@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { useTheme } from '../../theme';
 import { useAbaAtiva } from '../AbaViva';
 import { GlassCircle } from './GlassSurface';
@@ -100,7 +100,7 @@ export function TopoFlutuante({ lume }: { lume?: ReactNode }) {
           {!semAjustes && lume}
           {!semAjustes && abrirAjustes && (
             <GlassCircle accessibilityLabel="Ajustes" size={40} onPress={abrirAjustes}>
-              <Feather name="settings" size={18} color={palette.textMuted} />
+              <Icone name="settings" size={18} color={palette.textMuted} />
             </GlassCircle>
           )}
         </View>

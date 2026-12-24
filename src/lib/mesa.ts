@@ -35,7 +35,7 @@ export const ACOES: { valor: string; rotulo: string; icone: string }[] = [
   { valor: 'colar', rotulo: 'Colar no PC', icone: 'upload' },
   { valor: 'janelas', rotulo: 'Janelas', icone: 'layers' },
 ];
-/** Os ícones que dá para escolher num atalho (Feather). */
+/** Os ícones que dá para escolher num atalho (nomes de `formasDosIcones`). */
 export const ICONES = ['zap', 'copy', 'clipboard', 'rotate-ccw', 'layers', 'maximize', 'activity', 'target', 'clock', 'globe', 'terminal', 'code', 'music', 'film', 'youtube', 'message-circle', 'mail', 'folder', 'chrome', 'command', 'monitor', 'moon', 'sun', 'coffee', 'book', 'shopping-cart', 'star', 'heart', 'camera', 'mic', 'headphones', 'lock'] as const;
 
 /** Onde a música está agora (segundos), andando o relógio enquanto toca. Pura. */

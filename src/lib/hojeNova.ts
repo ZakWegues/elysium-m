@@ -1,4 +1,4 @@
-import type Feather from '@expo/vector-icons/Feather';
+import type { NomeDeIcone } from './formasDosIcones';
 import type { ItemPlano, Notado, PainelHoje } from './rpc';
 
 /** 01/12 — os pedaços puros da Hoje repaginada (testáveis). */
@@ -29,7 +29,7 @@ export function prazosDoDia(itens: ItemPlano[], agora = Date.now()): ItemPlano[]
     .slice(0, 6);
 }
 
-export function iconeDoNotado(t: Notado['tipo']): keyof typeof Feather.glyphMap {
+export function iconeDoNotado(t: Notado['tipo']): NomeDeIcone {
   return t === 'mensagem' ? 'message-circle' : t === 'plano' ? 'flag' : t === 'pc' ? 'monitor' : 'heart';
 }
 

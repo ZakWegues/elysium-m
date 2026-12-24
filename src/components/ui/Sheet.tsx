@@ -1,4 +1,4 @@
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import { ReactNode, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,7 +30,7 @@ export function Sheet({ visivel, onFechar, titulo, children }: { visivel: boolea
   );
 }
 
-export type OpcaoDaFolha = { rotulo: string; icone?: keyof typeof Feather.glyphMap; perigo?: boolean; detalhe?: string; onPress: () => void };
+export type OpcaoDaFolha = { rotulo: string; icone?: NomeDeIcone; perigo?: boolean; detalhe?: string; onPress: () => void };
 
 /** O menu ⋯: uma lista de ações numa folha. Escolher fecha. */
 export function ActionSheet({ visivel, onFechar, titulo, opcoes }: { visivel: boolean; onFechar: () => void; titulo?: string; opcoes: OpcaoDaFolha[] }) {
@@ -40,7 +40,7 @@ export function ActionSheet({ visivel, onFechar, titulo, opcoes }: { visivel: bo
       {opcoes.map((o, i) => (
         <Toque key={o.rotulo} escala={0.985} onPress={() => { onFechar(); setTimeout(o.onPress, 180); }} accessibilityRole="button"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 4, borderTopWidth: i ? 1 : 0, borderTopColor: palette.divisor }}>
-          {o.icone && <Feather name={o.icone} size={19} color={o.perigo ? palette.error : palette.textMuted} />}
+          {o.icone && <Icone name={o.icone} size={19} color={o.perigo ? palette.error : palette.textMuted} />}
           <View style={{ flex: 1 }}>
             <Text variant="body" color={o.perigo ? palette.error : palette.text}>{o.rotulo}</Text>
             {o.detalhe ? <Text variant="caption">{o.detalhe}</Text> : null}

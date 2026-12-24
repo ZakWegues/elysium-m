@@ -1,4 +1,4 @@
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { definirAtivo, useAcademia } from '../../lib/academiaLocal';
@@ -44,9 +44,9 @@ export function Treinando({ ativo }: { ativo: TreinoAtivo }) {
   const vidro = { backgroundColor: basico ? trilho : '#0A342AB8' };
   const Passo = ({ campo, valor }: { campo: 'kg' | 'reps'; valor: string }) => (
     <View style={[styles.passo, vidro]}>
-      <Pressable onPress={() => ajustar(campo, -1)} accessibilityRole="button" accessibilityLabel={`Diminuir ${campo === 'kg' ? 'o peso' : 'as repetições'}`} style={styles.mais}><Feather name="minus" size={18} color={forte} /></Pressable>
+      <Pressable onPress={() => ajustar(campo, -1)} accessibilityRole="button" accessibilityLabel={`Diminuir ${campo === 'kg' ? 'o peso' : 'as repetições'}`} style={styles.mais}><Icone name="minus" size={18} color={forte} /></Pressable>
       <Text variant="label" color={forte} numberOfLines={1} style={styles.valor}>{valor}<Text variant="caption" color={fraco}> {campo}</Text></Text>
-      <Pressable onPress={() => ajustar(campo, 1)} accessibilityRole="button" accessibilityLabel={`Aumentar ${campo === 'kg' ? 'o peso' : 'as repetições'}`} style={styles.mais}><Feather name="plus" size={18} color={forte} /></Pressable>
+      <Pressable onPress={() => ajustar(campo, 1)} accessibilityRole="button" accessibilityLabel={`Aumentar ${campo === 'kg' ? 'o peso' : 'as repetições'}`} style={styles.mais}><Icone name="plus" size={18} color={forte} /></Pressable>
     </View>
   );
 
@@ -62,7 +62,7 @@ export function Treinando({ ativo }: { ativo: TreinoAtivo }) {
         <View style={styles.linha} pointerEvents="box-none">
           <Text variant="subheading" color={forte} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.nome} accessibilityRole="header">{p.exercicio}</Text>
           {([[-1, 'chevron-left', 'Exercício anterior', p.ex === 0], [1, 'chevron-right', 'Próximo exercício', p.ex >= p.nExercicios - 1]] as const).map(([d, icone, rotulo, fim]) => (
-            <Pressable key={icone} onPress={() => ver(d)} disabled={fim} hitSlop={8} accessibilityRole="button" accessibilityLabel={rotulo} style={{ opacity: fim ? 0.3 : 0.9 }}><Feather name={icone} size={22} color={forte} /></Pressable>
+            <Pressable key={icone} onPress={() => ver(d)} disabled={fim} hitSlop={8} accessibilityRole="button" accessibilityLabel={rotulo} style={{ opacity: fim ? 0.3 : 0.9 }}><Icone name={icone} size={22} color={forte} /></Pressable>
           ))}
         </View>
         {/* Um traço por série: cheio é feita. Tocar marca ou desmarca. */}

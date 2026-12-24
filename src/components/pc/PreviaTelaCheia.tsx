@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import { ORDEM_QUALIDADE, QUALIDADES } from '../../lib/previa';
 import { Text } from '../ui';
 import { QuadroDaPrevia } from './QuadroDaPrevia';
@@ -86,11 +86,11 @@ export function PreviaTelaCheia({ previa, visivel, aoFechar, aoPrint }: {
   );
 }
 
-function Botao({ icone, rotulo, aoTocar }: { icone: keyof typeof Feather.glyphMap; rotulo: string; aoTocar: () => void }) {
+function Botao({ icone, rotulo, aoTocar }: { icone: NomeDeIcone; rotulo: string; aoTocar: () => void }) {
   return (
     <Pressable onPress={aoTocar} accessibilityRole="button" accessibilityLabel={rotulo} hitSlop={6}
       style={({ pressed }) => [styles.botao, { opacity: pressed ? 0.75 : 1 }]}>
-      <Feather name={icone} size={14} color="#fff" />
+      <Icone name={icone} size={14} color="#fff" />
       <Text variant="caption" color="#fff">{rotulo}</Text>
     </Pressable>
   );

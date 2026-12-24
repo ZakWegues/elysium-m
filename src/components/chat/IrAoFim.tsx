@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { haptica } from '../../lib/haptica';
 import { useTheme } from '../../theme';
 import { Text, useVidroBotao } from '../ui';
@@ -15,7 +15,7 @@ export function IrAoFim({ visivel, novas, acima, aoTocar }: { visivel: boolean; 
       pointerEvents="box-none" style={[styles.lugar, { bottom: acima }]}>
       <Pressable onPress={() => { haptica.leve(); aoTocar(); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={novas ? 'Ver a mensagem nova' : 'Ir para o fim'}
         style={({ pressed }) => [styles.botao, vidroBotao, { backgroundColor: palette.background, borderColor: novas ? palette.primary : palette.border, opacity: pressed ? 0.7 : 1 }]}>
-        <Feather name="arrow-down" size={16} color={novas ? palette.primary : palette.textMuted} />
+        <Icone name="arrow-down" size={16} color={novas ? palette.primary : palette.textMuted} aceso={!!novas} />
         {novas ? <View><Text variant="caption" color={palette.primary}>Novas</Text></View> : null}
       </Pressable>
     </Animated.View>

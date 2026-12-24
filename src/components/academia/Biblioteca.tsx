@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { SvgXml } from 'react-native-svg';
 import type { Pairing } from '../../lib/pairing';
 import type { CopiaAcademia, GuiaExercicio } from '../../lib/rpc';

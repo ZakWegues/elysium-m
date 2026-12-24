@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from './Icone';
 import Animated, { Easing, FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
@@ -95,7 +95,7 @@ export function ModalNovidades({ lista, aoEntender, aoAdiar }: { lista: Novidade
             <View key={`${b.de}-${b.versao}`} style={{ gap: 12 }}>
               {blocos.length > 1 && (
                 <View style={styles.linha}>
-                  <Feather name={b.de === 'pc' ? 'monitor' : 'smartphone'} size={14} color={palette.textMuted} />
+                  <Icone name={b.de === 'pc' ? 'monitor' : 'smartphone'} size={14} color={palette.textMuted} />
                   <Text variant="label" color={palette.textMuted}>{b.de === 'pc' ? 'No PC' : 'No celular'} · {b.versao}</Text>
                 </View>
               )}
@@ -106,7 +106,7 @@ export function ModalNovidades({ lista, aoEntender, aoAdiar }: { lista: Novidade
                     <Animated.View key={k} entering={FadeInDown.delay(500 + k * 70).duration(320).reduceMotion(ReduceMotion.System)}
                       style={[styles.item, { backgroundColor: palette.surface3, borderRadius: tokens.radii.lg }]}>
                       <View style={[styles.icone, { backgroundColor: palette.primarySoft }]}>
-                        <Feather name={it.icone as keyof typeof Feather.glyphMap} size={16} color={palette.primary} />
+                        <Icone name={it.icone as NomeDeIcone} size={16} color={palette.primary} />
                       </View>
                       <View style={{ flex: 1, gap: 2 }}>
                         {it.titulo ? <Text variant="label">{it.titulo}</Text> : null}

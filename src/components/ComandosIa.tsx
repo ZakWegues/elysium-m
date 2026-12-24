@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from './Icone';
 import * as Clipboard from 'expo-clipboard';
 import { Text } from './ui';
 import { Markdown } from './Markdown';
@@ -45,12 +45,12 @@ export function ComandosIa({ texto, pairing }: { texto: string; pairing: Pairing
     finally { setRodando(null); }
   }
 
-  const botao = (id: string, nome: string, icone: keyof typeof Feather.glyphMap) => (
+  const botao = (id: string, nome: string, icone: NomeDeIcone) => (
     <Pressable key={id} disabled={!!rodando} onPress={() => rodar(id, nome)}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: tokens.radii.md, borderWidth: 1, borderColor: palette.border, opacity: rodando && rodando !== id ? 0.5 : 1 }}>
-      <Feather name={icone} size={16} color={palette.primary} />
+      <Icone name={icone} size={16} color={palette.primary} />
       <Text variant="body" style={{ flex: 1 }}>{nome}</Text>
-      {rodando === id ? <ActivityIndicator size="small" color={palette.primary} /> : <Feather name="chevron-right" size={16} color={palette.textMuted} />}
+      {rodando === id ? <ActivityIndicator size="small" color={palette.primary} /> : <Icone name="chevron-right" size={16} color={palette.textMuted} />}
     </Pressable>
   );
 
@@ -74,7 +74,7 @@ export function ComandosIa({ texto, pairing }: { texto: string; pairing: Pairing
             </Pressable>
             <Pressable accessibilityLabel="Refazer" accessibilityRole="button" onPress={() => setResultado(null)}
               style={{ alignItems: 'center', padding: 11, borderRadius: tokens.radii.md, borderWidth: 1, borderColor: palette.border }}>
-              <Feather name="rotate-ccw" size={16} color={palette.textMuted} />
+              <Icone name="rotate-ccw" size={16} color={palette.textMuted} />
             </Pressable>
           </View>
         </View>

@@ -1,4 +1,4 @@
-import type Feather from '@expo/vector-icons/Feather';
+import type { NomeDeIcone } from './formasDosIcones';
 
 export type MetricKind = 'percent' | 'bytes' | 'raw';
 
@@ -6,7 +6,7 @@ export type MetricDef = {
   keys: string[];
   label: string;
   kind: MetricKind;
-  icon: React.ComponentProps<typeof Feather>['name'];
+  icon: NomeDeIcone;
 };
 
 // Confirmado contra payload real do desktop (log [telemetry] no Metro):

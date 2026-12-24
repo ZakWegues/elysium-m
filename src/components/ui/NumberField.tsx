@@ -1,4 +1,4 @@
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { useRef } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { useTheme } from '../../theme';
@@ -34,7 +34,7 @@ export function NumberField({ valor, onChange, passo, decimal = false, placehold
     <Pressable onPress={() => mexer(d)} onLongPress={() => { parar(); repetir.current = setInterval(() => mexer(d), 110); }} onPressOut={parar}
       accessibilityRole="button" accessibilityLabel={`${d > 0 ? 'Mais' : 'Menos'} ${String(Math.abs(d)).replace('.', ',')} em ${rotulo}`} hitSlop={4}
       style={({ pressed }) => ({ width: 30, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: pressed ? palette.selecao : 'transparent' })}>
-      <Feather name={d > 0 ? 'plus' : 'minus'} size={15} color={palette.textMuted} />
+      <Icone name={d > 0 ? 'plus' : 'minus'} size={15} color={palette.textMuted} />
     </Pressable>
   ) : null;
   return (

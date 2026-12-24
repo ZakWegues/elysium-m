@@ -11,7 +11,7 @@ import { TextoComLinks } from '../components/TextoComLinks';
 import { useAoReativar, useAVista } from '../components/AbaViva';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { baseUrl, Pairing } from '../lib/pairing';
 import { AuthError } from '../lib/api';
 import {
@@ -410,7 +410,7 @@ export default function MailboxScreen({
       {/* 09/11: no hub o topo flutua; sem a folga o aviso ficava atrás do switch IA/PC. */}
       {!loading && ordered.length === 0 && (
         <View style={[styles.center, { marginTop: semCabecalho && !baixando ? folgaTopo : 0 }]}>
-          <Feather name="inbox" size={22} color={palette.textMuted} />
+          <Icone name="inbox" size={22} color={palette.textMuted} />
           <Text variant="body" color={palette.textMuted} style={{ marginTop: tokens.spacing.sm }}>
             Nenhuma mensagem ainda.
           </Text>
@@ -470,7 +470,7 @@ export default function MailboxScreen({
               >
                 {!isImage && favorites[item.id] && (
                   <View style={styles.bubbleHeader}>
-                    <Feather name="star" size={12} color={palette.primary} />
+                    <Icone name="star" size={12} color={palette.primary} />
                   </View>
                 )}
 
@@ -490,7 +490,7 @@ export default function MailboxScreen({
                   // 21/12: arquivo como cartão (ícone, nome e tamanho), não um clipe solto com o nome.
                   <View style={styles.arquivo}>
                     <View style={[styles.arquivoIcone, { backgroundColor: palette.selecao }]}>
-                      <Feather name="file-text" size={18} color={palette.textMuted} />
+                      <Icone name="file-text" size={18} color={palette.textMuted} />
                     </View>
                     <View style={{ flexShrink: 1 }}>
                       <Text variant="bodyStrong" numberOfLines={2}>{arquivo.name}</Text>
@@ -504,7 +504,7 @@ export default function MailboxScreen({
 
                 {isImage && favorites[item.id] && (
                   <View style={styles.imageFavorite}>
-                    <Feather name="star" size={12} color={palette.primary} />
+                    <Icone name="star" size={12} color={palette.primary} />
                   </View>
                 )}
                 {isImage && item.text && (
@@ -542,12 +542,12 @@ export default function MailboxScreen({
         )}
         {attachments.map((a) => (
           <View key={a.uri} style={[styles.attachmentChip, { backgroundColor: palette.primarySoft, borderRadius: tokens.radii.md }]}>
-            <Feather name="paperclip" size={14} color={palette.primary} />
+            <Icone name="paperclip" size={14} color={palette.primary} />
             <Text variant="caption" color={palette.primary} numberOfLines={1} style={{ flex: 1 }}>
               {a.name}
             </Text>
             <Pressable accessibilityLabel={`Tirar ${a.name}`} accessibilityRole="button" disabled={sending} onPress={() => setAttachments((prev) => prev.filter((x) => x.uri !== a.uri))} hitSlop={8}>
-              <Feather name="x" size={14} color={palette.primary} />
+              <Icone name="x" size={14} color={palette.primary} />
             </Pressable>
           </View>
         ))}
@@ -562,10 +562,10 @@ export default function MailboxScreen({
             esquerda={(
               <>
                 <GlassCircle accessibilityLabel="Colar da área de transferência" onPress={handlePaste}>
-                  <Feather name="clipboard" size={20} color={palette.primary} />
+                  <Icone name="clipboard" size={20} color={palette.primary} />
                 </GlassCircle>
                 <GlassCircle accessibilityLabel="Anexar arquivo" onPress={handleAttach}>
-                  <Feather name="paperclip" size={20} color={palette.primary} />
+                  <Icone name="paperclip" size={20} color={palette.primary} />
                 </GlassCircle>
               </>
             )}
@@ -578,7 +578,7 @@ export default function MailboxScreen({
                 {sending ? (
                   <ActivityIndicator size="small" color={palette.primary} />
                 ) : (
-                  <Feather name="arrow-up" size={20} color={palette.primary} />
+                  <Icone name="arrow-up" size={20} color={palette.primary} />
                 )}
               </GlassCircle>
             )}

@@ -3,7 +3,7 @@ import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, Vi
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from './Icone';
 import { DESTAQUES, resumoDoTour, type Destaque } from '../lib/destaques';
 import { escreverNoChat, irPara } from '../lib/irPara';
 import { guardarVistos, lerVistos } from '../lib/tour';
@@ -64,7 +64,7 @@ export function ConhecaElysium({ primeira, semAcoes, onClose }: { primeira?: boo
               <Text variant="caption" color={palette.textMuted}>{resumoDoTour(vistos)}</Text>
             </View>
             <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel={primeira ? 'Pular o tour' : 'Fechar'} style={styles.fechar}>
-              {primeira ? <Text variant="label" color={palette.primary}>Pular</Text> : <Feather name="x" size={22} color={palette.text} />}
+              {primeira ? <Text variant="label" color={palette.primary}>Pular</Text> : <Icone name="x" size={22} color={palette.text} />}
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.grade} showsVerticalScrollIndicator={false}>
@@ -74,7 +74,7 @@ export function ConhecaElysium({ primeira, semAcoes, onClose }: { primeira?: boo
                 <LinearGradient colors={[...d.cores]} style={[styles.azulejo, { borderRadius: tokens.radii.xl }]}>
                   <Figura nome={d.desenho} lado={72} />
                   <Text variant="label" color="#fff" style={styles.azulejoTitulo}>{d.titulo}</Text>
-                  {vistos.includes(d.id) && <View style={styles.visto}><Feather name="check" size={14} color="#fff" /></View>}
+                  {vistos.includes(d.id) && <View style={styles.visto}><Icone name="check" size={14} color="#fff" /></View>}
                 </LinearGradient>
               </Pressable>
             ))}
@@ -119,7 +119,7 @@ function Slides({ atual, aoMudar, largura, topo, base, semAcoes, aoExperimentar 
 
       <View style={[styles.topoSlide, { top: topo + 12 }]} pointerEvents="box-none">
         <Pressable onPress={() => aoMudar(null)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Voltar aos destaques" style={styles.fechar}>
-          <Feather name="arrow-left" size={24} color="#fff" />
+          <Icone name="arrow-left" size={24} color="#fff" />
         </Pressable>
         <View style={styles.tracos} accessibilityLabel={`${atual + 1} de ${DESTAQUES.length}`}>
           {DESTAQUES.map((d, i) => <View key={d.id} style={[styles.traco, { opacity: i <= atual ? 1 : 0.32 }]} />)}

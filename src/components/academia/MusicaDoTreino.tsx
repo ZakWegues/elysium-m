@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import type { Pairing } from '../../lib/pairing';
 import { chavePorPc } from '../../lib/pcAtivo';
 import { callRpc, RpcHttpError } from '../../lib/rpc';
@@ -78,7 +78,7 @@ export function MusicaDoTreino({ pairing }: { pairing: Pairing }) {
           {listas.map((p) => (
             <Pressable key={p.uri} onPress={() => void tocar(p)} accessibilityRole="button" accessibilityLabel={`Tocar a playlist ${p.nome}`} style={styles.lista}>
               {p.capa ? <Image source={{ uri: p.capa }} style={[styles.capa, { backgroundColor: palette.surface3 }]} />
-                : <View style={[styles.capa, styles.semCapa, { backgroundColor: palette.surface3 }]}><Feather name="music" size={22} color={palette.textMuted} /></View>}
+                : <View style={[styles.capa, styles.semCapa, { backgroundColor: palette.surface3 }]}><Icone name="music" size={22} color={palette.textMuted} /></View>}
               <Text variant="micro" color={palette.text} numberOfLines={2}>{p.nome}</Text>
             </Pressable>
           ))}
@@ -112,13 +112,13 @@ function TocandoAgora() {
   const controle = (op: 'play' | 'skip' | 'previous', icone: 'play' | 'pause' | 'skip-back' | 'skip-forward', rotulo: string, cheio = false) => (
     <Toque onPress={() => controlar(op)} haptico="tique" accessibilityRole="button" accessibilityLabel={rotulo} hitSlop={4}
       style={[styles.controle, cheio && { backgroundColor: suave }]}>
-      <Feather name={icone} size={cheio ? 19 : 18} color={cheio ? cor : palette.text} />
+      <Icone name={icone} size={cheio ? 19 : 18} color={cheio ? cor : palette.text} />
     </Toque>
   );
   return (
     <View style={[styles.agora, { backgroundColor: palette.surface }]}>
       {cel.arte ? <Image source={{ uri: cel.arte }} style={[styles.arte, { backgroundColor: palette.surface3 }]} />
-        : <View style={[styles.arte, styles.semCapa, { backgroundColor: suave }]}><Feather name="music" size={18} color={cor} /></View>}
+        : <View style={[styles.arte, styles.semCapa, { backgroundColor: suave }]}><Icone name="music" size={18} color={cor} /></View>}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text variant="label" numberOfLines={1}>{cel.titulo}</Text>
         <Text variant="micro" numberOfLines={1}>{[cel.artista, cel.app].filter(Boolean).join(' · ')}</Text>

@@ -1,4 +1,4 @@
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { Image, View, type ImageSourcePropType } from 'react-native';
 import type { Parte } from '../../lib/partesDoCorpo';
 import { corDaArea, useTheme } from '../../theme';
@@ -30,7 +30,7 @@ export function IconeDoCorpo({ parte, lado = 44 }: { parte: Parte | null; lado?:
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
       style={{ width: lado, height: lado, borderRadius: Math.round(lado * 0.28), overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: suave }}>
       {parte ? <Image source={IMAGEM[parte]} style={{ width: lado, height: lado }} resizeMode="cover" fadeDuration={0} />
-        : <Feather name="activity" size={Math.round(lado * 0.44)} color={cor} />}
+        : <Icone name="activity" size={Math.round(lado * 0.44)} color={cor} />}
     </View>
   );
 }

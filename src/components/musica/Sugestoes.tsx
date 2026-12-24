@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import type { Pairing } from '../../lib/pairing';
 import type { MomentoMusical, MusicaSugerida } from '../../lib/rpc';
 import { alternarPrevia, avaliar, carregarSugestoes, tocarSugestao, useCarregarSugestoes, useMusica } from '../../lib/musica';
@@ -16,9 +16,9 @@ export function LinhaDeMusica({ pairing, m, semTocar, comMotivo, estreita }: { p
   const { palette, tokens } = useTheme();
   const { previa, notas } = useMusica();
   const nota = notas[m.id];
-  const botao = (icone: keyof typeof Feather.glyphMap, rotulo: string, aceso: boolean, aoTocar: () => void) => (
+  const botao = (icone: NomeDeIcone, rotulo: string, aceso: boolean, aoTocar: () => void) => (
     <Pressable onPress={() => { haptica.leve(); aoTocar(); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={rotulo} style={styles.botao}>
-      <Feather name={icone} size={16} color={aceso ? palette.primary : palette.textMuted} />
+      <Icone name={icone} size={16} color={aceso ? palette.primary : palette.textMuted} aceso={!!aceso} />
     </Pressable>
   );
   return (
@@ -27,7 +27,7 @@ export function LinhaDeMusica({ pairing, m, semTocar, comMotivo, estreita }: { p
         style={[styles.capa, { borderRadius: tokens.radii.sm, backgroundColor: palette.primarySoft }]}>
         {m.capa ? <Image source={{ uri: m.capa }} style={StyleSheet.absoluteFill} /> : null}
         <View style={[StyleSheet.absoluteFill, styles.capaIcone, previa === m.id && styles.capaTocando]}>
-          <Feather name={previa === m.id ? 'pause' : 'play'} size={14} color="#fff" />
+          <Icone name={previa === m.id ? 'pause' : 'play'} size={14} color="#fff" />
         </View>
       </Pressable>
       <Pressable style={{ flex: 1 }} disabled={semTocar} onPress={() => { haptica.leve(); void tocarSugestao(pairing, m, 'celular'); }} accessibilityRole="button" accessibilityLabel={`Tocar ${m.titulo} no celular`}>
@@ -66,11 +66,11 @@ export function Sugestoes({ pairing, quantas = 3, completa }: { pairing: Pairing
           <View style={styles.cab}>
             <Text variant="label" style={{ flex: 1 }} numberOfLines={1}>Talvez você goste</Text>
             <Pressable onPress={() => void carregarSugestoes(pairing, { refazer: true })} hitSlop={8} accessibilityRole="button" accessibilityLabel="Outras sugestões" style={[styles.botao, s.carregando && { opacity: 0.4 }]}>
-              <Feather name="refresh-cw" size={15} color={palette.textMuted} />
+              <Icone name="refresh-cw" size={15} color={palette.textMuted} />
             </Pressable>
             {completa ? null : (
               <Pressable onPress={() => setFolha('sugestoes')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ver tudo e meus gostos" style={styles.botao}>
-                <Feather name="maximize-2" size={15} color={palette.textMuted} />
+                <Icone name="maximize-2" size={15} color={palette.textMuted} />
               </Pressable>
             )}
           </View>

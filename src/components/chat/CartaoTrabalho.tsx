@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { avisar } from '../../lib/aviso';
 import { haptica } from '../../lib/haptica';
 import type { Pairing } from '../../lib/pairing';
@@ -57,7 +57,7 @@ export function CartaoTrabalho({ trabalho: t, pairing }: { trabalho: TrabalhoPc;
           {!!t.resultado && <Text variant="body">{t.resultado}</Text>}
           {t.arquivos.map((a, i) => (
             <View key={a} style={[styles.linha, styles.arquivo, { borderColor: palette.border }]}>
-              <Feather name="file-text" size={16} color={palette.primary} />
+              <Icone name="file-text" size={16} color={palette.primary} />
               <Text variant="caption" numberOfLines={1} style={{ flex: 1 }}>{a.split(/[\\/]/).pop()}</Text>
               <Button size="p" variant="ghost" title="Trazer para cá" loading={ocupado === `a${i}`}
                 onPress={() => { void fazer(`a${i}`, async () => { avisar((await callRpc(pairing, 'tarefas.fundo.arquivo', { id: t.id, indice: i, para: 'celular' })).message ?? 'Mandei para a Caixa.'); }); }} />

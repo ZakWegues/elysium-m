@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { comAlfa, useTheme } from '../../theme';
 import { useDesign } from '../../lib/designs';
 import { Text } from '../ui';
@@ -162,16 +162,16 @@ function ControlesDeVideo({ pairing, pos, dur, podePular, aoErro }: { pairing: P
     <View style={styles.linhaVideo}>
       {podePular ? (
         <Pressable onPress={() => pular(-10)} accessibilityRole="button" accessibilityLabel="Voltar 10 segundos" style={pilula}>
-          <Feather name="rotate-ccw" size={14} color={palette.text} /><Text variant="caption">10 s</Text>
+          <Icone name="rotate-ccw" size={14} color={palette.text} /><Text variant="caption">10 s</Text>
         </Pressable>
       ) : null}
       <Pressable onPress={() => { void haptica.leve(); callRpc(pairing, 'midia.telaCheia', {}, { timeoutMs: 10000 }).catch(aoErro); }}
         accessibilityRole="button" accessibilityLabel="Tela cheia no YouTube do PC" style={pilula}>
-        <Feather name="maximize" size={14} color={palette.text} /><Text variant="caption">Tela cheia</Text>
+        <Icone name="maximize" size={14} color={palette.text} /><Text variant="caption">Tela cheia</Text>
       </Pressable>
       {podePular ? (
         <Pressable onPress={() => pular(10)} accessibilityRole="button" accessibilityLabel="Avançar 10 segundos" style={pilula}>
-          <Text variant="caption">10 s</Text><Feather name="rotate-cw" size={14} color={palette.text} />
+          <Text variant="caption">10 s</Text><Icone name="rotate-cw" size={14} color={palette.text} />
         </Pressable>
       ) : null}
     </View>

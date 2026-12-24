@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import { BloqueadoError, parsePairingQr, resolveActiveEndpoint, savePairing, UnauthorizedError } from '../lib/pairing';
 import { useTheme } from '../theme';
 import { ConhecaElysium } from '../components/ConhecaElysium';
@@ -98,7 +98,7 @@ export default function PairingScreen({ onPaired, onCancel }: { onPaired: () => 
     if (!permission.canAskAgain) {
       return (
         <View style={[styles.center, { backgroundColor: palette.background, padding: tokens.spacing.xl, gap: tokens.spacing.md }]}>
-          <Feather name="camera-off" size={32} color={palette.textMuted} />
+          <Icone name="camera-off" size={32} color={palette.textMuted} />
           <Text variant="subheading" style={{ textAlign: 'center' }}>
             Câmera bloqueada pro app
           </Text>
@@ -111,7 +111,7 @@ export default function PairingScreen({ onPaired, onCancel }: { onPaired: () => 
     }
     return (
       <View style={[styles.center, { backgroundColor: palette.background, padding: tokens.spacing.xl, gap: tokens.spacing.md }]}>
-        <Feather name="camera" size={32} color={palette.primary} />
+        <Icone name="camera" size={32} color={palette.primary} />
         <Text variant="subheading" style={{ textAlign: 'center' }}>
           Precisamos da câmera
         </Text>

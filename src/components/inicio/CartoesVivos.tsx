@@ -1,4 +1,4 @@
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -125,7 +125,7 @@ function Questao({ pairing, onAbrir }: { pairing: Pairing; onAbrir: () => void }
       <View style={styles.titulo}>
         <Text variant="label" color={fraco} style={{ flex: 1 }}>Uma rápida</Text>
         <Text variant="label" color={cor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1 }}>{tema?.nomeMateria}</Text>
-        <Pressable onPress={outra} hitSlop={12} accessibilityRole="button" accessibilityLabel={marcou === null ? 'Trocar a pergunta' : 'Outra pergunta'}><Feather name="refresh-cw" size={15} color={fraco} /></Pressable>
+        <Pressable onPress={outra} hitSlop={12} accessibilityRole="button" accessibilityLabel={marcou === null ? 'Trocar a pergunta' : 'Outra pergunta'}><Icone name="refresh-cw" size={15} color={fraco} /></Pressable>
       </View>
       <Text variant="bodyStrong" color={texto}>{q.e.replace(/\*+/g, '')}</Text>
       <View style={styles.opcoes}>
@@ -135,7 +135,7 @@ function Questao({ pairing, onAbrir }: { pairing: Pairing; onAbrir: () => void }
             <Pressable key={i} onPress={() => responder(i)} disabled={marcou !== null} accessibilityRole="button"
               accessibilityLabel={`${q.a[i]!.replace(/\*+/g, '')}${verde ? ', certa' : vermelha ? ', errada' : ''}`}
               style={({ pressed }) => [styles.opcao, { backgroundColor: verde ? '#2A9C65' : vermelha ? '#B8433F' : mistura(base, basico ? texto : cor, basico ? 0.08 : 0.3), opacity: marcou !== null && !verde && !vermelha ? 0.5 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
-              {verde || vermelha ? <Feather name={verde ? 'check' : 'x'} size={12} color="#fff" style={styles.marca} /> : null}
+              {verde || vermelha ? <Icone name={verde ? 'check' : 'x'} size={12} color="#fff" style={styles.marca} /> : null}
               <Text variant="label" color={verde || vermelha ? '#fff' : texto} style={{ textAlign: 'center', flexShrink: 1 }}>{q.a[i]!.replace(/\*+/g, '').replace(/\.$/, '')}</Text>
             </Pressable>
           );

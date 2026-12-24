@@ -2,7 +2,7 @@ import { avisar } from '../lib/aviso';
 import { erroDe } from '../lib/textos';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from './Icone';
 import { useTheme } from '../theme';
 import { Button, Card, Text } from './ui';
 import type { Pairing } from '../lib/pairing';
@@ -115,7 +115,7 @@ export default function AvisoAtualizacao({ pairing, modo }: { pairing: Pairing; 
     <Card glass style={{ gap: tokens.spacing.sm, borderColor: palette.primary, borderWidth: 1 }}>
       <View style={styles.linha}>
         <View style={[styles.icone, { backgroundColor: palette.primarySoft, borderRadius: tokens.radii.md }]}>
-          <Feather name="download" size={18} color={palette.primary} />
+          <Icone name="download" size={18} color={palette.primary} />
         </View>
         <View style={{ flex: 1 }}>
           <Text variant="label">ELYSIUM-M {apk.versao} disponível</Text>
@@ -129,7 +129,7 @@ export default function AvisoAtualizacao({ pairing, modo }: { pairing: Pairing; 
             onPress={async () => { await adiar(apk.versao); setEscondido(true); }}
             accessibilityLabel="Agora não"
           >
-            <Feather name="x" size={18} color={palette.textMuted} />
+            <Icone name="x" size={18} color={palette.textMuted} />
           </Pressable>
         )}
       </View>

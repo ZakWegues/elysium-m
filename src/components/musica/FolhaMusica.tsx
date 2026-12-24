@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, ToastAndroid, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import { errMessage } from '../../lib/errors';
 import { haptica } from '../../lib/haptica';
 import { carregarSugestoes, fazerPlaylist, gostosMudaram, pararPrevia, passarPara, porNaFila, recarregarSeMudou, useMusica } from '../../lib/musica';
@@ -95,9 +95,9 @@ export function FolhaMusica({ pairing, abaInicial = 'sugestoes', onFechar }: { p
   const contas = gostos ? Object.values(gostos.respostas) : [];
   const ordem = gostos ? [...gostos.estilos].sort((a, b) => (b.valor ?? 0) - (a.valor ?? 0)) : [];
   const carregando = <ActivityIndicator color={palette.primary} style={{ marginTop: 24 }} />;
-  const acao = (icone: keyof typeof Feather.glyphMap, rotulo: string, aoTocar: () => void) => (
+  const acao = (icone: NomeDeIcone, rotulo: string, aoTocar: () => void) => (
     <Pressable key={rotulo} onPress={() => { haptica.leve(); aoTocar(); }} accessibilityRole="button" style={[styles.acao, { backgroundColor: palette.primarySoft }]}>
-      <Feather name={icone} size={15} color={palette.primary} />
+      <Icone name={icone} size={15} color={palette.primary} />
       <Text variant="caption" color={palette.text}>{rotulo}</Text>
     </Pressable>
   );
@@ -106,9 +106,9 @@ export function FolhaMusica({ pairing, abaInicial = 'sugestoes', onFechar }: { p
     <Modal visible animationType="slide" onRequestClose={onFechar} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: palette.background, paddingTop: insets.top }}>
         <View style={[styles.topo, { paddingHorizontal: tokens.spacing.lg }]}>
-          <Feather name="music" size={18} color={palette.primary} />
+          <Icone name="music" size={18} color={palette.primary} />
           <Text variant="label" style={{ flex: 1 }}>Música</Text>
-          <Pressable onPress={onFechar} hitSlop={12} accessibilityRole="button" accessibilityLabel="Fechar"><Feather name="chevron-down" size={26} color={palette.textMuted} /></Pressable>
+          <Pressable onPress={onFechar} hitSlop={12} accessibilityRole="button" accessibilityLabel="Fechar"><Icone name="chevron-down" size={26} color={palette.textMuted} /></Pressable>
         </View>
         <View style={[styles.abas, { paddingHorizontal: tokens.spacing.lg }]}>
           {ABAS.map(([id, nome]) => (
@@ -183,7 +183,7 @@ export function FolhaMusica({ pairing, abaInicial = 'sugestoes', onFechar }: { p
                     {gostos.aprendidos.map((a) => (
                       <Pressable key={`${a.tipo}${a.id ?? a.nome}`} onPress={() => esquecer(a)} accessibilityRole="button" accessibilityLabel={`Esquecer ${a.nome}`} style={[styles.chip, styles.aprendido, { borderColor: palette.border }]}>
                         <Text variant="caption" numberOfLines={1} style={[{ flexShrink: 1 }, a.valor === -1 && styles.riscado]}>{a.artista ? `${a.nome}, ${a.artista}` : a.nome}</Text>
-                        <Feather name="x" size={13} color={palette.textMuted} />
+                        <Icone name="x" size={13} color={palette.textMuted} />
                       </Pressable>
                     ))}
                   </View>

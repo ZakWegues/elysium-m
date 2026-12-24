@@ -3,7 +3,7 @@ import { erroDe } from '../../lib/textos';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../../components/Icone';
 import * as Application from 'expo-application';
 import * as Updates from 'expo-updates';
 import { Pairing } from '../../lib/pairing';
@@ -59,7 +59,7 @@ export function OuvirResumo({ pairing }: { pairing: Pairing }) {
       accessibilityLabel={falando ? 'Parar o briefing' : 'Ler o briefing'}
       style={({ pressed }) => [styles.ouvir, { borderColor: palette.primary, backgroundColor: palette.primarySoft, borderRadius: tokens.radii.lg, opacity: pressed ? 0.8 : 1 }]}
     >
-      {buscando ? <ActivityIndicator color={palette.primary} size="small" /> : <Feather name={falando ? 'square' : 'volume-2'} size={18} color={palette.primary} />}
+      {buscando ? <ActivityIndicator color={palette.primary} size="small" /> : <Icone name={falando ? 'square' : 'volume-2'} size={18} color={palette.primary} />}
       <View style={{ flex: 1 }}>
         <Text variant="label" color={palette.primary}>{falando ? 'Parar o briefing' : buscando ? 'Preparando o briefing…' : 'Ler o briefing'}</Text>
         <Text variant="caption" color={palette.textMuted}>{falando ? 'Pode trocar de aba ou minimizar — ela continua.' : 'Clima, tarefas, rotinas, novidades e uma ideia.'}</Text>
@@ -78,14 +78,14 @@ export function CardRotinasHoje({ painel }: { painel: PainelHoje }) {
       {prox.map(r => (
         <View key={`p-${r.id}`} style={styles.linha}>
           <Text variant="label" color={palette.primary} style={{ minWidth: 44, fontVariant: ['tabular-nums'] }}>{hora(r.em)}</Text>
-          <Feather name="zap" size={14} color={palette.textMuted} />
+          <Icone name="zap" size={14} color={palette.textMuted} />
           <Text variant="body" style={{ flex: 1 }}>{r.nome}</Text>
         </View>
       ))}
       {foram.map((r, i) => (
         <View key={`f-${r.id}-${i}`} style={styles.linha}>
           <Text variant="label" color={palette.textMuted} style={{ minWidth: 44, fontVariant: ['tabular-nums'] }}>{hora(r.em)}</Text>
-          <Feather name={r.ok ? 'check-circle' : 'alert-triangle'} size={14} color={r.ok ? palette.primary : palette.error} />
+          <Icone name={r.ok ? 'check-circle' : 'alert-triangle'} size={14} color={r.ok ? palette.primary : palette.error} />
           <Text variant="body" color={palette.textMuted} style={{ flex: 1 }} numberOfLines={1}>{r.nome} · {r.resultado}</Text>
         </View>
       ))}
@@ -112,7 +112,7 @@ export function CardIdeia({ ideia: inicial, pairing }: { ideia: string; pairing:
         <Text variant="body">{ideia}</Text>
       </Animated.View>
       <Pressable onPress={outra} disabled={trocando} hitSlop={10} accessibilityRole="button" style={[styles.linha, { alignSelf: 'flex-start', minHeight: 36 }]}>
-        {trocando ? <ActivityIndicator size="small" color={palette.primary} /> : <Feather name="refresh-cw" size={14} color={palette.primary} />}
+        {trocando ? <ActivityIndicator size="small" color={palette.primary} /> : <Icone name="refresh-cw" size={14} color={palette.primary} />}
         <Text variant="label" color={palette.primary}>Outra ideia</Text>
       </Pressable>
     </Card>
@@ -152,7 +152,7 @@ export function CardElysium({ e, pairing }: { e: NonNullable<PainelHoje['elysium
           {itens.map(t => (
             <Pressable key={t.item} onPress={() => marcar(t.item, !t.feito)} accessibilityRole="checkbox" accessibilityState={{ checked: t.feito }} style={[styles.linha, { minHeight: 40 }]}>
               <View style={[styles.checkMini, { borderColor: palette.primary, backgroundColor: t.feito ? palette.primary : 'transparent' }]}>
-                {t.feito && <Feather name="check" size={12} color={palette.background} />}
+                {t.feito && <Icone name="check" size={12} color={palette.background} />}
               </View>
               <Text variant="caption" color={t.feito ? palette.textMuted : palette.text} style={[{ flex: 1 }, t.feito && { textDecorationLine: 'line-through' }]}>{t.item}</Text>
             </Pressable>
@@ -224,7 +224,7 @@ export function CardPadroes({ pairing }: { pairing: Pairing }) {
       {padroes.map((p) => (
         <View key={p.chave} style={{ gap: 8 }}>
           <View style={styles.linha}>
-            <Feather name="clock" size={16} color={palette.primary} />
+            <Icone name="clock" size={16} color={palette.primary} />
             <Text variant="body" style={{ flex: 1 }}>{p.texto}</Text>
           </View>
           <View style={[styles.linha, { justifyContent: 'flex-end' }]}>
@@ -285,9 +285,9 @@ export function CardTelasSalvas({ pairing }: { pairing: Pairing }) {
       {telas.slice(0, 8).map((t) => (
         <Pressable key={t.id} onPress={() => { haptica.leve(); void abrir(t.id); }} accessibilityRole="button" accessibilityLabel={`Abrir a tela ${t.titulo}`}
           style={({ pressed }) => [styles.linha, { paddingVertical: 8, opacity: pressed ? 0.7 : 1 }]}>
-          <Feather name="bookmark" size={16} color={palette.primary} />
+          <Icone name="bookmark" size={16} color={palette.primary} />
           <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>{t.titulo}</Text>
-          {abrindo === t.id ? <ActivityIndicator color={palette.primary} /> : <Feather name="chevron-right" size={16} color={palette.textMuted} />}
+          {abrindo === t.id ? <ActivityIndicator color={palette.primary} /> : <Icone name="chevron-right" size={16} color={palette.textMuted} />}
         </Pressable>
       ))}
       {aberta ? (

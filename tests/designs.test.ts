@@ -9,7 +9,7 @@ const ids = (fonte: string) => [...fonte.slice(fonte.indexOf('const CARDS')).mat
 
 describe('design de cada lugar (24/12)', () => {
   it('sem nada guardado, vale o de fábrica', () => {
-    expect(lerDesigns(null)).toEqual({ inicio: 'basico', mesa: 'colorido', widgets: 'colorido', lume: 'galatico' });
+    expect(lerDesigns(null)).toEqual({ inicio: 'basico', mesa: 'colorido', widgets: 'colorido', icones: 'basico', lume: 'galatico' });
   });
   it('quem tinha "Widgets coloridos" continua com a Início colorida, até escolher outra', () => {
     expect(lerDesigns(null, '1').inicio).toBe('colorido');
@@ -21,7 +21,7 @@ describe('design de cada lugar (24/12)', () => {
     expect(lerDesigns('{"inicio":"galatico","mesa":"basico"}')).toMatchObject({ inicio: 'basico', mesa: 'basico' });
   });
   it('usar em todos deixa de fora quem não tem aquele design', () => {
-    expect(emTodos(lerDesigns(null), 'basico')).toEqual({ inicio: 'basico', mesa: 'basico', widgets: 'basico', lume: 'basico' });
+    expect(emTodos(lerDesigns(null), 'basico')).toEqual({ inicio: 'basico', mesa: 'basico', widgets: 'basico', icones: 'basico', lume: 'basico' });
     expect(emTodos(lerDesigns(null), 'galatico')).toMatchObject({ inicio: 'basico', lume: 'galatico' });
   });
   it('Básico e Colorido existem em todo lugar; o Galático, só no Lume', () => {

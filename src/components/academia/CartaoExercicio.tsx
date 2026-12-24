@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import type { Pairing } from '../../lib/pairing';
 import type { CopiaAcademia, SerieFeita, TipoSerie } from '../../lib/rpc';
 import { lerNumero, mostrarNumero, passar } from '../../lib/numeros';
@@ -67,13 +67,13 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
       <View style={styles.infos}>
         {modo === 'ativo' ? (
           <Pressable onPress={onDescanso} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Descanso ${relogio(e.descansoS * 1000)}, tocar para mudar`} style={styles.linhaInfo}>
-            <Feather name="clock" size={13} color={palette.textMuted} />
+            <Icone name="clock" size={13} color={palette.textMuted} />
             <Text variant="micro">Descanso {relogio(e.descansoS * 1000)}</Text>
           </Pressable>
         ) : null}
         {sugestao && modo === 'ativo' ? (
           <View style={styles.linhaInfo}>
-            <Feather name="trending-up" size={13} color={palette.success} />
+            <Icone name="trending-up" size={13} color={palette.success} />
             <Text variant="micro" color={palette.success}>Tente {mostrarNumero(sugestao)} kg</Text>
           </View>
         ) : null}
@@ -84,7 +84,7 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
         <Text variant="overline" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.cAntCab}>Anterior</Text>
         <Text variant="overline" numberOfLines={1} style={styles.cNum}>Kg</Text>
         <Text variant="overline" numberOfLines={1} style={styles.cNum}>Reps</Text>
-        <View style={styles.cOk}><Feather name="check" size={14} color={palette.textMuted} /></View>
+        <View style={styles.cOk}><Icone name="check" size={14} color={palette.textMuted} /></View>
       </View>
 
       {e.series.map((s, i) => {
@@ -142,7 +142,7 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
                 }}
                 accessibilityRole="checkbox" accessibilityState={{ checked: s.feita }} accessibilityLabel={`Série ${i + 1} de ${e.nome} feita`}
                 style={[styles.cOk, styles.ok, { backgroundColor: s.feita ? palette.primary : palette.surface3 }]} hitSlop={6}>
-                <Feather name="check" size={18} color={s.feita ? palette.onPrimary : palette.textMuted} />
+                <Icone name="check" size={18} color={s.feita ? palette.onPrimary : palette.textMuted} />
               </Pressable>
             </View>
             {focado && foco ? (

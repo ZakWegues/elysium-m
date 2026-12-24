@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from './Icone';
 import type { Pairing } from '../lib/pairing';
 import { compararVersoes, instalarNoPc, situacaoAtualizacao } from '../lib/atualizacao';
 import { errMessage } from '../lib/errors';
@@ -51,7 +51,7 @@ export default function AvisoPcNovo({ pairing }: { pairing: Pairing }) {
     <Animated.View entering={FadeIn} exiting={FadeOut}>
       <Pressable onPress={() => void instalar()} disabled={estado !== 'parado'} accessibilityRole="button"
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: tokens.radii.lg, borderWidth: 1, borderColor: palette.primary, backgroundColor: palette.primarySoft }}>
-        {estado === 'parado' ? <Feather name="download" size={16} color={palette.primary} /> : <ActivityIndicator size="small" color={palette.primary} />}
+        {estado === 'parado' ? <Icone name="download" size={16} color={palette.primary} /> : <ActivityIndicator size="small" color={palette.primary} />}
         <View style={{ flex: 1 }}>
           <Text variant="label" color={palette.primary}>{texto}</Text>
           {erro && <Text variant="caption" color={palette.textMuted}>{erro}</Text>}

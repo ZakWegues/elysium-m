@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { carregarAcademia, sincronizarAndamento, useAcademia } from '../../lib/academiaLocal';
 import type { Pairing } from '../../lib/pairing';
 import { diasTreinados } from '../../lib/semanaDeTreino';
@@ -67,17 +67,17 @@ export function CartaoAcademia({ pairing, treino, onAbrir, onMarcar }: {
         style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }], opacity: pressed ? 0.94 : 1 })}>
         <GradienteVivo fundo={fundo} brilho={[cor, claro ? '#8FD0AE' : '#3E8A68']} forca={claro ? 0.22 : 0.16} duracaoMs={14_000} ativo={!!ativo} style={[styles.cartao, { borderColor: suave }]}>
           <View style={styles.topo}>
-            {parte ? null : <View style={[styles.icone, { backgroundColor: suave }]}><Feather name="activity" size={16} color={cor} /></View>}
+            {parte ? null : <View style={[styles.icone, { backgroundColor: suave }]}><Icone name="activity" size={16} color={cor} /></View>}
             <Text variant="overline" color={cor} numberOfLines={1} style={{ flex: 1 }}>{ativo ? 'Treinando agora' : 'Academia'}</Text>
             {ativo ? <Text variant="numero" color={texto} style={{ fontSize: 20 }}>{relogio(agora - ativo.inicio)}</Text>
-              : <Feather name="chevron-right" size={18} color={fraco} />}
+              : <Icone name="chevron-right" size={18} color={fraco} />}
           </View>
 
           <View style={styles.meio}>
             {!ativo && treino ? (
               <Pressable onPress={() => onMarcar(treino.id, !treino.feito)} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked: treino.feito }} accessibilityLabel={`${treino.nome} feito`}
                 style={[styles.check, { borderColor: treino.feito ? cor : fraco, backgroundColor: treino.feito ? cor : 'transparent' }]}>
-                {treino.feito && <Feather name="check" size={15} color={sobre} />}
+                {treino.feito && <Icone name="check" size={15} color={sobre} />}
               </Pressable>
             ) : null}
             {parte ? <IconeDoCorpo parte={parte} lado={48} /> : null}
@@ -98,7 +98,7 @@ export function CartaoAcademia({ pairing, treino, onAbrir, onMarcar }: {
             </View>
             {botao ? (
               <View style={[styles.botao, { backgroundColor: cor }]}>
-                <Feather name="play" size={13} color={sobre} />
+                <Icone name="play" size={13} color={sobre} />
                 <Text variant="label" color={sobre}>{botao}</Text>
               </View>
             ) : null}

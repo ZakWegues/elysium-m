@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import * as Clipboard from 'expo-clipboard';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from './Icone';
 import { comAlfa, useTheme } from '../theme';
 import { Text } from './ui';
 import { MOV } from '../lib/motion';
@@ -225,7 +225,7 @@ function FaixaMontando({ onCancelar }: { onCancelar?: () => void }) {
   );
 }
 
-function BotaoAbrir({ rotulo, forte, icone = 'maximize-2', onPress }: { rotulo: string; forte?: boolean; icone?: keyof typeof Feather.glyphMap; onPress: () => void }) {
+function BotaoAbrir({ rotulo, forte, icone = 'maximize-2', onPress }: { rotulo: string; forte?: boolean; icone?: NomeDeIcone; onPress: () => void }) {
   const { palette } = useTheme();
   return (
     <Pressable onPress={() => { haptica.leve(); onPress(); }} accessibilityRole="button" accessibilityLabel={rotulo} hitSlop={8}
@@ -234,7 +234,7 @@ function BotaoAbrir({ rotulo, forte, icone = 'maximize-2', onPress }: { rotulo: 
         backgroundColor: comAlfa(palette.surface, 0.92),
         transform: [{ scale: pressed ? 0.97 : 1 }],
       }]}>
-      <Feather name={icone} size={13} color={forte ? palette.text : palette.textMuted} />
+      <Icone name={icone} size={13} color={forte ? palette.text : palette.textMuted} />
       <Text variant="caption" color={forte ? palette.text : palette.textMuted}>{rotulo}</Text>
     </Pressable>
   );
@@ -255,7 +255,7 @@ function TelaCheia({ html, tela, onFechar, onEstado, onPerguntar, onPedido }: {
           <Text variant="label" color={palette.textMuted}>TELA DA ELY</Text>
           <Pressable onPress={onFechar} accessibilityRole="button" accessibilityLabel="Fechar a tela" hitSlop={10}
             style={({ pressed }) => [styles.fechar, { backgroundColor: pressed ? palette.primarySoft : 'transparent' }]}>
-            <Feather name="x" size={20} color={palette.text} />
+            <Icone name="x" size={20} color={palette.text} />
           </Pressable>
         </View>
         <View style={{ flex: 1 }}>

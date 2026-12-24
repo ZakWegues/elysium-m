@@ -7,7 +7,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Line, LinearGradient as SvgGradiente, Path, Stop, SvgXml } from 'react-native-svg';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../components/Icone';
 import { Button, GradienteVivo, Text } from '../components/ui';
 import { ceuDaHora, nivelUv, pontoCardeal, posicaoDoSol } from '../lib/ceu';
 import { LugaresDoClima } from '../components/clima/Lugares';
@@ -89,13 +89,13 @@ export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pa
           <View style={{ flex: 1, flexDirection: 'row' }}>
             <Pressable onPress={() => setLugares(true)} accessibilityRole="button" accessibilityLabel={`${c?.cidade ?? 'Clima'}. Trocar de lugar`}
               style={({ pressed }) => [styles.lugar, { backgroundColor: vidro, opacity: pressed ? 0.7 : 1 }]}>
-              <Feather name="map-pin" size={15} color={v.suave} />
+              <Icone name="map-pin" size={15} color={v.suave} />
               <Text variant="label" color={v.texto} style={{ flexShrink: 1 }} numberOfLines={1}>{c?.cidade ?? 'Escolher lugar'}</Text>
-              <Feather name="repeat" size={13} color={v.suave} />
+              <Icone name="repeat" size={13} color={v.suave} />
             </Pressable>
           </View>
           <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Fechar a previsão">
-            <Feather name="chevron-down" size={28} color={v.texto} />
+            <Icone name="chevron-down" size={28} color={v.texto} />
           </Pressable>
         </View>
 
@@ -116,7 +116,7 @@ export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pa
               </Text>
               {c.em ? (
                 <Pressable onPress={() => { void carregar(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Atualizar o clima" style={[styles.linha, { marginTop: 6 }]}>
-                  <Feather name={erro ? 'cloud-off' : 'refresh-cw'} size={12} color={v.suave} />
+                  <Icone name={erro ? 'cloud-off' : 'refresh-cw'} size={12} color={v.suave} />
                   <Text variant="caption" color={v.suave}>{erro ? 'Sem internet · ' : ''}Atualizado às {horaDe(c.em)}</Text>
                 </Pressable>
               ) : null}
@@ -293,11 +293,11 @@ function Dias({ c, texto, suave }: { c: Clima; texto: string; suave: string }) {
 }
 
 function Detalhe({ icone, rotulo, valor, fundo, texto, suave, nota, children }: {
-  icone: keyof typeof Feather.glyphMap; rotulo: string; valor: string; fundo: string; texto: string; suave: string; nota?: string; children?: React.ReactNode;
+  icone: NomeDeIcone; rotulo: string; valor: string; fundo: string; texto: string; suave: string; nota?: string; children?: React.ReactNode;
 }) {
   return (
     <View style={[styles.detalhe, { backgroundColor: fundo }]}>
-      <View style={styles.linha}><Feather name={icone} size={14} color={suave} /><Text variant="caption" color={suave}>{rotulo}</Text></View>
+      <View style={styles.linha}><Icone name={icone} size={14} color={suave} /><Text variant="caption" color={suave}>{rotulo}</Text></View>
       <View style={[styles.linha, { justifyContent: 'space-between' }]}>
         <Text variant="heading" color={texto}>{valor}</Text>
         {children}
@@ -328,9 +328,9 @@ function ArcoDoSol({ nascer, por, agoraMin, texto, suave }: { nascer: string; po
         {sol && <Circle cx={sol.x} cy={sol.y} r={6} fill="#FFE89A" />}
       </Svg>
       <View style={[styles.linha, { justifyContent: 'space-between' }]}>
-        <View style={styles.linha}><Feather name="sunrise" size={13} color={suave} /><Text variant="caption" color={texto}>{nascer}</Text></View>
+        <View style={styles.linha}><Icone name="sunrise" size={13} color={suave} /><Text variant="caption" color={texto}>{nascer}</Text></View>
         <Text variant="caption" color={suave}>{t === null ? 'o sol já se pôs' : `${Math.round((1 - t) * 100)}% do dia pela frente`}</Text>
-        <View style={styles.linha}><Text variant="caption" color={texto}>{por}</Text><Feather name="sunset" size={13} color={suave} /></View>
+        <View style={styles.linha}><Text variant="caption" color={texto}>{por}</Text><Icone name="sunset" size={13} color={suave} /></View>
       </View>
     </View>
   );
@@ -342,7 +342,7 @@ function Bussola({ graus, texto, suave }: { graus: number; texto: string; suave:
     <View style={[styles.bussola, { borderColor: `${suave}` }]}>
       <Text variant="caption" color={suave} style={styles.norte}>N</Text>
       <View style={{ transform: [{ rotate: `${graus + 180}deg` }] }}>
-        <Feather name="navigation-2" size={16} color={texto} />
+        <Icone name="navigation-2" size={16} color={texto} />
       </View>
     </View>
   );

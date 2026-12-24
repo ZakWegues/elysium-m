@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 import { conversaEmMarkdown } from '../lib/exportarConversa';
 import { emFluxoExterno } from '../lib/atualizacaoOta';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../components/Icone';
 import {
   ChatSession, deleteSession, listSessions, renameSession, toggleFavorite,
 } from '../lib/chatHistoryStore';
@@ -123,10 +123,10 @@ export default function ConversationsScreen({
             <GlassCircle size={40} disabled={syncing} accessibilityLabel="Atualizar" onPress={sync}>
               {syncing
                 ? <ActivityIndicator size="small" color={palette.primary} />
-                : <Feather name="refresh-cw" size={17} color={palette.textMuted} />}
+                : <Icone name="refresh-cw" size={17} color={palette.textMuted} />}
             </GlassCircle>
             <GlassCircle size={40} accessibilityLabel="Fechar" onPress={onBack}>
-              <Feather name="x" size={20} color={palette.textMuted} />
+              <Icone name="x" size={20} color={palette.textMuted} />
             </GlassCircle>
           </>
         }
@@ -135,7 +135,7 @@ export default function ConversationsScreen({
         <Button title="+ Nova conversa" onPress={onNew} />
 
         <View style={[styles.busca, { borderColor: palette.border, borderRadius: tokens.radii.lg }]}>
-          <Feather name="search" size={16} color={palette.textMuted} />
+          <Icone name="search" size={16} color={palette.textMuted} />
           <TextInput
             value={consulta}
             onChangeText={setConsulta}
@@ -144,7 +144,7 @@ export default function ConversationsScreen({
             style={{ flex: 1, color: palette.text, fontSize: 14, paddingVertical: 0 }}
           />
           {consulta ? (
-            <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={() => setConsulta('')} hitSlop={8}><Feather name="x" size={16} color={palette.textMuted} /></Pressable>
+            <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={() => setConsulta('')} hitSlop={8}><Icone name="x" size={16} color={palette.textMuted} /></Pressable>
           ) : null}
         </View>
 
@@ -158,7 +158,7 @@ export default function ConversationsScreen({
                 <Text variant="caption" color={palette.textMuted} numberOfLines={1} style={{ flex: 1 }}>{a.titulo} · {relativeTime(a.em)}</Text>
                 {/* Compartilhar também daqui: achar pela busca e mandar adiante é o caminho comum. */}
                 <Pressable onPress={() => compartilhar(a.sessaoId)} hitSlop={12} accessibilityLabel="Compartilhar a conversa">
-                  <Feather name="share-2" size={16} color={palette.textMuted} />
+                  <Icone name="share-2" size={16} color={palette.textMuted} />
                 </Pressable>
               </View>
               <Text variant="body" numberOfLines={3}>{a.deQuem === 'eu' ? 'Você: ' : ''}{a.trecho}</Text>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import * as IntentLauncher from 'expo-intent-launcher';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone, type NomeDeIcone } from '../Icone';
 import Animated, { Easing, FadeInDown, FadeInUp, FadeOut, ReduceMotion, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useTheme } from '../../theme';
 import { GlassFill, Text, Toque } from '../ui';
@@ -132,12 +132,12 @@ function Aura({ cor }: { cor: string }) {
   );
 }
 
-function Pilula({ texto, icone, onPress }: { texto: string | null; icone?: keyof typeof Feather.glyphMap; onPress?: () => void }) {
+function Pilula({ texto, icone, onPress }: { texto: string | null; icone?: NomeDeIcone; onPress?: () => void }) {
   const { palette, tokens } = useTheme();
   const corpo = (
     <View style={[styles.pilula, { borderRadius: tokens.radii.full, paddingHorizontal: texto ? 14 : 10, borderColor: palette.border }]}>
       <GlassFill intensity={35} edge={false} blur={false} />
-      {icone ? <Feather name={icone} size={13} color={palette.textMuted} /> : <Aura cor={palette.primary} />}
+      {icone ? <Icone name={icone} size={13} color={palette.textMuted} /> : <Aura cor={palette.primary} />}
       {texto ? <Text variant="caption" color={palette.textMuted} style={{ fontSize: 12.5 }}>{texto}</Text> : null}
     </View>
   );
@@ -191,7 +191,7 @@ function CartaoConexao({
   }, [estado]);
 
   const sabido = motivo && motivo.titulo !== 'PC sem resposta' ? motivo : null;
-  let icone: keyof typeof Feather.glyphMap = 'wifi-off';
+  let icone: NomeDeIcone = 'wifi-off';
   let titulo = 'Sem contato com o PC';
   // 27/11: com a ponte do Cloudflare, "o Tailscale caiu" era um motivo falso.
   let detalhe = temPonte
@@ -234,7 +234,7 @@ function CartaoConexao({
       <GlassFill intensity={45} strong />
       <View style={styles.cartaoTopo}>
         <View style={[styles.placa, { backgroundColor: estado === 'token' ? palette.errorSoft : palette.primarySoft }]}>
-          <Feather name={icone} size={18} color={estado === 'token' ? palette.error : palette.primary} />
+          <Icone name={icone} size={18} color={estado === 'token' ? palette.error : palette.primary} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="label">{titulo}</Text>

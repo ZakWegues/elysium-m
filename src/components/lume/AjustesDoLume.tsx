@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Icone } from '../Icone';
 import { errMessage } from '../../lib/errors';
 import { erroDe } from '../../lib/textos';
 import { haptica } from '../../lib/haptica';
@@ -57,7 +57,7 @@ export function AjustesDoLume({ pairing, pele }: { pairing: Pairing; pele: PeleD
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {a.lumeBloqueados.map((n) => (
               <Pressable key={n} onPress={() => gravar({ lumeBloqueados: a.lumeBloqueados.filter((x) => x !== n) })} accessibilityRole="button" accessibilityLabel={`Liberar ${n}`} style={[styles.chip, { backgroundColor: pele.campo }]}>
-                <Text color={pele.texto}>{n}</Text><Feather name="x" size={15} color={pele.fraco} />
+                <Text color={pele.texto}>{n}</Text><Icone name="x" size={15} color={pele.fraco} />
               </Pressable>
             ))}
           </View>
@@ -96,7 +96,7 @@ function MeusDados({ pairing, pele }: { pairing: Pairing; pele: PeleDoLume }) {
   return (
     <View style={{ gap: 12 }}>
       <Pressable onPress={() => setAberta(!aberta)} accessibilityRole="button" accessibilityState={{ expanded: aberta }} style={styles.linha}>
-        <Titulo pele={pele}>Meus dados</Titulo><Feather name={aberta ? 'chevron-up' : 'chevron-down'} size={20} color={pele.fraco} />
+        <Titulo pele={pele}>Meus dados</Titulo><Icone name={aberta ? 'chevron-up' : 'chevron-down'} size={20} color={pele.fraco} />
       </Pressable>
       <Text variant="caption" color={pele.fraco}>Para preencher formulários. Ficam cifrados no PC e a IA não vê os valores. As senhas ficam só no PC, em Ajustes › Lume.</Text>
       {aberta && d ? (
