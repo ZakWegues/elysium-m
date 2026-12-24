@@ -41,7 +41,7 @@ import { trocarModo, useModo } from '../lib/modo';
 import { ligarBrilhoSegueAparelho, useBrilhoSegueAparelho } from '../lib/brilhoAparelho';
 import { mudarBolota, useAjusteDaBolota } from '../lib/bolotaAjuste';
 import { ligarBarraVidro, useBarraVidro } from '../lib/barraVidro';
-import { ligarWidgetsColoridos, useWidgetsColoridos } from '../lib/widgetsColoridos';
+import { DesignsDosLugares } from '../components/ajustes/DesignsDosLugares';
 import { ligarBolha, TEM_BOLHA, useBolha } from '../lib/bolhaFlutuante';
 import { ligarEconomia, useEconomia } from '../lib/ritmo';
 import { BARRA_VIDRO } from '../components/BarraVidro';
@@ -441,7 +441,6 @@ function SecaoAparencia() {
   const segue = useBrilhoSegueAparelho();
   const bolota = useAjusteDaBolota();
   const barraDeVidro = useBarraVidro();
-  const coloridos = useWidgetsColoridos();
   const economia = useEconomia();
   return (
     <View style={{ gap: tokens.spacing.lg }}>
@@ -475,11 +474,11 @@ function SecaoAparencia() {
           );
         })}
       </View>
+      <DesignsDosLugares />
       <SecaoFundo />
-      <SectionHeader titulo="Efeitos" />
+      <SectionHeader titulo="Movimento e bateria" />
       <ListGroup>
-        <ListRow icone="layout" titulo="Widgets coloridos" detalhe="A Início com um destaque que muda com o seu dia" acessorio="switch" ligado={coloridos} onToggle={ligarWidgetsColoridos} />
-        <ListRow icone="battery" titulo="Economia de bateria" detalhe="Para o fundo e a esfera" acessorio="switch" ligado={economia} onToggle={ligarEconomia} divisor />
+        <ListRow icone="battery" titulo="Economia de bateria" detalhe="Para o fundo e a esfera" acessorio="switch" ligado={economia} onToggle={ligarEconomia} />
         <ListRow icone="circle" titulo="Bolota da Ely" acessorio="switch" ligado={bolota.estado !== 'desligada'} onToggle={(v) => mudarBolota({ estado: v ? 'solta' : 'desligada' })} divisor />
         {BARRA_VIDRO ? <ListRow icone="droplet" titulo="Barra com liquid glass" acessorio="switch" ligado={barraDeVidro} onToggle={ligarBarraVidro} divisor /> : null}
         {VIDRO_NATIVO && familiaResolvida !== 'stark' ? <ListRow icone="sun" titulo="Brilho segue o celular" detalhe="O reflexo do vidro inclina com o aparelho" acessorio="switch" ligado={segue} onToggle={ligarBrilhoSegueAparelho} divisor /> : null}

@@ -1,8 +1,9 @@
 import type Feather from '@expo/vector-icons/Feather';
 import { chavePorPc } from '../../lib/pcAtivo';
 import type { Pairing } from '../../lib/pairing';
-import type { Clima, DiskEntry, EstadoFoco, ItemSaude, Lista, PowerOperation, ProcessEntry, Reminder, Sugestao, TimerPc } from '../../lib/rpc';
+import type { Clima, DiskEntry, EventoAgenda, MemoryFact, Rotina, EstadoFoco, ItemSaude, Lista, PowerOperation, ProcessEntry, Reminder, Sugestao, TimerPc } from '../../lib/rpc';
 import type { TelemetryFrame } from '../../lib/telemetry';
+import type { MailboxMessage } from '../../lib/mailbox';
 import type { MusicaAgora } from '../../components/hoje/CartoesAgora';
 import type { Tam } from '../../lib/gradeInicio';
 import type { EntradaPalco } from '../../lib/palco';
@@ -10,8 +11,8 @@ import type { EntradaPalco } from '../../lib/palco';
 /** Tipos e constantes da Início (bloco 81) — partilhados pela tela, pelos cards e pela busca. */
 
 export const CHAVE_CARDS = 'elysium_home_cards';
-/** O arranjo dos "Widgets coloridos": separado, para o de sempre voltar intacto ao desligar. */
-export const CHAVE_CARDS_COLORIDOS = 'elysium_home_cards_coloridos';
+/** O arranjo na grade, igual em qualquer design. O antigo (acima) fica guardado e serve de ponto de partida. */
+export const CHAVE_CARDS_GRADE = 'elysium_home_cards_coloridos';
 
 /** O nome do dono, guardado pela Início (o Chat usa na saudação sob a esfera). */
 export const CHAVE_NOME = 'elysium_nome_do_usuario_v1';
@@ -47,9 +48,17 @@ export type Dados = {
   timers: { lista: TimerPc[]; diferenca: number } | null;
   /** 22/12: desde quando há um jogo em tela cheia no PC; `null` = nenhum. */
   telaCheiaDesde: number | null;
+  /** 24/12: os que só o PC tinha; `null` = ainda não veio (ou PC anterior à 2.105). */
+  conversas: { id: string; title: string; updatedAt: number; favorite: boolean }[] | null;
+  rotinas: Rotina[] | null;
+  agenda: EventoAgenda[] | null;
+  memoria: MemoryFact[] | null;
+  programas: string[] | null;
+  recados: MailboxMessage[] | null;
+  avisos: string[] | null;
 };
 
-import { CARDS_PADRAO_V2, CARDS_PADRAO_V3 } from '../../lib/layoutInicio';
+import { CARDS_PADRAO_V3 } from '../../lib/layoutInicio';
 
 export type Ctx = {
   dados: Dados;
@@ -57,6 +66,8 @@ export type Ctx = {
   ocupado: boolean;
   navegar: (tela: 'chat' | 'control' | 'rotinas') => void;
   abrirPlayer: () => void;
+  abrirConversa: (id: string) => void;
+  abrirCaixa: () => void;
   energia: (op: PowerOperation, label: string, aviso: string) => void;
   agendarDesligamento: (segundos: number) => void;
   cancelarDesligamento: () => void;
@@ -80,23 +91,16 @@ export type DefCard = {
   icone: keyof typeof Feather.glyphMap;
   /** Chaves de dado que este card consome — só o que os visíveis pedem é buscado. */
   precisa: (keyof Dados)[];
-  /** A altura escolhida é o mínimo: o conteúdo varia e não pode ser cortado. */
-  cresce?: boolean;
   /** 22/12: desenha a própria moldura (cor, canto, título): a tela não põe outra em volta. */
   cru?: boolean;
   /** Sem novidade: em vez de um card vazio, entra na linha "Sem novidade" do fim. */
   vazio?: (d: Dados) => boolean;
-  /** 23/12: os tamanhos que tem na grade dos coloridos; o primeiro é o de fábrica. Sem nada: completo (e pequeno, se tiver `miudo`). */
+  /** 23/12: os tamanhos que tem na grade; o primeiro é o de fábrica. Sem nada: completo (e pequeno, se tiver `miudo`). */
   tams?: readonly Tam[];
   /** O card no tamanho pequeno: um dado, uma linha e para onde leva. */
   miudo?: (c: Ctx) => { cores: readonly [string, string, string]; valor?: string; texto: string; ir: () => void };
   corpo: (c: Ctx, tam: Tam) => React.ReactNode;
 };
 
-/**
- * Ordem de fábrica. Card fora desta lista existe, mas nasce desligado. Fase 22: cinco em vez
- * de onze (lib/layoutInicio.ts) — o resto fica em "Personalizar".
- */
-export const CARDS_PADRAO: string[] = [...CARDS_PADRAO_V2];
-/** 22/12: com os "Widgets coloridos", os seis cards vivos embaixo do destaque. */
-export const CARDS_PADRAO_COLORIDOS: string[] = [...CARDS_PADRAO_V3];
+/** Ordem de fábrica: os seis cards vivos embaixo do destaque. Os outros ficam em "Pôr na Início". */
+export const CARDS_PADRAO: string[] = [...CARDS_PADRAO_V3];

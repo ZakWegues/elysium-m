@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { mistura } from '../../lib/ceu';
+import { useDesign } from '../../lib/designs';
 import { acentoDaCapa, type EstadoMesa, type MidiaMesa } from '../../lib/mesa';
 import type { Pairing } from '../../lib/pairing';
 import { TemaEscuro, useTheme } from '../../theme';
@@ -22,14 +23,22 @@ export function CartaoDaMusica({ pairing, estado, parado, aoErro, style, childre
 }) {
   const midia = estado?.midia ?? null;
   const { viva } = useCorDaMusica(midia);
+  const { palette } = useTheme();
+  const miolo = (acento: string, escuro: string) => (
+    <>
+      <TocandoAgora pairing={pairing} midia={midia} acento={acento} escuro={escuro} parado={parado} aoErro={aoErro} />
+      <SomDaMesa pairing={pairing} som={estado?.som ?? null} aoErro={aoErro} />
+      {children}
+    </>
+  );
+  // 24/12: no Básico, a superfície do tema; a cor fica só no disco e no botão de tocar.
+  if (useDesign('mesa') === 'basico') return <View style={[styles.cartao, { backgroundColor: palette.surfaceRaised }, style]}>{miolo(palette.primary, '#1B1A20')}</View>;
   return (
     <TemaEscuro cor="#FFFFFF">
       <View style={[styles.cartao, style]}>
         {/* Escurecida até o branco ler bem em cima. */}
         <LinearGradient colors={[viva.fundo[0], mistura(viva.fundo[0], '#08070C', 0.55)]} start={{ x: 0.1, y: 0 }} end={{ x: 0.75, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} />
-        <TocandoAgora pairing={pairing} midia={midia} acento={viva.brilho[0]} escuro={viva.fundo[0]} parado={parado} aoErro={aoErro} />
-        <SomDaMesa pairing={pairing} som={estado?.som ?? null} aoErro={aoErro} />
-        {children}
+        {miolo(viva.brilho[0], viva.fundo[0])}
       </View>
     </TemaEscuro>
   );

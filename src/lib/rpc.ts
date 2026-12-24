@@ -310,6 +310,13 @@ export type RpcMethod =
   // Fase 20 (contrato): existiam no PC sem tipo aqui. O teste `contrato.test.ts` cobra.
   | 'agenda.status'
   | 'agenda.dia'
+  | 'system.avisos'
+  | 'lume.pedir'
+  | 'lume.estado'
+  | 'lume.parar'
+  | 'lume.recado'
+  | 'lume.responder'
+  | 'lume.provas'
   | 'chat.search'
   | 'comandos.save'
   | 'comandos.delete'
@@ -988,6 +995,13 @@ export type RpcResults = {
   'chat.starters': { starters: string[] };
   'agenda.status': { configurado: boolean; conectado: boolean; conta: string };
   'agenda.dia': { eventos: EventoAgenda[]; frase: string };
+  'system.avisos': { avisos: string[] };
+  'lume.pedir': { ok: true };
+  'lume.estado': EstadoDoLume;
+  'lume.parar': { ok: true };
+  'lume.recado': { ok: boolean };
+  'lume.responder': { ok: boolean };
+  'lume.provas': { rodando: boolean; feitas: { nome: string; ok: boolean }[] };
   'chat.search': { achados: AchadoConversa[] };
   'comandos.save': { comando: ComandoIa };
   'comandos.delete': { ok: boolean };
@@ -1078,6 +1092,8 @@ export type SyncedChatSession = {
 };
 
 /** Compromisso do Google Agenda (só leitura) — `agenda.ts` do desktop. */
+/** 24/12: o que o Lume está fazendo no PC (`lume.ts` do desktop). */
+export type EstadoDoLume = { trabalhando: boolean; pedido: string; agora: string; passos: { texto: string; em: number }[]; pergunta: string; confirma: string; fim: { fim: 'feito' | 'parado' | 'erro'; texto: string } | null };
 export type EventoAgenda = { id: string; titulo: string; inicio: number; fim: number; diaInteiro: boolean; local?: string };
 /** Um trecho achado na busca das conversas do PC. */
 export type AchadoConversa = { sessaoId: string; titulo: string; trecho: string; em: number; deQuem: 'eu' | 'elysium' };

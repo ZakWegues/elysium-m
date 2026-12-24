@@ -5,12 +5,15 @@ import { definirAtivo, useAcademia } from '../../lib/academiaLocal';
 import { haptica } from '../../lib/haptica';
 import { ajustarDescanso, ajustarSerie, marcarNaInicio, painelDoTreino, relogio, type TreinoAtivo } from '../../lib/treinoAtivo';
 import { useAVista } from '../AbaViva';
+import { LUZ_DA_CENA } from '../../lib/palco';
 import { Text } from '../ui';
+import { usePele } from './pecas';
 
 /** 22/12 — o treino inteiro dentro da Início: séries, peso, repetições, descanso e troca de exercício. */
 const numero = (n: number) => String(n).replace('.', ',');
 
-export function Treinando({ ativo, luz, escuro }: { ativo: TreinoAtivo; luz: string; escuro: string }) {
+export function Treinando({ ativo }: { ativo: TreinoAtivo }) {
+  const { basico, forte, fraco, trilho, meio, sobreLuz, ...pele } = usePele(), luz = pele.luz(LUZ_DA_CENA.treino);
   const { copia } = useAcademia();
   /** O exercício que ele escolheu ver; nulo = o da vez. */
   const [vendo, setVendo] = useState<number | null>(null);
@@ -38,35 +41,35 @@ export function Treinando({ ativo, luz, escuro }: { ativo: TreinoAtivo; luz: str
   const descanso = (d: number | 'pular') => { void haptica.leve(); definirAtivo(ajustarDescanso(ativo, d, Date.now())); };
   const ver = (dir: 1 | -1) => { void haptica.leve(); setVendo(Math.min(p.nExercicios - 1, Math.max(0, p.ex + dir))); };
 
-  const vidro = { backgroundColor: `${escuro}B8` };
+  const vidro = { backgroundColor: basico ? trilho : '#0A342AB8' };
   const Passo = ({ campo, valor }: { campo: 'kg' | 'reps'; valor: string }) => (
     <View style={[styles.passo, vidro]}>
-      <Pressable onPress={() => ajustar(campo, -1)} accessibilityRole="button" accessibilityLabel={`Diminuir ${campo === 'kg' ? 'o peso' : 'as repetições'}`} style={styles.mais}><Feather name="minus" size={18} color="#fff" /></Pressable>
-      <Text variant="label" color="#fff" numberOfLines={1} style={styles.valor}>{valor}<Text variant="caption" color="#FFFFFFCC"> {campo}</Text></Text>
-      <Pressable onPress={() => ajustar(campo, 1)} accessibilityRole="button" accessibilityLabel={`Aumentar ${campo === 'kg' ? 'o peso' : 'as repetições'}`} style={styles.mais}><Feather name="plus" size={18} color="#fff" /></Pressable>
+      <Pressable onPress={() => ajustar(campo, -1)} accessibilityRole="button" accessibilityLabel={`Diminuir ${campo === 'kg' ? 'o peso' : 'as repetições'}`} style={styles.mais}><Feather name="minus" size={18} color={forte} /></Pressable>
+      <Text variant="label" color={forte} numberOfLines={1} style={styles.valor}>{valor}<Text variant="caption" color={fraco}> {campo}</Text></Text>
+      <Pressable onPress={() => ajustar(campo, 1)} accessibilityRole="button" accessibilityLabel={`Aumentar ${campo === 'kg' ? 'o peso' : 'as repetições'}`} style={styles.mais}><Feather name="plus" size={18} color={forte} /></Pressable>
     </View>
   );
 
   return (
     <View style={{ gap: 14 }} pointerEvents="box-none">
       <View style={styles.linha} pointerEvents="box-none">
-        <Text variant="display" color="#fff" style={styles.tempo} accessibilityLabel={resta > 0 ? `Descanso, faltam ${relogio(resta)}` : `Treinando há ${relogio(agora - ativo.inicio)}`}>{relogio(resta > 0 ? resta : agora - ativo.inicio)}</Text>
+        <Text variant="display" color={forte} style={styles.tempo} accessibilityLabel={resta > 0 ? `Descanso, faltam ${relogio(resta)}` : `Treinando há ${relogio(agora - ativo.inicio)}`}>{relogio(resta > 0 ? resta : agora - ativo.inicio)}</Text>
         {resta > 0 && ([[15, '+15 s'], ['pular', 'Pular']] as const).map(([d, t]) => (
-          <Pressable key={t} onPress={() => descanso(d)} hitSlop={6} accessibilityRole="button" style={styles.pilula}><Text variant="caption" color="#fff">{t}</Text></Pressable>
+          <Pressable key={t} onPress={() => descanso(d)} hitSlop={6} accessibilityRole="button" style={[styles.pilula, { backgroundColor: trilho }]}><Text variant="caption" color={forte}>{t}</Text></Pressable>
         ))}
       </View>
       <View style={{ gap: 8 }} pointerEvents="box-none">
         <View style={styles.linha} pointerEvents="box-none">
-          <Text variant="subheading" color="#fff" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.nome} accessibilityRole="header">{p.exercicio}</Text>
+          <Text variant="subheading" color={forte} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.nome} accessibilityRole="header">{p.exercicio}</Text>
           {([[-1, 'chevron-left', 'Exercício anterior', p.ex === 0], [1, 'chevron-right', 'Próximo exercício', p.ex >= p.nExercicios - 1]] as const).map(([d, icone, rotulo, fim]) => (
-            <Pressable key={icone} onPress={() => ver(d)} disabled={fim} hitSlop={8} accessibilityRole="button" accessibilityLabel={rotulo} style={{ opacity: fim ? 0.3 : 0.9 }}><Feather name={icone} size={22} color="#fff" /></Pressable>
+            <Pressable key={icone} onPress={() => ver(d)} disabled={fim} hitSlop={8} accessibilityRole="button" accessibilityLabel={rotulo} style={{ opacity: fim ? 0.3 : 0.9 }}><Feather name={icone} size={22} color={forte} /></Pressable>
           ))}
         </View>
         {/* Um traço por série: cheio é feita. Tocar marca ou desmarca. */}
         <View style={styles.series} pointerEvents="box-none">
           {p.series.map((s, i) => (
             <Pressable key={i} onPress={() => marcar(i)} hitSlop={{ top: 12, bottom: 12 }} accessibilityRole="checkbox" accessibilityState={{ checked: s.feita }} accessibilityLabel={`Série ${i + 1}${s.reps ? `, ${s.kg === null ? '' : `${numero(s.kg)} kg, `}${s.reps} repetições` : ''}`}
-              style={[styles.serie, { backgroundColor: s.feita ? luz : s.atual ? '#FFFFFF8C' : '#FFFFFF38' }]} />
+              style={[styles.serie, { backgroundColor: s.feita ? luz : s.atual ? meio : trilho }]} />
           ))}
         </View>
       </View>
@@ -78,7 +81,7 @@ export function Treinando({ ativo, luz, escuro }: { ativo: TreinoAtivo; luz: str
       )}
       {(p.i !== null || p.proximo) && (
         <Pressable onPress={() => (p.i !== null ? marcar(p.i) : setVendo(null))} accessibilityRole="button" style={({ pressed }) => [styles.feita, { backgroundColor: luz, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-          <Text variant="label" color={escuro} style={{ fontSize: 15 }}>{p.i !== null ? 'Série feita' : 'Próximo exercício'}</Text>
+          <Text variant="label" color={basico ? sobreLuz : '#0A342A'} style={{ fontSize: 15 }}>{p.i !== null ? 'Série feita' : 'Próximo exercício'}</Text>
         </Pressable>
       )}
     </View>
@@ -88,7 +91,7 @@ export function Treinando({ ativo, luz, escuro }: { ativo: TreinoAtivo; luz: str
 const styles = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tempo: { fontSize: 44, lineHeight: 50, fontWeight: '700', fontVariant: ['tabular-nums'], marginRight: 6 },
-  pilula: { minHeight: 34, paddingHorizontal: 10, borderRadius: 11, justifyContent: 'center', backgroundColor: '#FFFFFF2B' },
+  pilula: { minHeight: 34, paddingHorizontal: 10, borderRadius: 11, justifyContent: 'center' },
   nome: { flexShrink: 1, marginRight: 4, fontSize: 18, lineHeight: 22, fontWeight: '700' },
   series: { flexDirection: 'row', gap: 6, maxWidth: '70%' },
   serie: { flex: 1, maxWidth: 44, height: 7, borderRadius: 4 },

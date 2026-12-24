@@ -553,6 +553,30 @@
       "destructive": false
     },
     {
+      "method": "lume.estado",
+      "destructive": false
+    },
+    {
+      "method": "lume.parar",
+      "destructive": false
+    },
+    {
+      "method": "lume.pedir",
+      "destructive": true
+    },
+    {
+      "method": "lume.provas",
+      "destructive": false
+    },
+    {
+      "method": "lume.recado",
+      "destructive": true
+    },
+    {
+      "method": "lume.responder",
+      "destructive": true
+    },
+    {
       "method": "mailbox.messages.delete",
       "destructive": true
     },
@@ -994,6 +1018,10 @@
     },
     {
       "method": "suggestions.list",
+      "destructive": false
+    },
+    {
+      "method": "system.avisos",
       "destructive": false
     },
     {

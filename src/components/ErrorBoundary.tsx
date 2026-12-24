@@ -18,6 +18,15 @@ function colors() {
   };
 }
 
+/** 24/12: um pedaço da tela com dado torto não derruba o resto; quando o dado muda (`chave`), ele tenta de novo. */
+export class SoEstePedaco extends Component<{ chave: unknown; reserva: ReactNode; children: ReactNode }, { chave: unknown; caiu: boolean }> {
+  state = { chave: this.props.chave, caiu: false };
+  static getDerivedStateFromError() { return { caiu: true }; }
+  static getDerivedStateFromProps(p: { chave: unknown }, s: { chave: unknown }) { return p.chave === s.chave ? null : { chave: p.chave, caiu: false }; }
+  componentDidCatch(error: Error) { console.error('[pedaço]', error.message); }
+  render() { return this.state.caiu ? this.props.reserva : this.props.children; }
+}
+
 type Props = { children: ReactNode };
 type State = { error: Error | null };
 

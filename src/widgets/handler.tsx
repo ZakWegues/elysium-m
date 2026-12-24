@@ -297,7 +297,9 @@ export async function atualizarWidgetEstado(_pairing?: Pairing | null): Promise<
   for (const nome of [WIDGET_PC, WIDGET_HOJE, WIDGET_CLIMA]) await atualizar(nome);
 }
 
-/** A cor do tema mudou no app: os widgets acompanham (a Ely não lê nada do PC). */
-export async function atualizarWidgetsEstaticos(): Promise<void> {
-  await atualizar(WIDGET_ELY);
+/** 24/12: trocou o design ou o tema dos widgets: esquece o desenho antigo e refaz todos. */
+export async function redesenharWidgets(): Promise<void> {
+  ultimos.clear();
+  await Promise.all([WIDGET_ELY, WIDGET_PC, WIDGET_HOJE, WIDGET_CLIMA].map(atualizar));
 }
+

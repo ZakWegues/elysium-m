@@ -16,7 +16,7 @@ import type { Parte } from '../../lib/partesDoCorpo';
 import { esquecido, type TreinoAtivo } from '../../lib/treinoAtivo';
 import { useTheme } from '../../theme';
 import { ActionSheet, Text } from '../ui';
-import { CorpoSolto, LinhaQueMede, RAIO } from './pecas';
+import { CorpoSolto, LinhaQueMede, RAIO, usePele } from './pecas';
 import { Treinando } from './Treinando';
 
 /**
@@ -37,7 +37,6 @@ export function Palco({ entrada, ativo, abertura, chegou, onAcao }: {
   chegou: number;
   onAcao: (acao: AcaoPalco) => void;
 }) {
-  const { palette } = useTheme();
   const [memoria, setMemoria] = useState<MemoriaPalco | null>(null);
   const [ordem, setOrdem] = useState<TipoPalco[]>([]);
   const [largura, setLargura] = useState(0);
@@ -115,7 +114,8 @@ function Barra({ opcoes, pagina, x, passo, rolagem, onPegar }: {
   const { palette } = useTheme();
   const [larg, setLarg] = useState(0);
   const n = opcoes.length, aba = (larg - 12) / n, inicio = useSharedValue(0);
-  const cores = opcoes.map((o) => CORES_DA_CENA[o.cena][0]);
+  const pele = usePele();
+  const cores = opcoes.map((o) => (pele.basico ? palette.selecao : CORES_DA_CENA[o.cena][0]));
   const pilula = useAnimatedStyle(() => {
     const p = Math.min(n - 1, Math.max(0, passo > 0 ? x.value / passo : 0));
     return { transform: [{ translateX: p * aba }], backgroundColor: interpolateColor(p, cores.map((_, i) => i), cores) };
@@ -135,7 +135,7 @@ function Barra({ opcoes, pagina, x, passo, rolagem, onPegar }: {
           <Pressable key={o.tipo} accessibilityRole="tab" accessibilityLabel={NOME_DO_PALCO[o.tipo]} accessibilityState={{ selected: i === pagina }}
             onPress={() => { onPegar(); rolagem.current?.scrollTo({ x: i * passo, animated: true }); }} style={({ pressed }) => [styles.aba, { opacity: pressed ? 0.8 : 1 }]}>
             <Mini o={o} />
-            <Text variant="label" color={i === pagina ? '#fff' : palette.textMuted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, fontSize: 13.5 }}>{NOME_DO_PALCO[o.tipo]}</Text>
+            <Text variant="label" color={i === pagina ? pele.forte : palette.textMuted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, fontSize: 13.5 }}>{NOME_DO_PALCO[o.tipo]}</Text>
           </Pressable>
         ))}
       </View>
@@ -160,7 +160,8 @@ function Cena({ o, i, x, largura, ativo, escondida, onAcao, onMenu }: {
     const p = [(i - 1) * (largura + VAO), i * (largura + VAO), (i + 1) * (largura + VAO)];
     return { transform: [{ translateX: interpolate(x.value, p, [largura * 0.25, 0, -largura * 0.25]) }] };
   });
-  const cores = CORES_DA_CENA[o.cena], luz = LUZ_DA_CENA[o.cena], treinando = o.tipo === 'treinando' && ativo;
+  const pele = usePele(), { basico, forte, fraco } = pele;
+  const cores = pele.cores(CORES_DA_CENA[o.cena]), luz = pele.luz(LUZ_DA_CENA[o.cena]), treinando = o.tipo === 'treinando' && ativo;
   const parte = (o.parte as Parte | null) ?? null;
   const fundo = useMemo(() => fundoDaCena(o.cena), [o.cena]);
   const arte = useMemo(() => (parte || o.trecho ? '' : arteDoPalco(o)), [o.arte, o.ceu, o.trecho, parte]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -168,7 +169,7 @@ function Cena({ o, i, x, largura, ativo, escondida, onAcao, onMenu }: {
     <Animated.View entering={FadeInDown.duration(420).reduceMotion(ReduceMotion.System)} style={[styles.cena, { width: largura }]}
       accessibilityElementsHidden={escondida} importantForAccessibility={escondida ? 'no-hide-descendants' : 'auto'}>
       <LinearGradient colors={cores} locations={[0, 0.52, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.75, y: 1 }} style={StyleSheet.absoluteFill} />
-      <View style={StyleSheet.absoluteFill} pointerEvents="none"><SvgXml xml={fundo} width="100%" height="100%" /></View>
+      {!basico && <View style={StyleSheet.absoluteFill} pointerEvents="none"><SvgXml xml={fundo} width="100%" height="100%" /></View>}
       <Animated.View style={[StyleSheet.absoluteFill, camada]} pointerEvents="none">
         {parte ? <CorpoSolto parte={parte} lado={treinando ? 280 : 236} style={treinando ? { right: -92, top: 0 } : { right: -46, top: 8 }} /> : null}
         {arte ? <View style={styles.arte}><SvgXml xml={arte} width={104} height={104} /></View> : null}
@@ -184,27 +185,27 @@ function Cena({ o, i, x, largura, ativo, escondida, onAcao, onMenu }: {
       </Animated.View>
       {/* Escurece atrás do texto: tudo se lê, e o desenho continua aceso. */}
       {parte ? <LinearGradient pointerEvents="none" colors={[`${cores[1]}${treinando ? 'E0' : 'C0'}`, `${cores[1]}00`]} start={{ x: treinando ? 0.4 : 0.3, y: 0 }} end={{ x: treinando ? 1 : 0.75, y: 0 }} style={StyleSheet.absoluteFill} /> : null}
-      <LinearGradient pointerEvents="none" colors={[`${cores[2]}00`, `${cores[2]}D9`]} locations={[0.5, 1]} style={StyleSheet.absoluteFill} />
+      {!basico && <LinearGradient pointerEvents="none" colors={[`${cores[2]}00`, `${cores[2]}D9`]} locations={[0.5, 1]} style={StyleSheet.absoluteFill} />}
       <LinhaQueMede medida={o.medida} cor={luz} raio={RAIO} />
       {/* O cartão inteiro abre a área; o botão faz. */}
       <Pressable onPress={() => onAcao(toqueDoPalco(o))} accessibilityRole="button" accessibilityLabel={`Abrir ${NOME_DO_PALCO[o.tipo]}`} style={StyleSheet.absoluteFill} />
       <View style={styles.topo} pointerEvents="box-none">
-        <View style={{ flex: 1 }} pointerEvents="none"><Text variant="label" color="#FFFFFFE0" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{treinando && !o.grande ? (esquecido(treinando, Date.now()) ? 'Esqueceu de terminar?' : treinando.nome) : o.porque}</Text></View>
+        <View style={{ flex: 1 }} pointerEvents="none"><Text variant="label" color={fraco} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{treinando && !o.grande ? (esquecido(treinando, Date.now()) ? 'Esqueceu de terminar?' : treinando.nome) : o.porque}</Text></View>
         <Pressable onPress={onMenu} hitSlop={12} accessibilityRole="button" accessibilityLabel="Mais opções deste destaque" style={styles.menu}>
-          <Feather name="more-horizontal" size={20} color="#FFFFFFE6" />
+          <Feather name="more-horizontal" size={20} color={fraco} />
         </Pressable>
       </View>
-      {treinando ? <Treinando ativo={treinando} luz={luz} escuro="#0A342A" /> : (
+      {treinando ? <Treinando ativo={treinando} /> : (
         <>
           <View pointerEvents="none" style={{ marginTop: 'auto', gap: 3, maxWidth: parte || arte || o.trecho ? '60%' : '100%' }}>
-            {o.grande ? <Text variant="display" color="#fff" numberOfLines={1} adjustsFontSizeToFit style={styles.grande}>{o.grande}</Text> : null}
-            <Text variant="display" color="#fff" numberOfLines={o.grande ? 2 : 3} adjustsFontSizeToFit minimumFontScale={0.65} style={o.grande ? styles.titulo : styles.tituloSo} accessibilityRole="header">{o.titulo.charAt(0).toUpperCase() + o.titulo.slice(1)}</Text>
-            {o.detalhe ? <Text variant="body" color="#FFFFFFDB" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75} style={{ lineHeight: 19, fontSize: 14 }}>{o.detalhe}</Text> : null}
+            {o.grande ? <Text variant="display" color={forte} numberOfLines={1} adjustsFontSizeToFit style={styles.grande}>{o.grande}</Text> : null}
+            <Text variant="display" color={forte} numberOfLines={o.grande ? 2 : 3} adjustsFontSizeToFit minimumFontScale={0.65} style={o.grande ? styles.titulo : styles.tituloSo} accessibilityRole="header">{o.titulo.charAt(0).toUpperCase() + o.titulo.slice(1)}</Text>
+            {o.detalhe ? <Text variant="body" color={fraco} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75} style={{ lineHeight: 19, fontSize: 14 }}>{o.detalhe}</Text> : null}
           </View>
           <View style={{ flexDirection: 'row', marginTop: 6, marginBottom: 'auto' }} pointerEvents="box-none">
             {o.botoes.map((b) => (
               <Pressable key={b.texto} onPress={() => onAcao(b.acao)} accessibilityRole="button" style={({ pressed }) => [styles.botao, { backgroundColor: luz, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
-                <Text variant="label" color="#16181D" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{b.texto}</Text>
+                <Text variant="label" color={pele.sobreLuz} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{b.texto}</Text>
               </Pressable>
             ))}
           </View>

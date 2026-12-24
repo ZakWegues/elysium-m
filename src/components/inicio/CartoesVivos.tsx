@@ -15,7 +15,7 @@ import type { Pairing } from '../../lib/pairing';
 import type { TelemetryFrame } from '../../lib/telemetry';
 import { corDaArea, useTheme } from '../../theme';
 import { Card, Sheet, Text } from '../ui';
-import { BRANCO, BRANCO_FRACO, Colorido, RAIO, Titulo } from './pecas';
+import { Colorido, RAIO, Titulo, usePele } from './pecas';
 
 /** 22/12 — os cards vivos da Início nova: cada um diz a coisa de agora e age ali mesmo. */
 
@@ -82,13 +82,13 @@ export function UmaRapida({ pairing, tam, onAbrir }: { pairing: Pairing; tam: Ta
 function Convite({ tam, aberta, onAbrir, children }: { tam: Tam; aberta: boolean; onAbrir: () => void; children: ReactNode }) {
   const { copia, pronto } = useEstudo();
   const materia = useMemo(() => { const q = pronto ? perguntaRapida(copia, 0) : null; return q ? temaDe(q.tema)?.nomeMateria : undefined; }, [pronto, aberta]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lado = tam === 'm' ? 118 : 78;
+  const lado = tam === 'm' ? 118 : 78, { forte, fraco } = usePele();
   return (
     <>
       <Colorido cores={CORES_DA_CENA.estudo} luz={LUZ_DA_CENA.estudo} onPress={onAbrir} rotulo={`Uma pergunta rápida${materia ? ` de ${materia}` : ''}. Responder`} style={{ justifyContent: 'flex-end', gap: 2 }}
         fundo={<View style={{ position: 'absolute', right: tam === 'm' ? 14 : 2, top: tam === 'm' ? 14 : 0 }} pointerEvents="none"><SvgXml xml={ARTES.cartas} width={lado} height={lado} /></View>}>
-        <Text variant="label" color={BRANCO} style={{ fontSize: tam === 'm' ? 19 : 15, lineHeight: tam === 'm' ? 24 : 19, fontWeight: '700' }}>Uma rápida</Text>
-        {materia ? <Text variant="caption" color={BRANCO_FRACO} numberOfLines={1} adjustsFontSizeToFit>{materia}</Text> : null}
+        <Text variant="label" color={forte} style={{ fontSize: tam === 'm' ? 19 : 15, lineHeight: tam === 'm' ? 24 : 19, fontWeight: '700' }}>Uma rápida</Text>
+        {materia ? <Text variant="caption" color={fraco} numberOfLines={1} adjustsFontSizeToFit>{materia}</Text> : null}
       </Colorido>
       {children}
     </>
@@ -97,6 +97,7 @@ function Convite({ tam, aberta, onAbrir, children }: { tam: Tam; aberta: boolean
 
 function Questao({ pairing, onAbrir }: { pairing: Pairing; onAbrir: () => void }) {
   const { palette } = useTheme();
+  const { basico } = usePele();
   const { copia, prova, pronto } = useEstudo();
   const [n, setN] = useState(0);
   const [q, setQ] = useState<ReturnType<typeof perguntaRapida>>(null);
@@ -107,7 +108,7 @@ function Questao({ pairing, onAbrir }: { pairing: Pairing; onAbrir: () => void }
   if (!q) return null;
   // A cor é a da matéria: dá para saber o assunto antes de ler.
   const claro = palette.claro, tema = temaDe(q.tema), cor = corDaMateria(tema?.materia)[claro ? 'claro' : 'escuro'];
-  const base = claro ? '#FFFFFF' : '#1C1D21', texto = claro ? '#1B1D22' : '#F4F4F6', fraco = `${texto}B8`;
+  const base = basico ? palette.surface : claro ? '#FFFFFF' : '#1C1D21', texto = claro ? '#1B1D22' : '#F4F4F6', fraco = `${texto}B8`;
   const certa = marcou === q.c;
 
   function responder(i: number) {
@@ -119,8 +120,8 @@ function Questao({ pairing, onAbrir }: { pairing: Pairing; onAbrir: () => void }
   function outra() { void haptica.leve(); pulos.current = marcou === null ? pulos.current + 1 : 0; setN((v) => v + 1); }
 
   return (
-    <View style={[styles.rapida, { borderColor: `${cor}42` }]}>
-      <LinearGradient colors={[mistura(base, cor, 0.26), mistura(base, cor, 0.1)]} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 1 }} style={StyleSheet.absoluteFill} />
+    <View style={[styles.rapida, { borderColor: basico ? palette.border : `${cor}42` }]}>
+      <LinearGradient colors={[mistura(base, cor, basico ? 0 : 0.26), mistura(base, cor, basico ? 0 : 0.1)]} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 1 }} style={StyleSheet.absoluteFill} />
       <View style={styles.titulo}>
         <Text variant="label" color={fraco} style={{ flex: 1 }}>Uma rápida</Text>
         <Text variant="label" color={cor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1 }}>{tema?.nomeMateria}</Text>
@@ -133,7 +134,7 @@ function Questao({ pairing, onAbrir }: { pairing: Pairing; onAbrir: () => void }
           return (
             <Pressable key={i} onPress={() => responder(i)} disabled={marcou !== null} accessibilityRole="button"
               accessibilityLabel={`${q.a[i]!.replace(/\*+/g, '')}${verde ? ', certa' : vermelha ? ', errada' : ''}`}
-              style={({ pressed }) => [styles.opcao, { backgroundColor: verde ? '#2A9C65' : vermelha ? '#B8433F' : mistura(base, cor, 0.3), opacity: marcou !== null && !verde && !vermelha ? 0.5 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
+              style={({ pressed }) => [styles.opcao, { backgroundColor: verde ? '#2A9C65' : vermelha ? '#B8433F' : mistura(base, basico ? texto : cor, basico ? 0.08 : 0.3), opacity: marcou !== null && !verde && !vermelha ? 0.5 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
               {verde || vermelha ? <Feather name={verde ? 'check' : 'x'} size={12} color="#fff" style={styles.marca} /> : null}
               <Text variant="label" color={verde || vermelha ? '#fff' : texto} style={{ textAlign: 'center', flexShrink: 1 }}>{q.a[i]!.replace(/\*+/g, '').replace(/\.$/, '')}</Text>
             </Pressable>

@@ -2,7 +2,7 @@ import React from 'react';
 import { FlexWidget, OverlapWidget, SvgWidget, TextWidget, type ColorProp } from 'react-native-android-widget';
 import { svgDaEsfera } from '../lib/esferaLogica';
 import { CORES_DA_CENA, LUZ_DA_CENA, type CenaPalco } from '../lib/palco';
-import type { Palette } from '../theme/palettes';
+import type { PaletaDoWidget as Palette } from './tema';
 import { corComAlfa, pct, type Tamanho } from './medidas';
 import { ARTES, ARTES_DO_TEMPO, tempoDaInicio } from '../lib/palcoArte';
 import { anelSvg, desenho, type Desenho } from './icones';
@@ -19,10 +19,12 @@ import { anelSvg, desenho, type Desenho } from './icones';
 
 const c = (s: string) => s as ColorProp;
 const stark = (p: Palette) => p.familia === 'stark';
+/** O véu dos botões: claro sobre a cor da área; no Básico, a cor da letra bem fraca, que lê no claro e no escuro. */
+const veu = (p: Palette, a: number) => c(p.liso ? corComAlfa(p.text, a * 0.55) : corComAlfa(stark(p) ? p.primary : '#FFFFFF', a));
 
 /** 23/12: cada widget com a cor da sua área, a mesma do destaque da Início. A Stark segue com o tema dela. */
 function pintar(p: Palette, cena: CenaPalco): Palette {
-  if (stark(p)) return p;
+  if (stark(p) || p.liso) return p;
   const [claro, , escuro] = CORES_DA_CENA[cena];
   return { ...p, surface: claro, background: escuro, text: '#FFFFFF', textMuted: '#E3E9F5', primary: LUZ_DA_CENA[cena], onPrimary: '#16181D', success: '#9BF0C0', error: '#FFC2B5' };
 }
@@ -33,8 +35,8 @@ function cartao(p: Palette) {
   return {
     height: 'match_parent' as const, width: 'match_parent' as const,
     // 07/12 (HyperOS 4): translúcido como os widgets do sistema, com a borda de luz mais clara.
-    backgroundGradient: { from: c(corComAlfa(p.surface, stark(p) ? 0.8 : 1)), to: c(corComAlfa(p.background, stark(p) ? 0.8 : 1)), orientation: 'TL_BR' as const },
-    borderColor: c(stark(p) ? corComAlfa(p.primary, 0.45) : '#FFFFFF26'),
+    backgroundGradient: { from: c(corComAlfa(p.surface, stark(p) ? 0.8 : 1)), to: c(corComAlfa(p.liso ? p.surface : p.background, stark(p) ? 0.8 : 1)), orientation: 'TL_BR' as const },
+    borderColor: c(stark(p) ? corComAlfa(p.primary, 0.45) : p.liso ? corComAlfa(p.text, 0.1) : '#FFFFFF26'),
     borderWidth: 1,
     borderRadius: stark(p) ? 18 : 26,
   };
@@ -67,7 +69,7 @@ export function WidgetEly({ p: tema, t, chave }: { p: Palette; t: Tamanho; chave
   const p = pintar(tema, 'estudo');
   const falar = { clickAction: 'OPEN_URI', clickActionData: { uri: uriFalar(chave) } };
   const busca = (
-    <FlexWidget style={{ flex: 1, height: 40, borderRadius: 20, backgroundColor: c(corComAlfa('#FFFFFF', 0.14)), flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, flexGap: 8 }}
+    <FlexWidget style={{ flex: 1, height: 40, borderRadius: 20, backgroundColor: veu(p, 0.14), flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, flexGap: 8 }}
       clickAction="OPEN_URI" clickActionData={{ uri: 'elysium://busca' }} accessibilityLabel="Buscar ou comandar">
       <SvgWidget svg={desenho('lupa', p.primary)} style={{ width: 18, height: 18 }} />
       <TextWidget text="Buscar" style={{ fontSize: 14, color: c(p.textMuted) }} maxLines={1} />
@@ -118,7 +120,7 @@ export function WidgetEly({ p: tema, t, chave }: { p: Palette; t: Tamanho; chave
       <FlexWidget style={{ flex: 1, flexDirection: 'column', flexGap: 10 }}>
         <FlexWidget style={{ flexDirection: 'row', width: 'match_parent' }}>{busca}</FlexWidget>
         <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', flexGap: 8 }}>
-          <FlexWidget style={{ flex: 1, height: 40, borderRadius: 20, backgroundColor: c(corComAlfa('#FFFFFF', 0.18)), alignItems: 'center', justifyContent: 'center' }} {...falar} accessibilityLabel="Falar com a Ely">
+          <FlexWidget style={{ flex: 1, height: 40, borderRadius: 20, backgroundColor: veu(p, 0.18), alignItems: 'center', justifyContent: 'center' }} {...falar} accessibilityLabel="Falar com a Ely">
             <TextWidget text="Falar" style={{ fontSize: 14, fontWeight: 'bold', color: c(p.text) }} />
           </FlexWidget>
           {chat}
@@ -143,7 +145,7 @@ function Anel({ p, valor, nome, lado }: { p: Palette; valor?: number; nome: stri
   const v = pct(valor);
   return (
     <OverlapWidget style={{ width: lado, height: lado }}>
-      <SvgWidget svg={anelSvg(v, corComAlfa(p.textMuted, 0.25), v >= 85 ? ['#FFD0C2', '#FF8A6B'] : ['#FFFFFF', p.primary])} style={{ width: lado, height: lado }} />
+      <SvgWidget svg={anelSvg(v, corComAlfa(p.textMuted, 0.25), v >= 85 ? ['#FFD0C2', '#FF8A6B'] : [p.liso ? p.primary : '#FFFFFF', p.primary])} style={{ width: lado, height: lado }} />
       <FlexWidget style={{ width: lado, height: lado, flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         <TextWidget text={valor === undefined ? '—' : `${v}%`} style={{ fontSize: Math.round(lado * 0.23), fontWeight: 'bold', color: c(p.text) }} />
         <TextWidget text={nome} style={{ fontSize: Math.max(9, Math.round(lado * 0.14)), color: c(p.textMuted) }} />
@@ -162,7 +164,7 @@ export function WidgetPc({ p: tema, t, d }: { p: Palette; t: Tamanho; d: DadosPc
     </FlexWidget>
   );
   const tecla = (a: (typeof ACOES_PC)[number], cheio: boolean) => (
-    <FlexWidget key={a.id} style={{ ...(cheio ? { flex: 1 } : { width: 42 }), height: 42, borderRadius: 21, backgroundColor: c(corComAlfa(stark(p) ? p.primary : '#FFFFFF', 0.2)), alignItems: 'center', justifyContent: 'center' }} clickAction="ACAO" clickActionData={{ acao: a.id }} accessibilityLabel={a.rotulo}>
+    <FlexWidget key={a.id} style={{ ...(cheio ? { flex: 1 } : { width: 42 }), height: 42, borderRadius: 21, backgroundColor: veu(p, 0.2), alignItems: 'center', justifyContent: 'center' }} clickAction="ACAO" clickActionData={{ acao: a.id }} accessibilityLabel={a.rotulo}>
       <SvgWidget svg={desenho(a.icone, p.text)} style={{ width: 20, height: 20 }} />
     </FlexWidget>
   );
@@ -195,7 +197,7 @@ export function WidgetPc({ p: tema, t, d }: { p: Palette; t: Tamanho; d: DadosPc
         {aneis(largo ? 76 : 56)}
       </FlexWidget>
       {d.aviso ? <TextWidget text={d.aviso} style={{ fontSize: 13, fontWeight: 'bold', color: c(p.text) }} maxLines={2} />
-        : t.linhas >= 3 && d.ruins !== undefined ? <TextWidget text={!d.ruins ? 'Tudo certo' : d.ruins === 1 ? '1 aviso' : `${d.ruins} avisos`} style={{ fontSize: 13, fontWeight: 'bold', color: c(d.ruins ? '#FFD98A' : p.success) }} maxLines={1} /> : null}
+        : t.linhas >= 3 && d.ruins !== undefined ? <TextWidget text={!d.ruins ? 'Tudo certo' : d.ruins === 1 ? '1 aviso' : `${d.ruins} avisos`} style={{ fontSize: 13, fontWeight: 'bold', color: c(d.ruins ? (p.liso ? p.primary : '#FFD98A') : p.success) }} maxLines={1} /> : null}
       <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', flexGap: 6 }}>{ACOES_PC.slice(0, largo ? 4 : 3).map((a) => tecla(a, true))}</FlexWidget>
     </FlexWidget>
   );
@@ -219,7 +221,7 @@ export function WidgetClima({ p, t, cl }: { p: Palette; t: Tamanho; cl: ClimaWid
   const agora = new Date(), min = agora.getHours() * 60 + agora.getMinutes(), falta = cl.temperatura === undefined;
   const tempo = falta ? { arte: 'nuvem' as const, cores: ['#7FA6D2', '#5079AB', '#30527F'] as const } : tempoDaInicio(cl.icone ?? '', cl.descricao ?? '', min, cl.nascer, cl.porDoSol);
   const cheio = { height: 'match_parent' as const, width: 'match_parent' as const, borderRadius: 26 };
-  const B = c('#FFFFFF'), F = c('#FFFFFFDB');
+  const B = c(p.liso ? p.text : '#FFFFFF'), F = c(p.liso ? p.textMuted : '#FFFFFFDB');
   const baixa = t.linhas === 1, estreita = t.colunas <= 2;
   const graus = `${Math.round(cl.temperatura ?? 0)}°`, faixa = `${Math.round(cl.max ?? cl.temperatura ?? 0)}° · ${Math.round(cl.min ?? cl.temperatura ?? 0)}°`;
   const descricao = (cl.descricao ?? '').replace(/^./, (x) => x.toUpperCase());
@@ -256,8 +258,8 @@ export function WidgetClima({ p, t, cl }: { p: Palette; t: Tamanho; cl: ClimaWid
   );
   return (
     <OverlapWidget style={cheio} {...abrir} accessibilityLabel={falta ? 'Ver o tempo' : `${graus}, ${descricao}. Abrir a previsão`}>
-      <FlexWidget style={{ ...cheio, backgroundGradient: { from: c(tempo.cores[0]), to: c(tempo.cores[2]), orientation: 'TL_BR' } }} />
-      <FlexWidget style={{ ...cheio, backgroundGradient: { from: c('#FFFFFF2E'), to: c('#FFFFFF00'), orientation: 'TR_BL' }, borderWidth: 1, borderColor: c('#FFFFFF33') }} />
+      {p.liso ? <FlexWidget style={cartao(p)} /> : <FlexWidget style={{ ...cheio, backgroundGradient: { from: c(tempo.cores[0]), to: c(tempo.cores[2]), orientation: 'TL_BR' } }} />}
+      {p.liso ? null : <FlexWidget style={{ ...cheio, backgroundGradient: { from: c('#FFFFFF2E'), to: c('#FFFFFF00'), orientation: 'TR_BL' }, borderWidth: 1, borderColor: c('#FFFFFF33') }} />}
       {dentro}
     </OverlapWidget>
   );
@@ -323,7 +325,7 @@ export function WidgetHoje({ p: tema, t, h, chave }: { p: Palette; t: Tamanho; h
         {habitos.length ? (
           <FlexWidget style={{ flexDirection: 'column', flexGap: 6, width: 'match_parent' }}>
             {habitos.map((x) => (
-              <FlexWidget key={x.id} style={{ height: 34, width: 'match_parent', borderRadius: 17, backgroundColor: c(x.feito ? p.primary : corComAlfa(stark(p) ? p.primary : '#FFFFFF', 0.2)), flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, flexGap: 8 }}
+              <FlexWidget key={x.id} style={{ height: 34, width: 'match_parent', borderRadius: 17, backgroundColor: c(x.feito ? p.primary : veu(p, 0.2)), flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, flexGap: 8 }}
                 clickAction="HABITO" clickActionData={{ id: x.id, feito: x.feito ? '1' : '' }} accessibilityLabel={`${x.nome}${x.feito ? ', feito' : ''}`}>
                 {x.feito ? <SvgWidget svg={desenho('feito', p.onPrimary)} style={{ width: 16, height: 16 }} /> : null}
                 <TextWidget text={x.nome} style={{ fontSize: 13, fontWeight: 'bold', color: c(x.feito ? p.onPrimary : p.primary) }} maxLines={1} />

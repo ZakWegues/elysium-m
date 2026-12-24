@@ -18,6 +18,7 @@ import {
 } from '../lib/rpc';
 import { confirmDestructive } from '../lib/confirm';
 import { errMessage } from '../lib/errors';
+import { useDesign } from '../lib/designs';
 import { haptica } from '../lib/haptica';
 import { openTelemetryStream, TelemetryFrame, TelemetryStatus } from '../lib/telemetry';
 import Svg, { Path, SvgXml } from 'react-native-svg';
@@ -384,7 +385,7 @@ function MirrorPanel({ pairing, previa, onError, printando, aoPrint, aoTelaCheia
  * baixo são redondos; a central abre crescendo a partir dele.
  */
 function BotaoMesa({ aoAbrir }: { aoAbrir: (origem: Origem | null) => void }) {
-  const { tokens } = useTheme();
+  const { palette, tokens } = useTheme(), basico = useDesign('mesa') === 'basico', forte = basico ? palette.text : '#fff';
   const ref = useRef<View>(null);
   function abrir() {
     void haptica.medio();
@@ -394,24 +395,25 @@ function BotaoMesa({ aoAbrir }: { aoAbrir: (origem: Origem | null) => void }) {
   }
   return (
     <Pressable ref={ref} onPress={abrir} accessibilityRole="button" accessibilityLabel="Modo Mesa" accessibilityHint="Abre a central de controle do PC, para usar com o celular ao lado"
-      style={({ pressed }) => [styles.mesa, { borderBottomLeftRadius: tokens.radii.md, borderBottomRightRadius: tokens.radii.md, opacity: pressed ? 0.88 : 1 }]}>
-      <LinearGradient pointerEvents="none" colors={CORES_TECLA.roxo} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
+      style={({ pressed }) => [styles.mesa, { borderBottomLeftRadius: tokens.radii.md, borderBottomRightRadius: tokens.radii.md, opacity: pressed ? 0.88 : 1 }, basico && { backgroundColor: palette.surfaceRaised }]}>
+      {basico ? null : <LinearGradient pointerEvents="none" colors={CORES_TECLA.roxo} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />}
       <View><SvgXml xml={teclaDe('grid').xml} width={42} height={42} /></View>
       <View style={{ flex: 1 }}>
-        <Text variant="subheading" color="#fff" style={{ fontWeight: '700' }}>Modo Mesa</Text>
-        <Text variant="caption" color="#FFFFFFE0" numberOfLines={1}>Música e atalhos do PC</Text>
+        <Text variant="subheading" color={forte} style={{ fontWeight: '700' }}>Modo Mesa</Text>
+        <Text variant="caption" color={basico ? palette.textMuted : '#FFFFFFE0'} numberOfLines={1}>Música e atalhos do PC</Text>
       </View>
-      <Feather name="maximize-2" size={18} color="#fff" />
+      <Feather name="maximize-2" size={18} color={forte} />
     </Pressable>
   );
 }
 
 function PilulaDaMusica({ icone, texto, onPress }: { icone: keyof typeof Feather.glyphMap; texto: string; onPress: () => void }) {
+  const { palette } = useTheme(), basico = useDesign('mesa') === 'basico', cor = basico ? palette.text : '#fff';
   return (
     <Pressable onPress={() => { void haptica.leve(); onPress(); }} accessibilityRole="button" accessibilityLabel={texto === 'Spotify' ? 'Abrir o player do Spotify' : 'Músicas para você'}
-      style={({ pressed }) => [styles.pilulaMusica, pressed && { opacity: 0.7 }]}>
-      <Feather name={icone} size={16} color="#fff" />
-      <Text variant="label" color="#fff">{texto}</Text>
+      style={({ pressed }) => [styles.pilulaMusica, basico && { backgroundColor: palette.primarySoft }, pressed && { opacity: 0.7 }]}>
+      <Feather name={icone} size={16} color={cor} />
+      <Text variant="label" color={cor}>{texto}</Text>
     </Pressable>
   );
 }

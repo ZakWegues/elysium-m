@@ -66,6 +66,7 @@ export function Grade({ itens, editando, rolagem, onEditar, onArrastando, onOrde
             onAltura={medir}
             onPegar={() => { void haptica.medio(); setPego(i.id); onEditar(); onArrastando(true); }}
             onPassar={passar}
+            onMover={(d) => { const ids = itens.map((v) => v.id), k = ids.indexOf(i.id), j = k + d; if (j < 0 || j >= ids.length) return; [ids[k], ids[j]] = [ids[j]!, ids[k]!]; onOrdemRef.current(ids, true); }}
             onSoltar={() => { setPego(null); onArrastando(false); onOrdemRef.current(vivo.current.itens.map((v) => v.id), true); }}
             onProvar={(x) => { if (x !== t) void haptica.tique(); setProvando({ id: i.id, tam: x }); onArrastando(true); }}
             onEscolher={(x) => { setProvando(null); onArrastando(false); onTam(i.id, x); }}
@@ -78,12 +79,12 @@ export function Grade({ itens, editando, rolagem, onEditar, onArrastando, onOrde
   );
 }
 
-function Celula({ item, tam, lugar, w, largura, editando, pego, provando, rolagem, rolado, altoDaTela, medida, onAltura, onPegar, onPassar, onSoltar, onProvar, onEscolher, onTirar, children }: {
+function Celula({ item, tam, lugar, w, largura, editando, pego, provando, rolagem, rolado, altoDaTela, medida, onAltura, onPegar, onPassar, onSoltar, onProvar, onEscolher, onTirar, onMover, children }: {
   item: ItemDaGrade; tam: Tam; lugar: Lugar; w: number; largura: number; editando: boolean; pego: boolean; provando: boolean;
   rolagem: AnimatedRef<Animated.ScrollView>; rolado: SharedValue<number>; altoDaTela: number;
   medida: (t: Tam) => { w: number; h: number };
   onAltura: (id: string, h: number) => void; onPegar: () => void; onPassar: (id: string, x: number, y: number) => void; onSoltar: () => void;
-  onProvar: (t: Tam) => void; onEscolher: (t: Tam) => void; onTirar: () => void; children: ReactNode;
+  onProvar: (t: Tam) => void; onEscolher: (t: Tam) => void; onTirar: () => void; onMover: (passo: -1 | 1) => void; children: ReactNode;
 }) {
   const { palette } = useTheme();
   const x = lugar.col === 1 ? (largura + VAO) / 2 : 0, y = lugar.y, h = lugar.alt;
@@ -155,7 +156,12 @@ function Celula({ item, tam, lugar, w, largura, editando, pego, provando, rolage
     transform: [{ translateX: px.value + dx.value }, { translateY: py.value + dy.value + (preso.value ? rolado.value - rolado0.value : 0) }, { scale: 1 + alto.value * 0.04 }],
   }));
 
-  const dono = { accessibilityLabel: `${item.nome}, tamanho ${NOME_DO_TAM[tam]}` };
+  // Sem arrastar (leitor de tela, mão ocupada): subir e descer pelas ações do cartão.
+  const dono = {
+    accessibilityLabel: `${item.nome}, tamanho ${NOME_DO_TAM[tam]}`,
+    accessibilityActions: [{ name: 'subir', label: 'Mover para cima' }, { name: 'descer', label: 'Mover para baixo' }],
+    onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => onMover(e.nativeEvent.actionName === 'subir' ? -1 : 1),
+  };
   return (
     <Animated.View style={[styles.celula, lugarVivo, { zIndex: pego || provando ? 20 : 1, opacity: h > 0 ? 1 : 0 }, pego && styles.solto]}>
       <GestureDetector gesture={levar}>

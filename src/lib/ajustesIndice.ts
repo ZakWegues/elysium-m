@@ -35,7 +35,7 @@ export const ITENS: { secao: SecaoAjustes; nome: string; palavras: string[] }[] 
   { secao: 'aparencia', nome: 'Claro ou escuro', palavras: ['modo escuro', 'modo claro', 'noite', 'brilho'] },
   { secao: 'aparencia', nome: 'Cor de destaque', palavras: ['cor', 'cores', 'dourado', 'elisio', 'mare', 'neon'] },
   { secao: 'aparencia', nome: 'Fundo', palavras: ['papel de parede', 'imagem', 'wallpaper'] },
-  { secao: 'aparencia', nome: 'Widgets coloridos', palavras: ['inicio', 'cards', 'destaque', 'colorido'] },
+  { secao: 'aparencia', nome: 'Design de cada lugar', palavras: ['widgets coloridos', 'inicio', 'modo mesa', 'aba pc', 'widgets do android', 'basico', 'colorido', 'design'] },
   { secao: 'aparencia', nome: 'Economia de bateria', palavras: ['bateria', 'animacao'] },
   { secao: 'aparencia', nome: 'Bolota da Ely', palavras: ['bolota', 'esfera'] },
   { secao: 'avisos', nome: 'Avisar neste celular', palavras: ['notificacao', 'notificacoes', 'barulho', 'som', 'alerta'] },

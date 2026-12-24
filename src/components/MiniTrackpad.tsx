@@ -8,6 +8,7 @@ import { CORES_TECLA } from '../lib/teclas';
 import { Pairing } from '../lib/pairing';
 import { CanalInput } from '../lib/inputCanal';
 import { acelerar, SENSIBILIDADE_PADRAO } from '../lib/trackpad';
+import { useDesign } from '../lib/designs';
 import { haptica } from '../lib/haptica';
 import { useTheme } from '../theme';
 import { Card, Text } from './ui';
@@ -19,6 +20,7 @@ import { Card, Text } from './ui';
  */
 export function MiniTrackpad({ pairing, onAbrir }: { pairing: Pairing; onAbrir: () => void }) {
   const { palette, tokens } = useTheme();
+  const basico = useDesign('mesa') === 'basico';
   const canal = useRef<CanalInput | null>(null);
   const ocioso = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ultimo = useRef(0);
@@ -50,10 +52,10 @@ export function MiniTrackpad({ pairing, onAbrir }: { pairing: Pairing; onAbrir: 
   return (
     <Card glass style={styles.cartao}>
       <Pressable onPress={() => { void haptica.medio(); onAbrir(); }} accessibilityLabel="Abrir o trackpad em tela cheia"
-        style={[styles.botao, { borderRadius: tokens.radii.md }]}>
-        <LinearGradient colors={CORES_TECLA.azul} style={StyleSheet.absoluteFill} />
+        style={[styles.botao, { borderRadius: tokens.radii.md }, basico && { backgroundColor: palette.primarySoft }]}>
+        {basico ? null : <LinearGradient colors={CORES_TECLA.azul} style={StyleSheet.absoluteFill} />}
         <View><SvgXml xml={DESENHOS.cursor} width={44} height={44} /></View>
-        <Text variant="label" color="#fff" style={{ fontWeight: '700' }}>Trackpad</Text>
+        <Text variant="label" color={basico ? palette.text : '#fff'} style={{ fontWeight: '700' }}>Trackpad</Text>
       </Pressable>
       <GestureDetector gesture={Gesture.Race(mover, clicar)}>
         <View style={[styles.faixa, { borderColor: palette.glassBorder, borderRadius: tokens.radii.md }]}>

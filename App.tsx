@@ -75,7 +75,8 @@ import { AbaViva } from './src/components/AbaViva';
 import { Aba, abasMontadas, mesmasAbas } from './src/lib/abas';
 import { AvisoOta } from './src/components/AvisoOta';
 import { useAtualizacaoOta } from './src/lib/atualizacaoOta';
-import { atualizarWidgetEstado, atualizarWidgetsEstaticos } from './src/widgets/handler';
+import { atualizarWidgetEstado, redesenharWidgets } from './src/widgets/handler';
+import { useDesign } from './src/lib/designs';
 import { aoIrPara, irPara, telaDoRef } from './src/lib/irPara';
 import Galeria from './src/screens/dev/Galeria';
 
@@ -262,7 +263,9 @@ function AppInner() {
   const [appNaFrente, setAppNaFrente] = useState(AppState.currentState === 'active');
   // Fase 20: o widget Falar só liga o microfone com a chave. Widget posto antes dela (ou
   // depois de uma atualização só de JS) ainda tem o link sem chave: redesenha ao abrir.
-  useEffect(() => { void atualizarWidgetsEstaticos(); }, []);
+  // 24/12: eles também refazem na hora quando muda o design ou o tema.
+  const designWidgets = useDesign('widgets');
+  useEffect(() => { const t = setTimeout(() => { void redesenharWidgets(); }, 600); return () => clearTimeout(t); }, [designWidgets, palette]);
   // 01/12: a Ely flutuante — o nativo recebe os endereços do PC, o token e as cores do tema; ao voltar
   // ao app (depois de dar a permissão, ou se o Android derrubou o serviço) ela sobe de novo.
   const paletaBolha = palette;

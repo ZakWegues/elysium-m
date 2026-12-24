@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import Feather from '@expo/vector-icons/Feather';
-import { useTheme } from '../../theme';
+import { comAlfa, useTheme } from '../../theme';
 import { Text } from '../ui';
 import SliderVolume from '../SliderVolume';
 import { haptica } from '../../lib/haptica';
@@ -43,7 +43,7 @@ export function SomDaMesa({ pairing, som, aoErro }: { pairing: Pairing; som: Som
       <View style={styles.linha}>
         <Pressable onPress={() => { void haptica.medio(); callRpc(pairing, 'volume.set', { level: som?.mudo ? 'unmute' : 'mute' }).catch(aoErro); }}
           accessibilityRole="button" accessibilityLabel={som?.mudo ? 'Tirar do mudo' : 'Mudo'} hitSlop={8}
-          style={[styles.mudo, { backgroundColor: som?.mudo ? palette.errorSoft : 'rgba(255,255,255,0.06)' }]}>
+          style={[styles.mudo, { backgroundColor: som?.mudo ? palette.errorSoft : comAlfa(palette.text, 0.06) }]}>
           <Feather name={som?.mudo ? 'volume-x' : 'volume-2'} size={20} color={som?.mudo ? palette.error : palette.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
@@ -51,7 +51,7 @@ export function SomDaMesa({ pairing, som, aoErro }: { pairing: Pairing; som: Som
             aoMudar={(v, final) => { callRpc(pairing, 'volume.set', { level: v }).catch((e) => { if (final) aoErro(e); }); }} />
         </View>
         <Pressable onPress={abrirSaidas} accessibilityRole="button" accessibilityLabel="Trocar a saída de som" hitSlop={8}
-          style={[styles.saida, { backgroundColor: aberto ? palette.primarySoft : 'rgba(255,255,255,0.06)', borderRadius: tokens.radii.full }]}>
+          style={[styles.saida, { backgroundColor: aberto ? palette.primarySoft : comAlfa(palette.text, 0.06), borderRadius: tokens.radii.full }]}>
           <Feather name="speaker" size={16} color={aberto ? palette.primary : palette.text} />
           <Text variant="caption" numberOfLines={1} style={{ maxWidth: 90 }}>{padrao ? nomeCurto(padrao.nome) : 'Saída'}</Text>
         </Pressable>
@@ -62,7 +62,7 @@ export function SomDaMesa({ pairing, som, aoErro }: { pairing: Pairing; som: Som
           style={[styles.lista, { backgroundColor: palette.surfaceRaised, borderColor: palette.glassBorder, borderRadius: tokens.radii.lg }]}>
           {saidas === null ? <ActivityIndicator color={palette.primary} /> : saidas.map((s) => (
             <Pressable key={s.id} onPress={() => usar(s)} accessibilityRole="button" accessibilityState={{ selected: s.padrao }}
-              style={[styles.opcao, { borderRadius: tokens.radii.md, backgroundColor: s.padrao ? palette.primarySoft : 'rgba(255,255,255,0.05)' }]}>
+              style={[styles.opcao, { borderRadius: tokens.radii.md, backgroundColor: s.padrao ? palette.primarySoft : comAlfa(palette.text, 0.05) }]}>
               <Feather name={/fone|head|airpod|buds/i.test(s.nome) ? 'headphones' : /tv|samsung|lg|hdmi/i.test(s.nome) ? 'tv' : 'speaker'} size={16} color={s.padrao ? palette.primary : palette.textMuted} />
               <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>{nomeCurto(s.nome)}</Text>
               {trocando === s.id ? <ActivityIndicator size="small" color={palette.primary} /> : s.padrao ? <Feather name="check" size={16} color={palette.primary} /> : null}

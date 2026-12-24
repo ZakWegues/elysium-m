@@ -1,22 +1,21 @@
 import { avisar } from '../../lib/aviso';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Feather from '@expo/vector-icons/Feather';
 import { carregarHojeOffline, copiaDoHoje, mudarHoje, useHoje } from '../../lib/hojeOffline';
-import { callRpc, Clima, DiskEntry, EstadoFoco, ItemSaude, Lista as ListaPc, PowerOperation, Reminder, Sugestao, TimerPc } from '../../lib/rpc';
+import { callRpc, DiskEntry, EstadoFoco, ItemSaude, Lista as ListaPc, PowerOperation, Reminder, Sugestao, TimerPc } from '../../lib/rpc';
 import type { Pairing } from '../../lib/pairing';
 import { confirmDestructive } from '../../lib/confirm';
 import { haptica } from '../../lib/haptica';
-import { TelemetryFrame } from '../../lib/telemetry';
-import { findMetric } from '../../lib/telemetryFormat';
 import { errMessage } from '../../lib/errors';
 import { SEM_PC, erroDe } from '../../lib/textos';
 import { falar, pararDeFalar, useFala } from '../../lib/falar';
 import { useTheme } from '../../theme';
-import { SpotifyBar } from '../SpotifyPlayer';
 import { Sugestoes } from '../../components/musica/Sugestoes';
 import { MetricBar, Text, useVidroBotao, FundoVidro } from '../../components/ui';
-import type { DefCard } from './tipos';
+import { sendMessage } from '../../lib/mailbox';
+import type { Dados, DefCard } from './tipos';
 import { AcademiaColorida, ClimaColorido } from '../../components/inicio/CartoesColoridos';
 import { MusicaColorida } from '../../components/inicio/Musica';
 import type { Tam } from '../../lib/gradeInicio';
@@ -31,104 +30,14 @@ import { irPara } from '../../lib/irPara';
 // O CATÁLOGO
 // ─────────────────────────────────────────────────
 
-export const CARDS: Record<string, DefCard> = {
-  sugestoes: {
-    titulo: 'Para agora', icone: 'zap', precisa: ['sugestoes'],
-    corpo: ({ dados, executarSugestao }) => <Bolhas lista={dados.sugestoes} onToque={executarSugestao} />,
-  },
-  computador: {
-    titulo: 'Este computador', icone: 'activity', precisa: [],
-    corpo: ({ dados }) => <Metricas frame={dados.telemetria} />,
-  },
-  musica: {
-    titulo: 'Tocando', icone: 'music', precisa: [], cresce: true,
-    corpo: ({ pairing, abrirPlayer }) => (
-      <View style={{ gap: 12 }}>
-        <SpotifyBar pairing={pairing} onOpen={abrirPlayer} semCard />
-        <Sugestoes pairing={pairing} quantas={3} />
-      </View>
-    ),
-  },
-  clima: {
-    titulo: 'Lá fora', icone: 'cloud', precisa: ['clima'],
-    corpo: ({ dados }) => <ClimaCorpo clima={dados.clima} />,
-  },
-  lembretes: {
-    titulo: 'Próximos lembretes', icone: 'clock', precisa: ['lembretes'],
-    corpo: (c) => <Lembretes lista={c.dados.lembretes} criar={c.criarLembrete} />,
-  },
-  processos: {
-    titulo: 'Consumindo mais', icone: 'cpu', precisa: ['processos'],
-    corpo: ({ dados }) => <Lista itens={dados.processos.slice(0, 4).map(p => ({
-      chave: String(p.pid), icone: 'cpu' as const, texto: p.name, direita: `${Math.round(p.cpu ?? 0)}%`,
-    }))} vazio="Sem leitura de processos." />,
-  },
-  // Listas que o PC também vê (bloco 135): "põe leite na lista" pela voz cai aqui.
-  listas: {
-    titulo: 'Listas', icone: 'list', precisa: ['listas'],
-    corpo: ({ dados, pairing, recarregar }) => <Listas listas={dados.listas} pairing={pairing} recarregar={recarregar} />,
-  },
-  // Timers com nome (bloco 136): correm no PC, avisam aqui quando acabam.
-  timers: {
-    titulo: 'Timers', icone: 'clock', precisa: ['timers'],
-    corpo: ({ dados, pairing, recarregar }) => <Timers estado={dados.timers} pairing={pairing} recarregar={recarregar} />,
-  },
-  // Resumo do dia (bloco 126): o mesmo texto do "bom dia" do PC, montado sem modelo.
-  hoje: {
-    titulo: 'Hoje', icone: 'sun', precisa: ['hoje'],
-    corpo: ({ dados, pairing }) => <Hoje texto={dados.hoje} pairing={pairing} />,
-  },
-  // Memória que aprende (fase 13): o que o PC percebeu nas conversas, para guardar ou não.
-  aprendi: {
-    titulo: 'Aprendi isto', icone: 'bookmark', precisa: ['aprendi'],
-    corpo: ({ dados, pairing, recarregar }) => <Aprendi lista={dados.aprendi} pairing={pairing} recarregar={recarregar} />,
-  },
-  // Modo foco do PC (fase 12): começar de longe, ver quanto falta, parar.
-  foco: {
-    titulo: 'Modo foco', icone: 'eye', precisa: ['foco'],
-    corpo: ({ dados, pairing, recarregar }) => <Foco estado={dados.foco} pairing={pairing} recarregar={recarregar} />,
-  },
-  // Fase 12: o que está quebrado no PC, com o conserto de um clique — o mesmo card do desktop.
-  saude: {
-    titulo: 'Saúde do ELYSIUM', icone: 'heart', precisa: ['saude'],
-    corpo: ({ dados, pairing, navegar, recarregar }) => <Saude itens={dados.saude} pairing={pairing} navegar={navegar} recarregar={recarregar} />,
-  },
-  discos: {
-    titulo: 'Armazenamento', icone: 'hard-drive', precisa: ['discos'],
-    corpo: ({ dados }) => <Discos lista={dados.discos} />,
-  },
-  transferencia: {
-    titulo: 'Área de transferência', icone: 'clipboard', precisa: ['transferencia'],
-    corpo: ({ dados }) => <Transferencia texto={dados.transferencia} />,
-  },
-  atalhos: {
-    titulo: 'Atalhos', icone: 'grid', precisa: [],
-    corpo: ({ navegar, abrirPlayer }) => <Atalhos navegar={navegar} abrirPlayer={abrirPlayer} />,
-  },
-  energia: {
-    titulo: 'Energia', icone: 'power', precisa: [],
-    corpo: ({ energia, agendarDesligamento, cancelarDesligamento, agendado, ocupado }) => (
-      <Energia
-        acionar={energia}
-        agendar={agendarDesligamento}
-        cancelarAgendamento={cancelarDesligamento}
-        agendado={agendado}
-        ocupado={ocupado}
-      />
-    ),
-  },
-};
-
-/**
- * 22/12 — o catálogo com os "Widgets coloridos" ligados (Ajustes, Aparência): os mesmos cards, com os
- * seis vivos no lugar dos de sempre e "Para ouvir" à parte. Card vazio vai para a linha "Sem novidade".
- */
 const EM_PE = ['m', 'p', 'l', 'g'] as const;
 const AZUL = ['#4C8DF0', '#2F5BC4', '#1C2F78'] as const, VERDE = ['#36B37E', '#1B7A5A', '#0D4538'] as const, ROXO = ['#9A78EA', '#6345BE', '#33226E'] as const;
 const LARANJA = ['#F2994A', '#C9592F', '#6E2B2A'] as const, ROSA = ['#EC6C9A', '#B03A72', '#5A1E48'] as const, AGUA = ['#35B3C0', '#1B7488', '#0F3D50'] as const, CINZA = ['#7D8AA5', '#4F5A75', '#2A3145'] as const;
 const horaDe = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-export const CARDS_COLORIDOS: Record<string, DefCard> = {
-  ...CARDS,
+const quando = (ms: number) => (new Date(ms).toDateString() === new Date().toDateString() ? horaDe(ms) : new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
+const proximasRotinas = (l: Dados['rotinas']) => (l ?? []).filter((r) => r.ativa && r.proxima).sort((a, b) => a.proxima! - b.proxima!);
+
+export const CARDS: Record<string, DefCard> = {
   computador: {
     titulo: 'Computador', icone: 'monitor', precisa: [], cru: true, tams: ['l', 'p', 'm'],
     corpo: ({ dados, online, acordar }, tam) => <Computador frame={dados.telemetria} online={online} tam={tam} onAbrir={() => irPara('pc/monitor')} onAcordar={acordar} />,
@@ -158,43 +67,135 @@ export const CARDS_COLORIDOS: Record<string, DefCard> = {
     titulo: 'Clima', icone: 'cloud', precisa: ['clima'], cru: true, tams: EM_PE,
     corpo: ({ dados }, tam) => <ClimaColorido c={dados.clima} tam={tam} onAbrir={() => irPara('clima')} />,
   },
-  sugestoes: { ...CARDS.sugestoes!, vazio: (d) => !d.sugestoes.length },
+  sugestoes: {
+    titulo: 'Para agora', icone: 'zap', precisa: ['sugestoes'],
+    corpo: ({ dados, executarSugestao }) => <Bolhas lista={dados.sugestoes} onToque={executarSugestao} />,
+    vazio: (d) => !d.sugestoes.length,
+  },
   lembretes: {
-    ...CARDS.lembretes!,
+    titulo: 'Próximos lembretes', icone: 'clock', precisa: ['lembretes'],
+    corpo: (c) => <Lembretes lista={c.dados.lembretes} criar={c.criarLembrete} />,
     miudo: ({ dados }) => { const r = dados.lembretes[0]; return { cores: LARANJA, valor: r && horaDe(r.dueAt), texto: r?.text ?? 'Sem lembretes', ir: () => irPara('hoje') }; },
   },
   processos: {
-    ...CARDS.processos!, vazio: (d) => !d.processos.length,
+    titulo: 'Consumindo mais', icone: 'cpu', precisa: ['processos'],
+    corpo: ({ dados }) => <Lista itens={dados.processos.slice(0, 4).map(p => ({
+      chave: String(p.pid), icone: 'cpu' as const, texto: p.name, direita: `${Math.round(p.cpu ?? 0)}%`,
+    }))} vazio="Sem leitura de processos." />,
+    vazio: (d) => !d.processos.length,
     miudo: ({ dados }) => { const x = dados.processos[0]; return { cores: AZUL, valor: x && `${Math.round(x.cpu ?? 0)}%`, texto: x?.name ?? 'Programas', ir: () => irPara('pc/monitor') }; },
   },
+  // Listas que o PC também vê (bloco 135): "põe leite na lista" pela voz cai aqui.
   listas: {
-    ...CARDS.listas!, vazio: (d) => !d.listas && !copiaDoHoje().listas,
+    titulo: 'Listas', icone: 'list', precisa: ['listas'],
+    corpo: ({ dados, pairing, recarregar }) => <Listas listas={dados.listas} pairing={pairing} recarregar={recarregar} />,
+    vazio: (d) => !d.listas && !copiaDoHoje().listas,
     miudo: ({ dados }) => { const l = (copiaDoHoje().listas ?? dados.listas)?.[0]; return { cores: VERDE, valor: l && String(l.itens.filter((i) => !i.feito).length), texto: l?.nome ?? 'Listas', ir: () => irPara('hoje') }; },
   },
+  // Timers com nome (bloco 136): correm no PC, avisam aqui quando acabam.
   timers: {
-    ...CARDS.timers!, vazio: (d) => !d.timers,
+    titulo: 'Timers', icone: 'clock', precisa: ['timers'],
+    corpo: ({ dados, pairing, recarregar }) => <Timers estado={dados.timers} pairing={pairing} recarregar={recarregar} />,
+    vazio: (d) => !d.timers,
     miudo: ({ dados }) => { const x = dados.timers?.lista.find((v) => v.fimEm - dados.timers!.diferenca > Date.now()); return { cores: AGUA, valor: x && horaDe(x.fimEm - dados.timers!.diferenca), texto: x ? x.nome || 'Timer' : 'Nenhum timer', ir: () => irPara('hoje') }; },
   },
-  hoje: { ...CARDS.hoje!, titulo: 'Resumo falado', icone: 'volume-2', vazio: (d) => !d.hoje },
-  aprendi: { ...CARDS.aprendi!, vazio: (d) => !d.aprendi?.length },
+  // Resumo do dia (bloco 126): o mesmo texto do "bom dia" do PC, montado sem modelo.
+  hoje: {
+    precisa: ['hoje'],
+    corpo: ({ dados, pairing }) => <Hoje texto={dados.hoje} pairing={pairing} />,
+    titulo: 'Resumo falado', icone: 'volume-2', vazio: (d) => !d.hoje,
+  },
+  // Memória que aprende (fase 13): o que o PC percebeu nas conversas, para guardar ou não.
+  aprendi: {
+    titulo: 'Aprendi isto', icone: 'bookmark', precisa: ['aprendi'],
+    corpo: ({ dados, pairing, recarregar }) => <Aprendi lista={dados.aprendi} pairing={pairing} recarregar={recarregar} />,
+    vazio: (d) => !d.aprendi?.length,
+  },
+  // Modo foco do PC (fase 12): começar de longe, ver quanto falta, parar.
   foco: {
-    ...CARDS.foco!, vazio: (d) => !d.foco,
+    titulo: 'Modo foco', icone: 'eye', precisa: ['foco'],
+    corpo: ({ dados, pairing, recarregar }) => <Foco estado={dados.foco} pairing={pairing} recarregar={recarregar} />,
+    vazio: (d) => !d.foco,
     miudo: ({ dados }) => { const f = dados.foco; return { cores: ROXO, valor: f?.ativo && f.ate ? `${Math.max(0, Math.ceil((f.ate - Date.now()) / 60000))} min` : undefined, texto: f?.ativo ? 'de foco' : 'Modo foco', ir: () => irPara('pc') }; },
   },
+  // Fase 12: o que está quebrado no PC, com o conserto de um clique — o mesmo card do desktop.
   saude: {
-    ...CARDS.saude!, vazio: (d) => !d.saude?.some((i) => i.nivel !== 'ok'),
+    titulo: 'Saúde do ELYSIUM', icone: 'heart', precisa: ['saude'],
+    corpo: ({ dados, pairing, navegar, recarregar }) => <Saude itens={dados.saude} pairing={pairing} navegar={navegar} recarregar={recarregar} />,
+    vazio: (d) => !d.saude?.some((i) => i.nivel !== 'ok'),
     miudo: ({ dados }) => { const n = dados.saude?.filter((i) => i.nivel !== 'ok').length ?? 0; return { cores: n ? LARANJA : VERDE, valor: n ? String(n) : undefined, texto: n ? (n === 1 ? 'aviso no PC' : 'avisos no PC') : 'PC em ordem', ir: () => irPara('pc') }; },
   },
   discos: {
-    ...CARDS.discos!, vazio: (d) => !d.discos.length,
+    titulo: 'Armazenamento', icone: 'hard-drive', precisa: ['discos'],
+    corpo: ({ dados }) => <Discos lista={dados.discos} />,
+    vazio: (d) => !d.discos.length,
     miudo: ({ dados }) => { const x = [...dados.discos].sort((a, b) => b.usedPct - a.usedPct)[0]; return { cores: CINZA, valor: x && `${Math.round(x.freeGB)} GB`, texto: x ? `livres em ${x.name}` : 'Armazenamento', ir: () => irPara('pc/armazenamento') }; },
   },
-  transferencia: { ...CARDS.transferencia!, vazio: (d) => !d.transferencia },
-  atalhos: { ...CARDS.atalhos!, miudo: ({ navegar }) => ({ cores: AZUL, texto: 'Falar com a Ely', ir: () => navegar('chat') }) },
-  energia: { ...CARDS.energia!, miudo: ({ agendado }) => ({ cores: ROSA, valor: agendado ? horaDe(agendado) : undefined, texto: agendado ? 'O PC desliga' : 'Energia do PC', ir: () => irPara('pc') }) },
+  transferencia: {
+    titulo: 'Área de transferência', icone: 'clipboard', precisa: ['transferencia'],
+    corpo: ({ dados }) => <Transferencia texto={dados.transferencia} />,
+    vazio: (d) => !d.transferencia,
+  },
+  atalhos: {
+    titulo: 'Atalhos', icone: 'grid', precisa: [],
+    corpo: ({ navegar, abrirPlayer }) => <Atalhos navegar={navegar} abrirPlayer={abrirPlayer} />,
+    miudo: ({ navegar }) => ({ cores: AZUL, texto: 'Falar com a Ely', ir: () => navegar('chat') }),
+  },
+  energia: {
+    titulo: 'Energia', icone: 'power', precisa: [],
+    corpo: ({ energia, agendarDesligamento, cancelarDesligamento, agendado, ocupado }) => (
+      <Energia
+        acionar={energia}
+        agendar={agendarDesligamento}
+        cancelarAgendamento={cancelarDesligamento}
+        agendado={agendado}
+        ocupado={ocupado}
+      />
+    ),
+    miudo: ({ agendado }) => ({ cores: ROSA, valor: agendado ? horaDe(agendado) : undefined, texto: agendado ? 'O PC desliga' : 'Energia do PC', ir: () => irPara('pc') }),
+  },
+  // 24/12: os que só o PC tinha.
+  conversas: {
+    titulo: 'Conversas', icone: 'message-circle', precisa: ['conversas'], vazio: (d) => !d.conversas?.length,
+    miudo: ({ dados, abrirConversa }) => { const c = dados.conversas?.[0]; return { cores: AZUL, texto: c?.title || 'Conversas', ir: () => (c ? abrirConversa(c.id) : irPara('conversas')) }; },
+    corpo: ({ dados, abrirConversa }) => <Linhas vazio="Nenhuma conversa ainda." itens={(dados.conversas ?? []).slice(0, 5).map((c) => ({ chave: c.id, icone: c.favorite ? 'star' : 'message-circle', texto: c.title || 'Conversa', direita: quando(c.updatedAt), ir: () => abrirConversa(c.id) }))} />,
+  },
+  rotinas: {
+    titulo: 'Rotinas', icone: 'repeat', precisa: ['rotinas'], vazio: (d) => !d.rotinas?.some((r) => r.ativa && r.proxima),
+    miudo: ({ dados, navegar }) => { const r = proximasRotinas(dados.rotinas)[0]; return { cores: LARANJA, valor: r && horaDe(r.proxima!), texto: r?.nome ?? 'Rotinas', ir: () => navegar('rotinas') }; },
+    corpo: ({ dados, navegar }) => <Linhas vazio="Nenhuma rotina ativa." itens={proximasRotinas(dados.rotinas).slice(0, 4).map((r) => ({ chave: r.id, icone: 'repeat', texto: r.nome, direita: quando(r.proxima!), ir: () => navegar('rotinas') }))} />,
+  },
+  agenda: {
+    titulo: 'Agenda', icone: 'calendar', precisa: ['agenda'], vazio: (d) => !d.agenda?.length,
+    miudo: ({ dados }) => { const e = dados.agenda?.find((x) => x.fim > Date.now()); return { cores: AGUA, valor: e && !e.diaInteiro ? horaDe(e.inicio) : undefined, texto: e?.titulo ?? 'Agenda livre', ir: () => irPara('hoje') }; },
+    corpo: ({ dados }) => <Linhas vazio="Nada na agenda hoje." itens={(dados.agenda ?? []).slice(0, 6).map((e) => ({ chave: e.id, icone: 'calendar', texto: e.titulo, direita: e.diaInteiro ? 'o dia todo' : horaDe(e.inicio), ir: () => irPara('hoje') }))} />,
+  },
+  notas: {
+    titulo: 'Notas', icone: 'edit-3', precisa: [],
+    corpo: ({ pairing }) => <Notas pairing={pairing} />,
+  },
+  memoria: {
+    titulo: 'O que a Ely sabe', icone: 'bookmark', precisa: ['memoria'], vazio: (d) => !d.memoria?.length,
+    miudo: ({ dados }) => ({ cores: ROXO, valor: dados.memoria ? String(dados.memoria.length) : undefined, texto: 'O que a Ely sabe', ir: () => irPara('ajustes/memoria') }),
+    corpo: ({ dados }) => <Linhas vazio="Nada guardado ainda." itens={(dados.memoria ?? []).slice(0, 6).map((f) => ({ chave: f.id, icone: 'bookmark', texto: f.text, ir: () => irPara('ajustes/memoria') }))} />,
+  },
+  programas: {
+    titulo: 'Abrir um programa', icone: 'grid', precisa: ['programas'], vazio: (d) => !d.programas?.length,
+    corpo: ({ dados, pairing }) => <Programas nomes={dados.programas} pairing={pairing} />,
+  },
+  recados: {
+    titulo: 'Recados', icone: 'inbox', precisa: ['recados'], vazio: (d) => !d.recados?.length,
+    miudo: ({ dados, abrirCaixa }) => { const r = dados.recados?.at(-1); return { cores: VERDE, texto: r ? r.text || r.attachment?.name || 'Anexo' : 'Recados', ir: abrirCaixa }; },
+    corpo: ({ dados, abrirCaixa }) => <Linhas vazio="Nada na caixa." itens={[...(dados.recados ?? [])].reverse().slice(0, 4).map((r) => ({ chave: r.id, icone: r.attachment ? 'paperclip' : 'inbox', texto: r.text || r.attachment?.name || 'Anexo', direita: r.from === 'pc' ? 'do PC' : 'daqui', ir: abrirCaixa }))} />,
+  },
+  avisos: {
+    titulo: 'Avisos do sistema', icone: 'alert-circle', precisa: ['avisos'], vazio: (d) => !d.avisos?.length,
+    miudo: ({ dados }) => { const n = dados.avisos?.length ?? 0; return { cores: n ? LARANJA : VERDE, valor: n ? String(n) : undefined, texto: n ? (n === 1 ? 'aviso do sistema' : 'avisos do sistema') : 'Sistema em ordem', ir: () => irPara('pc/monitor') }; },
+    corpo: ({ dados }) => <Linhas vazio="Nada fora do comum." itens={(dados.avisos ?? []).slice(0, 4).map((t, n) => ({ chave: String(n), icone: 'alert-circle', texto: t, ir: () => irPara('pc/monitor') }))} />,
+  },
 };
 /** Os tamanhos de cada um, com o de fábrica na frente. */
-export const TAMS_COLORIDOS: Record<string, readonly Tam[]> = Object.fromEntries(Object.entries(CARDS_COLORIDOS).map(([id, d]) => [id, d.tams ?? (d.miudo ? ['a', 'p'] : ['a'])]));
+export const TAMS: Record<string, readonly Tam[]> = Object.fromEntries(Object.entries(CARDS).map(([id, d]) => [id, d.tams ?? (d.miudo ? ['a', 'p'] : ['a'])]));
 
 // ─────────────────────────────────────────────────
 // CORPOS
@@ -220,41 +221,6 @@ function Bolhas({ lista, onToque }: { lista: Sugestao[]; onToque: (s: Sugestao) 
           <Text variant="caption" style={{ flexShrink: 1 }}>{s.texto}</Text>
         </Pressable>
       ))}
-    </View>
-  );
-}
-
-function Metricas({ frame }: { frame: TelemetryFrame | null }) {
-  const { palette } = useTheme();
-  const metricas = frame
-    ? Object.entries(frame).filter(([k, v]) => findMetric(k) && typeof v === 'number')
-    : [];
-  if (!metricas.length) return <Text variant="caption" color={palette.textMuted}>Esperando o PC…</Text>;
-  return (
-    <>
-      {metricas.map(([k, v]) => {
-        const m = findMetric(k)!;
-        return <MetricBar key={k} icon={m.icon} label={m.label} percent={v as number} />;
-      })}
-    </>
-  );
-}
-
-function ClimaCorpo({ clima }: { clima: Clima | null }) {
-  const { palette } = useTheme();
-  if (!clima) {
-    return <Text variant="caption" color={palette.textMuted}>Defina a cidade nos Ajustes do PC.</Text>;
-  }
-  return (
-    <View style={{ gap: 4 }}>
-      <View style={styles.climaLinha}>
-        <Feather name={(clima.icone as keyof typeof Feather.glyphMap) ?? 'cloud'} size={26} color={palette.primary} />
-        <Text variant="display">{Math.round(clima.temperatura)}°</Text>
-        <Text variant="caption" color={palette.textMuted}>{clima.descricao}</Text>
-      </View>
-      <Text variant="caption" color={palette.textMuted}>
-        {clima.cidade} · máx {Math.round(clima.max)}° / mín {Math.round(clima.min)}°
-      </Text>
     </View>
   );
 }
@@ -339,6 +305,64 @@ function Lista({
         </View>
       ))}
     </>
+  );
+}
+
+/** Uma lista em que cada linha leva a algum lugar. */
+function Linhas({ itens, vazio }: { itens: { chave: string; icone: keyof typeof Feather.glyphMap; texto: string; direita?: string; ir: () => void }[]; vazio: string }) {
+  const { palette } = useTheme();
+  if (!itens.length) return <Text variant="caption" color={palette.textMuted}>{vazio}</Text>;
+  return (
+    <View>
+      {itens.map((i) => (
+        <Pressable key={i.chave} onPress={i.ir} accessibilityRole="button" style={({ pressed }) => [styles.linhaItem, { minHeight: 44, opacity: pressed ? 0.6 : 1 }]}>
+          <Feather name={i.icone} size={16} color={palette.primary} />
+          <Text variant="body" style={{ flex: 1 }} numberOfLines={2}>{i.texto}</Text>
+          {i.direita ? <Text variant="caption" color={palette.textMuted}>{i.direita}</Text> : null}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const CHAVE_NOTAS = 'inicio.notas';
+/** O rascunho rápido: grava sozinho e fica neste aparelho; um toque manda para a caixa do PC. */
+function Notas({ pairing }: { pairing: Pairing }) {
+  const { palette, tokens } = useTheme();
+  const vidro = useVidroBotao();
+  const [texto, setTexto] = useState('');
+  useEffect(() => { AsyncStorage.getItem(CHAVE_NOTAS).then((t) => { if (t) setTexto(t); }).catch(() => {}); }, []);
+  const escrever = (t: string) => { setTexto(t); AsyncStorage.setItem(CHAVE_NOTAS, t).catch(() => {}); };
+  async function mandar() {
+    void haptica.leve();
+    try { await sendMessage(pairing, { kind: 'note', text: texto.trim() }); avisar('Nota na caixa do PC.'); } catch (e) { avisar(erroDe('mandar a nota', errMessage(e))); }
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <TextInput value={texto} onChangeText={escrever} multiline placeholder="Rabisque aqui" placeholderTextColor={palette.textMuted} textAlignVertical="top"
+        style={[styles.campo, { minHeight: 96, fontSize: 15, color: palette.text, borderColor: palette.glassBorder, borderRadius: tokens.radii.md }]} />
+      {texto.trim() ? (
+        <Pressable onPress={() => void mandar()} accessibilityRole="button" style={[styles.botaoNota, vidro]}><Text variant="label" color={palette.primary}>Mandar para o PC</Text></Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function Programas({ nomes, pairing }: { nomes: string[] | null; pairing: Pairing }) {
+  const { palette } = useTheme();
+  const vidro = useVidroBotao();
+  if (!nomes?.length) return <Text variant="caption" color={palette.textMuted}>{SEM_PC}</Text>;
+  async function abrir(nome: string) {
+    void haptica.leve();
+    try { await callRpc(pairing, 'apps.open', { name: nome }); avisar(`Abrindo ${nome} no PC.`); } catch (e) { avisar(erroDe('abrir o programa', errMessage(e))); }
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={styles.chips}>
+        {nomes.slice(0, 10).map((n) => <Pressable key={n} onPress={() => void abrir(n)} accessibilityRole="button" accessibilityLabel={`Abrir ${n} no PC`} style={[styles.chipPrograma, vidro]}><Text variant="label" color={palette.text}>{n}</Text></Pressable>)}
+      </View>
+      <Pressable onPress={() => irPara('pc/programas')} accessibilityRole="button" hitSlop={8}><Text variant="label" color={palette.primary}>Todos os programas</Text></Pressable>
+    </View>
   );
 }
 
@@ -833,6 +857,8 @@ const styles = StyleSheet.create({
   linhaSaude: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   pontoSaude: { width: 8, height: 8, borderRadius: 4 },
   botaoSaude: { paddingHorizontal: 10, paddingVertical: 6 },
+  botaoNota: { minHeight: 44, alignSelf: 'flex-start', paddingHorizontal: 18, borderRadius: 14, justifyContent: 'center' },
+  chipPrograma: { minHeight: 44, paddingHorizontal: 16, borderRadius: 14, justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   bolha: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 9, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, maxWidth: '100%' },
   climaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },

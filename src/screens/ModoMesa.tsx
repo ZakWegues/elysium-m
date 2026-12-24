@@ -13,6 +13,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import Feather from '@expo/vector-icons/Feather';
 import { comAlfa, useTheme } from '../theme';
 import { Text } from '../components/ui';
+import { useDesign } from '../lib/designs';
 import { haptica } from '../lib/haptica';
 import { errMessage } from '../lib/errors';
 import { AuthError } from '../lib/http';
@@ -194,7 +195,9 @@ function Conteudo({ pairing, visivel, origem, aoFechar, aoSumir }: { pairing: Pa
 
 /** A capa desfocada atrás de tudo, escurecida; sem capa, um brilho da cor do tema. */
 function Fundo({ midia, acento, fundo }: { midia: MidiaMesa | null; acento: string; fundo: string }) {
+  const basico = useDesign('mesa') === 'basico';
   const capa = midia?.capa ? `data:image/jpeg;base64,${midia.capa}` : midia?.capaUrl || '';
+  if (basico) return null;   // 24/12: no Básico, o fundo liso do tema
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {capa ? (

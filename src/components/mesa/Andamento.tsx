@@ -6,6 +6,8 @@ import { andamentoDaMesa, type AndamentoMesa, type FocoETimer } from '../../lib/
 import type { Pairing } from '../../lib/pairing';
 import { callRpc } from '../../lib/rpc';
 import { relogio } from '../../lib/treinoAtivo';
+import { useDesign } from '../../lib/designs';
+import { comAlfa, useTheme } from '../../theme';
 import { Figura } from '../Desenho';
 import { Text } from '../ui';
 
@@ -57,18 +59,19 @@ const FIGURA = { treino: 'haltere', foco: 'alvo', timer: 'cronometro' } as const
 /** A faixa do que corre agora: desenho, nome, o tempo grande e quanto já foi. */
 export function FaixaDoAndamento({ pc, ligado, baixa }: { pc: FocoETimer; ligado: boolean; baixa?: boolean }) {
   const a = useAndamento(pc, ligado);
+  const { palette } = useTheme(), basico = useDesign('mesa') === 'basico';
   if (!a) return null;
-  const cores = CORES[a.tipo];
+  const cores = CORES[a.tipo], forte = basico ? palette.text : '#fff';
   return (
-    <View style={[styles.faixa, baixa && { height: 44 }]} accessible accessibilityLabel={`${a.titulo}. ${a.detalhe}. ${relogio(a.ms)}`}>
-      <LinearGradient colors={cores} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+    <View style={[styles.faixa, baixa && { height: 44 }, basico && { backgroundColor: palette.surfaceRaised }]} accessible accessibilityLabel={`${a.titulo}. ${a.detalhe}. ${relogio(a.ms)}`}>
+      {basico ? null : <LinearGradient colors={cores} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
       <Figura nome={FIGURA[a.tipo]} lado={baixa ? 30 : 36} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="label" color="#fff" numberOfLines={1} style={{ fontWeight: '700' }}>{a.titulo}</Text>
-        <Text variant="caption" color="#FFFFFFD6" numberOfLines={1}>{a.detalhe}</Text>
+        <Text variant="label" color={forte} numberOfLines={1} style={{ fontWeight: '700' }}>{a.titulo}</Text>
+        <Text variant="caption" color={basico ? palette.textMuted : '#FFFFFFD6'} numberOfLines={1}>{a.detalhe}</Text>
       </View>
-      <Text variant="numero" color="#fff" style={styles.tempo}>{relogio(a.ms)}</Text>
-      <View style={styles.trilho}><View style={{ width: `${Math.round(a.medida * 100)}%`, height: '100%', backgroundColor: '#fff', borderRadius: 2 }} /></View>
+      <Text variant="numero" color={forte} style={styles.tempo}>{relogio(a.ms)}</Text>
+      <View style={[styles.trilho, basico && { backgroundColor: comAlfa(palette.text, 0.12) }]}><View style={{ width: `${Math.round(a.medida * 100)}%`, height: '100%', backgroundColor: basico ? palette.primary : '#fff', borderRadius: 2 }} /></View>
     </View>
   );
 }

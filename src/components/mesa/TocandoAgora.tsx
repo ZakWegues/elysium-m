@@ -3,7 +3,8 @@ import { Image, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'reac
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import Feather from '@expo/vector-icons/Feather';
-import { useTheme } from '../../theme';
+import { comAlfa, useTheme } from '../../theme';
+import { useDesign } from '../../lib/designs';
 import { Text } from '../ui';
 import { ANTERIOR, Forma, Letreiro, PAUSAR, TOCAR } from '../inicio/Musica';
 import { Vinil } from './Vinil';
@@ -61,6 +62,7 @@ export function TocandoAgora({ pairing, midia, acento, escuro, parado, aoErro }:
   const capa = midia?.capa ? { uri: `data:image/jpeg;base64,${midia.capa}` } : midia?.capaUrl ? { uri: midia.capaUrl } : null;
   const pos = midia ? posicaoAgora({ ...midia, tocando }, agora) : 0;
   const video = !!midia && ehNavegador(midia.app);
+  const tinta = useTinta();
   const medir = (e: LayoutChangeEvent) => {
     const { width: w, height: h } = e.nativeEvent.layout;
     setCaixa((c) => (c.w === w && c.h === h ? c : { w, h }));
@@ -106,8 +108,8 @@ export function TocandoAgora({ pairing, midia, acento, escuro, parado, aoErro }:
     <View style={styles.controles}>
       <Pular rotulo="Anterior" desligado={!midia.podeVoltar} onPress={() => comando('anterior')} />
       <Pressable onPress={() => comando('alternar')} accessibilityRole="button" accessibilityLabel={tocando ? 'Pausar' : 'Tocar'}
-        style={({ pressed }) => [styles.play, baixo && { height: 50 }, { borderRadius: tocando ? 22 : 31, transform: [{ scale: pressed ? 0.93 : 1 }] }]}>
-        <Forma d={tocando ? PAUSAR : TOCAR} cor={escuro} lado={30} />
+        style={({ pressed }) => [styles.play, { backgroundColor: tinta.botao }, baixo && { height: 50 }, { borderRadius: tocando ? 22 : 31, transform: [{ scale: pressed ? 0.93 : 1 }] }]}>
+        <Forma d={tocando ? PAUSAR : TOCAR} cor={tinta.sobre ?? escuro} lado={30} />
       </Pressable>
       <Pular rotulo="Próxima" espelho desligado={!midia.podeAvancar} onPress={() => comando('proxima')} />
     </View>
@@ -139,14 +141,23 @@ export function TocandoAgora({ pairing, midia, acento, escuro, parado, aoErro }:
   );
 }
 
+/** 24/12: branco sobre a cor da capa no Colorido; as cores do tema no Básico. */
+function useTinta(): { forte: string; botao: string; sobre?: string; trilho: string; apagado: string } {
+  const { palette: p } = useTheme();
+  return useDesign('mesa') === 'basico'
+    ? { forte: p.text, botao: p.primary, sobre: p.onPrimary, trilho: comAlfa(p.text, 0.15), apagado: comAlfa(p.text, 0.07) }
+    : { forte: '#fff', botao: '#fff', trilho: 'rgba(255,255,255,0.22)', apagado: 'rgba(255,255,255,0.07)' };
+}
+
 /** Vídeo no navegador: voltar e avançar 10 s (se o site deixar pular) e a tela cheia do YouTube. */
 function ControlesDeVideo({ pairing, pos, dur, podePular, aoErro }: { pairing: Pairing; pos: number; dur: number; podePular: boolean; aoErro: (e: unknown) => void }) {
   const { palette, tokens } = useTheme();
+  const tinta = useTinta();
   const pular = (d: number) => {
     void haptica.tique();
     callRpc(pairing, 'midia.pular', { segundos: Math.max(0, Math.min(dur, pos + d)) }).catch(aoErro);
   };
-  const pilula = ({ pressed }: { pressed: boolean }) => [styles.pilulaVideo, { borderRadius: tokens.radii.full, backgroundColor: pressed ? palette.primarySoft : 'rgba(255,255,255,0.07)' }];
+  const pilula = ({ pressed }: { pressed: boolean }) => [styles.pilulaVideo, { borderRadius: tokens.radii.full, backgroundColor: pressed ? palette.primarySoft : tinta.apagado }];
   return (
     <View style={styles.linhaVideo}>
       {podePular ? (
@@ -168,10 +179,11 @@ function ControlesDeVideo({ pairing, pos, dur, podePular, aoErro }: { pairing: P
 }
 
 function Pular({ rotulo, onPress, desligado, espelho }: { rotulo: string; onPress: () => void; desligado?: boolean; espelho?: boolean }) {
+  const tinta = useTinta();
   return (
     <Pressable onPress={onPress} disabled={desligado} hitSlop={8} accessibilityRole="button" accessibilityLabel={rotulo}
       style={({ pressed }) => [styles.pular, { opacity: desligado ? 0.35 : 1, transform: [{ scale: pressed ? 0.88 : 1 }] }]}>
-      <Forma d={ANTERIOR} cor="#fff" lado={32} espelho={espelho} />
+      <Forma d={ANTERIOR} cor={tinta.forte} lado={32} espelho={espelho} />
     </Pressable>
   );
 }
@@ -179,6 +191,7 @@ function Pular({ rotulo, onPress, desligado, espelho }: { rotulo: string; onPres
 /** A barra de tempo: arrastar mostra para onde vai e, ao soltar, o PC pula para lá. */
 function BarraDeTempo({ semNumeros, pairing, pos, dur, aoErro }: { semNumeros: boolean; pairing: Pairing; pos: number; dur: number; aoErro: (e: unknown) => void }) {
   const { palette } = useTheme();
+  const tinta = useTinta();
   const [largura, setLargura] = useState(1);
   const [arrasto, setArrasto] = useState<number | null>(null);
   const altura = useSharedValue(4);
@@ -200,8 +213,8 @@ function BarraDeTempo({ semNumeros, pairing, pos, dur, aoErro }: { semNumeros: b
       <GestureDetector gesture={gesto}>
         <View onLayout={(e) => setLargura(Math.max(1, e.nativeEvent.layout.width))} style={styles.alvoTempo}
           accessible accessibilityRole="adjustable" accessibilityLabel={`${tempo(mostrado)} de ${tempo(dur)}`}>
-          <Animated.View style={[styles.trilho, { backgroundColor: 'rgba(255,255,255,0.22)' }, trilho]}>
-            <View style={{ width: `${fracao * 100}%`, height: '100%', backgroundColor: '#fff', borderRadius: 4 }} />
+          <Animated.View style={[styles.trilho, { backgroundColor: tinta.trilho }, trilho]}>
+            <View style={{ width: `${fracao * 100}%`, height: '100%', backgroundColor: tinta.botao, borderRadius: 4 }} />
           </Animated.View>
         </View>
       </GestureDetector>
@@ -221,7 +234,7 @@ const styles = StyleSheet.create({
   sombra: { elevation: 10, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
   controles: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22 },
   pular: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
-  play: { width: 84, height: 60, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  play: { width: 84, height: 60, alignItems: 'center', justifyContent: 'center' },
   nome: { fontSize: 19, lineHeight: 25, fontWeight: '700' },
   alvoTempo: { height: 22, justifyContent: 'center' },
   trilho: { borderRadius: 4, overflow: 'hidden' },

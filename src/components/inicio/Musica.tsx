@@ -13,7 +13,7 @@ import { useAVista } from '../AbaViva';
 import { TrilhaDeTempo } from '../TrilhaDeTempo';
 import type { MusicaAgora } from '../hoje/CartoesAgora';
 import { Text } from '../ui';
-import { BRANCO, BRANCO_FRACO, Colorido } from './pecas';
+import { Colorido, usePele } from './pecas';
 
 /**
  * 23/12 — a música na Início, refeita: a capa ocupa o card até a borda e se desfaz na cor dela; por
@@ -72,7 +72,7 @@ function Onda({ cor, tocando, foi, segurando }: { cor: string; tocando: boolean;
   return (
     <View style={{ height: 14, justifyContent: 'center' }} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents="none">
       {w > 0 && <>
-        {foi !== null && <View style={[styles.resto, { left: ponta + 11 }]} />}
+        {foi !== null && <View style={[styles.resto, { left: ponta + 11, backgroundColor: `${cor}4D` }]} />}
         {ate >= 8 && <View style={{ width: ate, height: 14, overflow: 'hidden', justifyContent: 'center' }}>
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, ondula]}><Svg width={w + VOLTA * 2} height={14}><Path d={onda(w)} fill="none" stroke={cor} strokeWidth={3} strokeLinecap="round" /></Svg></Animated.View>
           <Animated.View style={[{ height: 3, borderRadius: 2, backgroundColor: cor }, reta]} />
@@ -115,7 +115,8 @@ export function MusicaColorida({ m, tam, onAbrir, onPlay, onPular, onIr }: { m: 
   const [prova, setProva] = useState<number | null>(null);
   const { palette } = useTheme();
   const pv = paletaViva(m?.cores?.length ? m.cores : [m?.cor ?? '#7A4FE0'], palette.primary);
-  const chao = pv.fundo[0], fundo = pv.fundo[1], foi = useQuantoFoi(m);
+  const { basico, forte, fraco, sobreLuz } = usePele();
+  const chao = basico ? palette.surface : pv.fundo[0], fundo = basico ? palette.surface : pv.fundo[1], foi = useQuantoFoi(m);
   const deitado = tam === 'l' || tam === 'g', p = tam === 'p';
   // A capa vai até a borda: em pé, desce do alto; deitada, sai da esquerda.
   const ate = tam === 'g' ? 0.56 : deitado ? 0.3 : 0.66, fim = deitado ? { x: 1, y: 0 } : { x: 0, y: 1 };
@@ -134,46 +135,48 @@ export function MusicaColorida({ m, tam, onAbrir, onPlay, onPular, onIr }: { m: 
         <Disco lado={tam === 'g' ? 210 : tam === 'm' ? 168 : 124} claro={pv.brilho[0]} escuro={pv.fundo[1]}
           style={{ position: 'absolute', ...(tam === 'g' ? { left: -44, top: 9 } : tam === 'm' ? { right: -34, top: -30 } : tam === 'l' ? { left: -36, top: -8 } : { right: -34, top: -30 }) }} />
       )}
+      {/* No Básico a letra pode ser escura: o disco se desfaz na superfície antes dela. */}
+      {!m?.arte && basico && !deitado ? <LinearGradient colors={[`${chao}00`, chao]} locations={p ? [0.1, 0.5] : [0.24, 0.52]} style={StyleSheet.absoluteFill} /> : null}
     </View>
   );
   // Nos dois maiores o play estica com o card: as três peças dividem a linha e nunca passam da borda.
   const tocar = (lado: number) => (
     <Pressable onPress={onPlay} accessibilityRole="button" accessibilityLabel={m?.tocando ? 'Pausar' : 'Tocar'} hitSlop={6}
-      style={({ pressed }) => [styles.play, tam === 'm' || tam === 'g' ? { flex: 1.5, maxWidth: lado * 1.5 } : { width: lado }, { height: lado, borderRadius: m?.tocando ? lado * 0.36 : lado / 2, transform: [{ scale: pressed ? 0.93 : 1 }] }]}>
-      <Forma d={m?.tocando ? PAUSAR : TOCAR} cor={chao} lado={lado * 0.5} />
+      style={({ pressed }) => [styles.play, tam === 'm' || tam === 'g' ? { flex: 1.5, maxWidth: lado * 1.5 } : { width: lado }, { height: lado, backgroundColor: basico ? palette.primary : '#FFFFFF', borderRadius: m?.tocando ? lado * 0.36 : lado / 2, transform: [{ scale: pressed ? 0.93 : 1 }] }]}>
+      <Forma d={m?.tocando ? PAUSAR : TOCAR} cor={basico ? sobreLuz : chao} lado={lado * 0.5} />
     </Pressable>
   );
   const pular = (op: 'skip' | 'previous') => (
     <Pressable onPress={() => onPular(op)} accessibilityRole="button" accessibilityLabel={op === 'skip' ? 'Próxima' : 'Anterior'} hitSlop={4} style={({ pressed }) => [styles.pular, tam === 'l' ? { width: 32 } : { flex: 1 }, { transform: [{ scale: pressed ? 0.88 : 1 }] }]}>
-      <Forma d={ANTERIOR} cor={BRANCO} lado={28} espelho={op === 'skip'} />
+      <Forma d={ANTERIOR} cor={forte} lado={28} espelho={op === 'skip'} />
     </Pressable>
   );
   const rotulo = m ? `${m.tocando ? 'Tocando' : 'Parada'}: ${m.faixa}, ${m.artista}. Abrir o player` : 'Escolher uma música';
-  const base = { cores: [chao, chao, fundo] as const, luz: BRANCO, onPress: onAbrir, rotulo, fundo: capa };
+  const base = { cores: [chao, chao, fundo] as const, luz: forte, onPress: onAbrir, rotulo, fundo: capa };
 
   if (!m) {
     return (
       <Colorido {...base} style={[{ justifyContent: 'flex-end' }, deitado && { alignItems: 'flex-end', justifyContent: 'center' }]}>
         <View style={deitado ? { width: tam === 'g' ? '52%' : '64%', gap: 4 } : { gap: 4 }}>
-          <Text variant="label" color={BRANCO} style={p ? styles.nomeP : styles.nome}>Bora de música?</Text>
-          {!p && <Text variant="caption" color={BRANCO_FRACO}>Toque para escolher</Text>}
+          <Text variant="label" color={forte} style={p ? styles.nomeP : styles.nome}>Bora de música?</Text>
+          {!p && <Text variant="caption" color={fraco}>Toque para escolher</Text>}
         </View>
       </Colorido>
     );
   }
   const textos = (grande: boolean) => (
     <View>
-      <Letreiro texto={m.faixa} cor={BRANCO} style={grande ? styles.nomeG : p || tam === 'l' ? styles.nomeP : styles.nome} />
+      <Letreiro texto={m.faixa} cor={forte} style={grande ? styles.nomeG : p || tam === 'l' ? styles.nomeP : styles.nome} />
       <View style={styles.artista}>
-        {m.fonte === 'pc' && <Feather name="monitor" size={12} color={BRANCO_FRACO} accessibilityLabel="no PC" />}
-        <View style={{ flex: 1 }}><Letreiro texto={prova === null ? m.artista : `${minutos(prova)} de ${minutos(m.durMs ?? 0)}`} cor={BRANCO_FRACO} style={{ fontSize: p ? 12 : 13.5, lineHeight: p ? 16 : 18, fontWeight: '500' }} /></View>
+        {m.fonte === 'pc' && <Feather name="monitor" size={12} color={fraco} accessibilityLabel="no PC" />}
+        <View style={{ flex: 1 }}><Letreiro texto={prova === null ? m.artista : `${minutos(prova)} de ${minutos(m.durMs ?? 0)}`} cor={fraco} style={{ fontSize: p ? 12 : 13.5, lineHeight: p ? 16 : 18, fontWeight: '500' }} /></View>
       </View>
     </View>
   );
 
-  const barra = foi === null || !m.durMs ? <Onda cor={BRANCO} tocando={m.tocando} foi={foi} /> : (
+  const barra = foi === null || !m.durMs ? <Onda cor={forte} tocando={m.tocando} foi={foi} /> : (
     <TrilhaDeTempo foi={foi} durMs={m.durMs} onIr={onIr} onProva={setProva} style={styles.trilha}>
-      {(f, segurando) => <Onda cor={BRANCO} tocando={m.tocando && !segurando} foi={f} segurando={segurando} />}
+      {(f, segurando) => <Onda cor={forte} tocando={m.tocando && !segurando} foi={f} segurando={segurando} />}
     </TrilhaDeTempo>
   );
 
@@ -199,7 +202,7 @@ export function MusicaColorida({ m, tam, onAbrir, onPlay, onPular, onIr }: { m: 
 
 const styles = StyleSheet.create({
   medida: { position: 'absolute', left: 0, top: 0, width: 4000, opacity: 0 },
-  resto: { position: 'absolute', right: 0, height: 3, borderRadius: 2, backgroundColor: '#FFFFFF4D' },
+  resto: { position: 'absolute', right: 0, height: 3, borderRadius: 2 },
   ponta: { position: 'absolute', top: 1, width: 6, height: 12, borderRadius: 3 },
   pontaPega: { transform: [{ scaleX: 1.6 }, { scaleY: 1.6 }] },
   // O dedo pega numa faixa mais alta que o desenho, sem mudar os espaços.
@@ -210,5 +213,5 @@ const styles = StyleSheet.create({
   nomeG: { fontSize: 20, lineHeight: 26, fontWeight: '700' },
   controles: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   pular: { height: 44, alignItems: 'center', justifyContent: 'center' },
-  play: { backgroundColor: BRANCO, alignItems: 'center', justifyContent: 'center' },
+  play: { alignItems: 'center', justifyContent: 'center' },
 });
