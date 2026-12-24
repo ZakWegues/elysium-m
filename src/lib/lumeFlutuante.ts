@@ -23,6 +23,11 @@ type Nativo = {
   onde?(): boolean;
   mudarOnde?(celular: boolean): void;
   noCelular?(pedido: string): Promise<string>;
+  // A partir do APK 2.38.0: a bolota do canto pede e o app faz; abrir app pelo nome do ícone.
+  tomarPedido?(): string;
+  aoVivo?(estado: string, quem: string, texto: string): void;
+  abrirApp?(nome: string, pacotes: string[]): Promise<string>;
+  addListener?(ev: 'pedido', f: (e: { tipo: string; texto: string }) => void): { remove(): void };
 };
 const nativo = requireOptionalNativeModule<Nativo>('Lume');
 /** Este aparelho tem a parte nativa? (Na prévia web, não.) */
@@ -38,6 +43,18 @@ export const abrirInfoDoApp = (): void => { try { nativo?.abrirInfoDoApp?.(); } 
 export const mudarOnde = (celular: boolean): void => { try { nativo?.mudarOnde?.(celular); } catch { /* sem a parte nativa */ } };
 /** Começa uma tarefa nos apps daqui: "ok", "conversa" (não é coisa de tela) ou o que deu errado. */
 export const pedirNoCelular = (pedido: string): Promise<string> => nativo?.noCelular?.(pedido) ?? Promise.resolve('Este app precisa ser atualizado para mexer nos apps do celular.');
+
+/** O pedido que abriu o app pela bolota ("aovivo", "tela") ou "". Lido uma vez só. */
+export const tomarPedidoDaBolota = (): string => { try { return nativo?.tomarPedido?.() ?? ''; } catch { return ''; } };
+export function ouvirABolota(f: (tipo: string, texto: string) => void): () => void {
+  try { const s = nativo?.tomarPedido && nativo.addListener?.('pedido', (e) => f(e.tipo, e.texto)); return () => { if (s) s.remove(); }; } catch { return () => {}; }
+}
+/** A bolota mostra a mesma conversa ao vivo do app. */
+export const espelharAoVivo = (estado: string, quem = '', texto = ''): void => { try { nativo?.aoVivo?.(estado, quem, texto); } catch { /* sem a bolota */ } };
+/** Abre um app deste celular pelo nome do ícone (ou pelo código da loja). null = não está instalado. */
+export async function abrirAppPeloNome(nome: string, pacotes: string[]): Promise<string | null> {
+  try { return (await nativo?.abrirApp?.(nome, pacotes)) || null; } catch { return null; }
+}
 
 export type EstadoLumeFora = { ligada: boolean; ativa: boolean; permissao: boolean };
 let atual: EstadoLumeFora = { ligada: false, ativa: false, permissao: false };

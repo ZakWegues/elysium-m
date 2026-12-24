@@ -1,10 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { alvoDoLume, ehMarcaNoPc, ehNoCelular, lerAjusteDoLume, limparResposta, linhaDoLume, nomeDaVelocidade, paraFalar, peleDoLume } from '../src/lib/lumeRegras';
+import { alvoDoLume, criarAvisador, ehMarcaNoPc, ehNoCelular, lerAjusteDoLume, limparResposta, linhaDoLume, nomeDaVelocidade, paraFalar, pedidoInteiro, peleDoLume } from '../src/lib/lumeRegras';
 import type { EstadoDoLume } from '../src/lib/rpc';
 
 const W = 390;
 const estado = (e: Partial<EstadoDoLume>): EstadoDoLume => ({ trabalhando: true, pedido: 'x', agora: '', passos: [], pergunta: null, confirma: null, fim: null, ...e } as EstadoDoLume);
 const tema = { claro: false, surface: '#1a1a1a', surfaceRaised: '#262626', text: '#ffffff', textMuted: '#aaaaaa', border: '#333333', primary: '#d9a441', onPrimary: '#111111' };
+
+describe('conversa ao vivo com o Lume (24/12)', () => {
+  it('os avisos esperam os dois calarem, e das explicações só a mais nova', () => {
+    let t = 0; const ditos: string[] = [], a = criarAvisador((x) => ditos.push(x), () => t);
+    t = 10_000; a.chegou('[explicação da jogada: um]'); a.chegou('[explicação da jogada: dois]'); a.chegou('[pergunta: qual conta?]');
+    expect(ditos).toEqual([]);
+    a.eleFala(true); a.elaFala(false); expect(ditos).toEqual([]);
+    a.eleFala(false); expect(ditos).toEqual(['[explicação da jogada: dois]\n[pergunta: qual conta?]']);
+  });
+  it('contou um: o próximo espera ela falar; se ela não falou nada, segue depois de 6 s', () => {
+    let t = 10_000; const ditos: string[] = [], a = criarAvisador((x) => ditos.push(x), () => t);
+    a.elaFala(false); a.chegou('um'); a.chegou('dois'); expect(ditos).toEqual(['um']);
+    a.elaFala(true); a.elaFala(false); expect(ditos).toEqual(['um', 'dois']);
+    a.chegou('três'); expect(ditos).toHaveLength(2); t += 7000; a.chegou('quatro'); expect(ditos[2]).toBe('três\nquatro');
+  });
+  it('a restrição dele vai junto quando o modelo esquece', () => {
+    expect(pedidoInteiro('escrever o e-mail', 'escreve o e-mail mas não envia')).toContain('não envia');
+    expect(pedidoInteiro('escrever sem enviar', 'escreve mas não envia')).toBe('escrever sem enviar');
+    expect(pedidoInteiro('abrir o sorteio', 'abre o sorteio')).toBe('abrir o sorteio');
+  });
+});
 
 describe('Lume no celular (24/12)', () => {
   it('onde fazer: a frase manda, depois a chave; sem permissão, sempre o PC', () => {

@@ -97,6 +97,10 @@
       "destructive": false
     },
     {
+      "method": "aoVivo.avisos",
+      "destructive": false
+    },
+    {
       "method": "aoVivo.ferramenta",
       "destructive": false
     },
@@ -567,6 +571,10 @@
     {
       "method": "lume.estado",
       "destructive": false
+    },
+    {
+      "method": "lume.ouvir",
+      "destructive": true
     },
     {
       "method": "lume.parar",

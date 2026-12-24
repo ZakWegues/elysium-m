@@ -8,7 +8,7 @@ import { usePrevia } from '../pc/usePrevia';
 import { Text } from '../ui';
 import { AjustesDoLume } from './AjustesDoLume';
 import { LumeNosApps } from './LumeNosApps';
-import { Controles, Redondo } from './Controles';
+import { BotaoAoVivo, Controles, Redondo } from './Controles';
 import { Ceu, Selo } from './pecas';
 import type { ConversaDoLume } from './useConversaDoLume';
 
@@ -38,6 +38,7 @@ function Dentro({ pairing, c, pele, onRecolher, onFechar }: Props) {
       <View style={styles.topo}>
         <Redondo icone={ajustes ? 'chevron-left' : 'minimize-2'} rotulo={ajustes ? 'Voltar' : 'Voltar à cápsula'} pele={pele} tamanho={42} onPress={ajustes ? () => setAjustes(false) : onRecolher} />
         <Text variant="heading" color={pele.texto} style={{ flex: 1, textAlign: 'center' }}>{ajustes ? 'Ajustes do Lume' : 'Lume'}</Text>
+        {ajustes ? null : <BotaoAoVivo c={c} pele={pele} tamanho={42} />}
         {ajustes ? <View style={{ width: 42 }} /> : <Redondo icone="settings" rotulo="Ajustes do Lume" pele={pele} tamanho={42} onPress={() => setAjustes(true)} />}
         {ajustes ? null : <Redondo icone="x" rotulo="Fechar" pele={pele} tamanho={42} onPress={onFechar} />}
       </View>

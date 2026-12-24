@@ -29,6 +29,7 @@ export function Controles({ c, pele, focar = false, inicio = '' }: { c: Conversa
         ? <Redondo icone="arrow-up" rotulo="Mandar" pele={pele} cheio onPress={mandar} />
         : c.trabalhando
           ? <Redondo icone="square" rotulo="Parar o Lume" pele={pele} parar onPress={c.parar} />
+          : c.aoVivo ? <Redondo icone="square" rotulo="Desligar a conversa ao vivo" pele={pele} parar onPress={c.alternarAoVivo} />
           : <Redondo icone={ouvindo ? 'arrow-up' : 'mic'} rotulo={ouvindo ? 'Mandar o que falei' : 'Falar com o Lume'} pele={pele} cheio ocupado={c.fase === 'pensando'} onPress={c.microfone} />}
     </View>
   );
@@ -40,6 +41,11 @@ function Resposta({ rotulo, pele, cheio, onPress }: { rotulo: string; pele: Pele
       <Text color={cheio ? pele.sobreDestaque : pele.texto} style={{ fontWeight: '700' }}>{rotulo}</Text>
     </Pressable>
   );
+}
+
+/** Liga e desliga a conversa ao vivo: ele fala enquanto o Lume faz. */
+export function BotaoAoVivo({ c, pele, tamanho }: { c: ConversaDoLume; pele: PeleDoLume; tamanho: number }) {
+  return <Redondo icone="radio" rotulo={c.aoVivo ? 'Desligar a conversa ao vivo' : 'Conversar ao vivo'} pele={pele} cheio={c.aoVivo} tamanho={tamanho} onPress={c.alternarAoVivo} />;
 }
 
 export function Redondo({ icone, rotulo, pele, cheio, parar, ocupado, tamanho = 50, onPress }: { icone: keyof typeof Feather.glyphMap; rotulo: string; pele: PeleDoLume; cheio?: boolean; parar?: boolean; ocupado?: boolean; tamanho?: number; onPress: () => void }) {

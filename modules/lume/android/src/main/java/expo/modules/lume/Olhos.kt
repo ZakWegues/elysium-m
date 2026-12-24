@@ -110,16 +110,43 @@ internal object Apps {
   private val APELIDOS = mapOf("zap" to "whatsapp", "zapzap" to "whatsapp", "whats" to "whatsapp", "insta" to "instagram", "face" to "facebook", "navegador" to "chrome", "ajustes" to "configuracoes", "config" to "configuracoes", "email" to "gmail", "loja" to "play store", "yt" to "youtube")
   fun nome(c: Context, pacote: String): String = runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(pacote, 0)).toString() } }.getOrDefault(pacote)
 
-  fun achar(c: Context, dito: String): Pair<String, String>? {
+  private fun junto(t: String) = Bloqueio.norm(t).replace(Regex("[^a-z0-9]"), "")
+  /** Quantas letras separam dois nomes ("gepoker" e "ggpoker": 1). Pura. */
+  private fun distancia(a: String, b: String): Int {
+    var antes = IntArray(b.length + 1) { it }
+    for (i in 1..a.length) {
+      val agora = IntArray(b.length + 1); agora[0] = i
+      for (j in 1..b.length) agora[j] = minOf(antes[j] + 1, agora[j - 1] + 1, antes[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+      antes = agora
+    }
+    return antes[b.length]
+  }
+
+  /** Abre pelo nome do ícone ou pelo código da loja. Devolve o nome do app, ou null se não está instalado. */
+  fun abrir(c: Context, dito: String, pacotes: List<String> = emptyList()): Pair<String, String>? {
+    val (pacote, rotulo) = achar(c, dito, pacotes) ?: return null
+    val i = c.packageManager.getLaunchIntentForPackage(pacote) ?: return null
+    c.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+    return pacote to rotulo
+  }
+
+  fun achar(c: Context, dito: String, pacotes: List<String> = emptyList()): Pair<String, String>? {
     val limpo = Bloqueio.norm(dito).trim().removePrefix("app ").removePrefix("o ").removePrefix("a ").trim().let { APELIDOS[it] ?: it }
     if (limpo.length < 2) return null
     val todos = c.packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0)
       .map { it.activityInfo.packageName to it.loadLabel(c.packageManager).toString() }.distinct()
     val com = todos.map { Triple(it.first, it.second, Bloqueio.norm(it.second).trim()) }
+    // "gg poker" é o GGPoker: sem espaço e sem acento, é o mesmo nome.
+    val j = junto(limpo)
+    val parecidos = if (j.length < 6) emptyList() else com.filter { distancia(junto(it.second), j) <= (if (j.length >= 9) 2 else 1) }
     return (com.firstOrNull { it.third == limpo }
+      ?: com.firstOrNull { j.length >= 2 && junto(it.second) == j }
+      ?: com.firstOrNull { it.first in pacotes }
       ?: com.filter { it.third.startsWith("$limpo ") || " ${it.third} ".contains(" $limpo ") }.minByOrNull { it.third.length }
       ?: com.filter { limpo.length >= 4 && it.third.startsWith(limpo) }.minByOrNull { it.third.length }
       ?: com.filter { it.third.length >= 4 && " $limpo ".contains(" ${it.third} ") }.maxByOrNull { it.third.length }
+      // Uma letra trocada na fala ou na escrita; dois parecidos, nenhum.
+      ?: parecidos.singleOrNull()
       ?: if (limpo == "configuracoes") com.firstOrNull { it.first == "com.android.settings" } else null)?.let { it.first to it.second }
   }
 }

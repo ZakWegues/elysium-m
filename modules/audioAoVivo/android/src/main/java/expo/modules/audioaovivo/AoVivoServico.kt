@@ -55,6 +55,8 @@ class AoVivoServico : Service() {
   private val principal = Handler(Looper.getMainLooper())
   private var inicio = 0L
   private var modoIlha = "auto"
+  /** Com quem ele fala: a Ely (no Chat) ou o Lume. */
+  private var nome = "Ely"
   private var estado = "conectando"
   private val falas = ArrayDeque<Pair<String, String>>()
   private var parcialEu = ""
@@ -80,11 +82,15 @@ class AoVivoServico : Service() {
     velha?.parar()
     inicio = System.currentTimeMillis()
     modoIlha = i.getStringExtra("modoIlha") ?: "auto"
+    nome = i.getStringExtra("nome") ?: "Ely"
     estado = "conectando"
     falas.clear(); parcialEu = ""; parcialEla = ""
     val n = montar()
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(NUMERO, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-    else startForeground(NUMERO, n)
+    // Sem nada do app na tela, o Android nega o microfone: avisa em vez de cair.
+    runCatching {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(NUMERO, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+      else startForeground(NUMERO, n)
+    }.onFailure { ouvinte?.invoke("estado", mapOf("estado" to "erro", "detalhe" to "o Android não liberou o microfone")); encerrar(); return }
     val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
     // Os avisos de uma sessão velha (trocada por outra) não podem derrubar a nova.
     lateinit var nova: Sessao
@@ -146,7 +152,7 @@ class AoVivoServico : Service() {
     return when {
       s?.pausada == true -> "Pausado"
       s?.mudo == true -> "Microfone mudo"
-      estado == "falando" -> "Ely falando · pode falar por cima"
+      estado == "falando" -> "$nome falando · pode falar por cima"
       estado == "retomando" -> "Reconectando…"
       estado == "conectando" -> "Ligando…"
       else -> "Ouvindo · pode falar"
@@ -154,9 +160,9 @@ class AoVivoServico : Service() {
   }
 
   private fun conversa(): String {
-    val linhas = falas.map { (q, t) -> "${if (q == "eu") "Você" else "Ely"}: $t" }.toMutableList()
+    val linhas = falas.map { (q, t) -> "${if (q == "eu") "Você" else nome}: $t" }.toMutableList()
     if (parcialEu.isNotBlank()) linhas.add("Você: $parcialEu…")
-    if (parcialEla.isNotBlank()) linhas.add("Ely: $parcialEla…")
+    if (parcialEla.isNotBlank()) linhas.add("$nome: $parcialEla…")
     return linhas.takeLast(10).joinToString("\n")
   }
 
@@ -176,7 +182,7 @@ class AoVivoServico : Service() {
     val icone = resources.getIdentifier("elysium_ilha", "drawable", packageName).takeIf { it != 0 } ?: android.R.drawable.ic_btn_speak_now
     val s = sessao
     val linha = linhaDoEstado()
-    val ultima = parcialEla.ifBlank { parcialEu.ifBlank { falas.lastOrNull()?.let { (q, t) -> "${if (q == "eu") "Você" else "Ely"}: $t" } ?: linha } }
+    val ultima = parcialEla.ifBlank { parcialEu.ifBlank { falas.lastOrNull()?.let { (q, t) -> "${if (q == "eu") "Você" else nome}: $t" } ?: linha } }
     val conversa = conversa()
     val abrir = PendingIntent.getActivity(this, NUMERO, Intent(Intent.ACTION_VIEW, Uri.parse("elysium://chat")).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -189,7 +195,7 @@ class AoVivoServico : Service() {
       .setSmallIcon(icone)
       .setLargeIcon(planeta())
       .setColor(Color.parseColor("#C9A25B"))
-      .setContentTitle("Ely ao vivo · $linha")
+      .setContentTitle("$nome ao vivo · $linha")
       .setContentText(ultima)
       .setStyle(Notification.BigTextStyle().bigText(if (conversa.isBlank()) linha else conversa).setSummaryText(linha))
       .setOngoing(true)
@@ -222,10 +228,10 @@ class AoVivoServico : Service() {
       .put("sameWidthDigitInfo", JSONObject().put("timerInfo", JSONObject().put("timerType", 1).put("timerWhen", inicio).put("timerTotal", inicio).put("timerSystemCurrent", agora)))
     val param = JSONObject()
       .put("protocol", 1).put("business", "ao_vivo").put("updatable", true)
-      .put("ticker", "Ely ao vivo · $linha".take(40))
+      .put("ticker", "$nome ao vivo · $linha".take(40))
       .put("enableFloat", false).put("timeout", 720)
       .put("param_island", JSONObject().put("islandProperty", 1).put("bigIslandArea", grande).put("smallIslandArea", JSONObject().put("picInfo", pic)))
-      .put("baseInfo", JSONObject().put("type", 2).put("title", "Ely ao vivo · $linha").put("content", ultima.take(160)))
+      .put("baseInfo", JSONObject().put("type", 2).put("title", "$nome ao vivo · $linha").put("content", ultima.take(160)))
       .put("actions", JSONArray()
         .put(JSONObject().put("type", 2).put("action", "miui.focus.action_mudo").put("actionTitle", if (sessao?.mudo == true) "Ativar mic" else "Silenciar").put("actionIntentType", 3))
         .put(JSONObject().put("type", 2).put("action", "miui.focus.action_parar").put("actionTitle", "Desligar").put("actionIntentType", 3)))

@@ -179,6 +179,12 @@ describe('ao vivo mexendo no PC (22/12)', async () => {
     expect(t.abertos).toHaveLength(1);
     expect(t.respostas).toEqual([]);
   });
+  it('com o Lume, toda fala dele vai ao PC: a licença não vem de uma pergunta da ferramenta', async () => {
+    const respostas: string[] = [], mandadas: string[] = [];
+    const f = criarFerramentasDoAoVivo({ ferramenta: async () => ({ resultado: 'Comecei.' }), resposta: async (o) => { respostas.push(o); return o === 'sim' ? 'Ele deixou.' : null; }, mandar: (j) => mandadas.push(j), abrir: () => {}, fazendo: () => {}, sempre: true });
+    await f.falou('que horas são'); expect(mandadas).toEqual([]);
+    await f.falou('sim'); expect(respostas).toEqual(['que horas são', 'sim']); expect(mandadas[0]).toContain('Ele deixou');
+  });
   it('pergunta: quem confirma é a fala dele, e só uma vez', async () => {
     const t = montar({ resultado: 'Confirma?', pergunta: true });
     await t.f.pediu([{ name: 'fechar_programa' }]);

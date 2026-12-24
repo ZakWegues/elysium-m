@@ -18,6 +18,11 @@ describe('abrir no celular (23/11)', () => {
     expect(lerAlvo('lixo')).toBe(null);
   });
 
+  it('app fora da lista: vai o nome dito e os códigos da loja', () => {
+    expect(lerAlvo({ rotulo: 'GG Poker', nome: 'GG Poker', pacotes: ['com.ggpoker.app', 'nada', 3] })).toMatchObject({ nome: 'GG Poker', pacotes: ['com.ggpoker.app'] });
+    expect(lerAlvo({ rotulo: 'x', nome: '  ' })).toBe(null);
+  });
+
   it('o ref vai e volta, com acento', () => {
     let visto: [string, string] | null = null;
     abrirDaResposta({ rotulo: 'a câmera', acao: 'android.media.action.STILL_IMAGE_CAMERA' }, (t, r) => { visto = [t, r]; });

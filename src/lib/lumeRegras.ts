@@ -19,6 +19,29 @@ export function alvoDoLume(a: AjusteDoLume, largura: number, recuoDoTopo: number
 export const JOGOS_DO_LUME = ['Xadrez', 'Damas', 'Jogo da velha', '2048', 'Sudoku', 'Campo minado', 'Termo', 'Pôquer', 'GeoGuessr'] as const;
 export const pedidoDeJogo = (nome: string, ensina: boolean): string => (ensina ? `Me ajuda a jogar ${nome}` : `Joga ${nome}`);
 
+/** "Não envia", "sem apagar": a restrição vale pelas palavras dele, não pelo resumo do modelo. Pura. */
+export function pedidoInteiro(pedido: string, ouvido: string): string {
+  const tem = (t: string) => /(^|[^\p{L}])(não|nao|sem|só|so)([^\p{L}]|$)/iu.test(t);
+  return tem(ouvido) && !tem(pedido) ? `${pedido} (nas palavras dele: ${ouvido.slice(0, 300)})` : pedido;
+}
+
+/** Os avisos da tarefa entram na conversa quando ninguém está falando. Juntou explicações: só a mais nova. */
+export function criarAvisador(mandar: (texto: string) => void, agora: () => number = Date.now) {
+  let fila: string[] = [], ela = true, ele = false, contei = 0;
+  const contar = () => {
+    // Contou um aviso agora: espera ela falar. Ficou quieta por 6 s, segue.
+    if (ela || ele || !fila.length || agora() - contei < 6000) return;
+    const l = fila, narra = (t: string) => t.startsWith('[explicação');
+    fila = []; contei = agora();
+    mandar(l.filter((t, i) => !narra(t) || !l.slice(i + 1).some(narra)).join('\n'));
+  };
+  return {
+    chegou: (t: string) => { fila.push(t); contar(); },
+    elaFala: (v: boolean) => { if (ela && !v) contei = 0; ela = v; contar(); },
+    eleFala: (v: boolean) => { ele = v; contar(); },
+  };
+}
+
 /** A última explicação para falar que ainda não saiu, ou null. Pura. */
 export function paraFalar(e: EstadoDoLume | null, ultima: number): { texto: string; em: number } | null {
   if (!e?.trabalhando) return null;

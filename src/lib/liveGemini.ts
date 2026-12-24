@@ -16,7 +16,7 @@ import { callRpc } from './rpc';
 export type EstadoAoVivo = 'conectando' | 'ouvindo' | 'falando' | 'retomando' | 'pausado' | 'fim' | 'erro';
 type Assinatura = { remove: () => void };
 type Nativo = {
-  iniciar: (chave: string, modelo: string, sistema: string, voz: string, modoIlha?: string, ferramentas?: string) => void;
+  iniciar: (chave: string, modelo: string, sistema: string, voz: string, modoIlha?: string, ferramentas?: string, nome?: string) => void;
   parar: () => void;
   mudo: (m: boolean) => void;
   /** 13/12: pausar sem fechar. */
@@ -71,6 +71,8 @@ type RodarNoPc = {
   mandar: (json: string) => void;
   abrir: (alvo: unknown) => void;
   fazendo: (nome: string | null) => void;
+  /** O Lume: toda fala dele vai ao PC, que sabe se há uma licença esperando. */
+  sempre?: boolean;
 };
 
 /**
@@ -87,7 +89,7 @@ export function criarFerramentasDoAoVivo(pc: RodarNoPc) {
   return {
     async falou(texto: string): Promise<void> {
       ouvido = texto;
-      if (!esperandoSim) return;
+      if (!esperandoSim && !pc.sempre) return;
       esperandoSim = false;
       const minha = pc.resposta(texto).catch(() => null);
       sim = minha;
@@ -127,19 +129,38 @@ export type Ouvintes = {
   /** 22/12: o que ela está fazendo no PC agora (o nome da ferramenta) ou null. */
   fazendo?: (nome: string | null) => void;
 };
-export type ControleAoVivo = { parar: () => void; mudo: (m: boolean) => void; pausar: (p: boolean) => void };
+export type ControleAoVivo = { parar: () => void; mudo: (m: boolean) => void; pausar: (p: boolean) => void; /** Um texto dele ou um aviso do programa. */ mandar: (texto: string) => void };
+/** A conversa com o Lume, em vez da Ely. */
+export type ComOLume = {
+  /** Ele também mexe nos apps deste celular. */
+  celular: boolean;
+  /** Faz aqui; null = não é coisa de tela daqui, vai para o PC. */
+  noCelular: (pedido: string, ouvido: string) => Promise<string | null>;
+  /** Uma tarefa começou. */
+  fez: () => void;
+};
+/** Uma sessão por vez: começar outra encerra a que estava (o microfone é um só). */
+let encerrarAntiga: (() => void) | null = null;
 
 /** Liga. Devolve os controles. Lança se não deu para começar. */
-export async function iniciarAoVivo(pairing: Pairing, ouvintes: Ouvintes, voz = 'Kore', modoIlha = 'auto'): Promise<ControleAoVivo> {
+export async function iniciarAoVivo(pairing: Pairing, ouvintes: Ouvintes, voz = 'Kore', modoIlha = 'auto', lume?: ComOLume): Promise<ControleAoVivo> {
   const n = nativo();
   const chave = (await lerChaves()).gemini;
   if (!n || !chave) throw new Error('ao vivo indisponível');
   const [modelo, doPc] = await Promise.all([
     modeloLive(chave),
-    callRpc(pairing, 'aoVivo.instrucoes', {}, { timeoutMs: 3500 }).catch(() => null),
+    callRpc(pairing, 'aoVivo.instrucoes', lume ? { lume: true, celular: lume.celular } : {}, { timeoutMs: 3500 }).catch(() => null),
   ]);
+  if (lume && !doPc) throw new Error('Não consegui falar com o PC agora.');
+  encerrarAntiga?.();
   const ferramentas = criarFerramentasDoAoVivo({
-    ferramenta: (nome, args, ouvido) => callRpc(pairing, 'aoVivo.ferramenta', { nome, args, ouvido }, { timeoutMs: 45_000 }),
+    ferramenta: async (nome, args, ouvido) => {
+      const daqui = lume && nome === 'lume_fazer' && args.onde === 'celular' ? await lume.noCelular(String(args.pedido ?? ''), ouvido) : null;
+      const r = daqui !== null ? { resultado: daqui } : await callRpc(pairing, 'aoVivo.ferramenta', { nome, args, ouvido }, { timeoutMs: 45_000 });
+      if (nome === 'lume_fazer') lume?.fez();
+      return r;
+    },
+    sempre: !!lume,
     resposta: async (ouvido) => (await callRpc(pairing, 'aoVivo.resposta', { ouvido }, { timeoutMs: 45_000 })).resultado,
     mandar: (json) => { n.mandar(json); },
     abrir: (a) => { const alvo = lerAlvo(a); if (alvo) void abrirAlvo(alvo); },
@@ -149,7 +170,7 @@ export async function iniciarAoVivo(pairing: Pairing, ouvintes: Ouvintes, voz = 
     n.addListener('estado', (e: { estado: EstadoAoVivo; detalhe: string }) => {
       if (e.estado === 'erro' && /404|mudou de nome|not found/i.test(e.detalhe)) modeloCache = null;
       ouvintes.estado(e.estado, e.detalhe);
-      if (e.estado === 'fim' || e.estado === 'erro') subs.forEach((s) => s.remove());
+      if (e.estado === 'fim' || e.estado === 'erro') { subs.forEach((s) => s.remove()); if (encerrarAntiga === encerrar) encerrarAntiga = null; }
     }),
     n.addListener('fala', (e: { quem: 'eu' | 'ely'; texto: string; fim: boolean }) => {
       ouvintes.fala(e.quem, e.texto, e.fim);
@@ -158,10 +179,13 @@ export async function iniciarAoVivo(pairing: Pairing, ouvintes: Ouvintes, voz = 
     n.addListener('pedido', (e: { pedidos: string }) => { void ferramentas.pediu(JSON.parse(e.pedidos) as Chamada[]); }),
     n.addListener('controle', (e: { mudo: boolean; pausado: boolean }) => ouvintes.controle?.(e)),
   ];
-  const sistema = doPc ? doPc.sistema + NO_CELULAR : await sistemaComMemoria(EXTRA + SEM_PC);
-  n.iniciar(chave, modelo, sistema, voz, modoIlha, doPc ? JSON.stringify(doPc.ferramentas) : '');
+  const encerrar = () => { subs.forEach((s) => s.remove()); ouvintes.estado('fim', ''); };
+  encerrarAntiga = encerrar;
+  const sistema = doPc ? doPc.sistema + (lume ? '' : NO_CELULAR) : await sistemaComMemoria(EXTRA + SEM_PC);
+  n.iniciar(chave, modelo, sistema, voz, modoIlha, doPc ? JSON.stringify(doPc.ferramentas) : '', lume ? 'Lume' : 'Ely');
   return {
-    parar: () => { n.parar(); subs.forEach((s) => s.remove()); },
+    parar: () => { subs.forEach((s) => s.remove()); if (encerrarAntiga === encerrar) { encerrarAntiga = null; n.parar(); } },
+    mandar: (texto) => { n.mandar(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: texto }] }], turnComplete: true } })); },
     mudo: (m) => n.mudo(m),
     pausar: (p) => n.pausar(p),
   };

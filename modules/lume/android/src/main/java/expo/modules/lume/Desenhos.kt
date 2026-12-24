@@ -3,6 +3,7 @@ package expo.modules.lume
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -17,6 +18,8 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.animation.LinearInterpolator
+import kotlin.math.acos
+import kotlin.math.asin
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -89,6 +92,37 @@ internal class LumeView(ctx: Context, private var pele: Pele) : View(ctx) {
   private val ponto = Paint(Paint.ANTI_ALIAS_FLAG)
 }
 
+/**
+ * A barrinha no canto de baixo, à esquerda, acompanhando a curva da tela. Parada, não anima nada.
+ * Tocar nela traz a bolota.
+ */
+@SuppressLint("ViewConstructor")
+internal class CantoView(ctx: Context, private var pele: Pele, private val raioDoCanto: Float) : View(ctx) {
+  private val traco = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = ctx.dp(4f) }
+  private val brilho = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = ctx.dp(6f); maskFilter = BlurMaskFilter(ctx.dp(3f), BlurMaskFilter.Blur.NORMAL) }
+  private val oval = RectF()
+
+  init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
+  fun vestir(p: Pele) { pele = p; invalidate() }
+
+  override fun onDraw(c: Canvas) {
+    val w = width.toFloat(); val h = height.toFloat()
+    val raio = raioDoCanto.coerceAtLeast(context.dp(20f))
+    val r = raio - context.dp(3f)
+    // O círculo do canto da tela tem centro em (raio, h − raio). Só o trecho que cabe na view, com
+    // margem para a ponta redonda e o brilho não baterem na borda.
+    val k = ((raio - min(w, h) + context.dp(5f)) / r).coerceIn(0f, 0.66f)
+    val de = Math.toDegrees(asin(k.toDouble())).toFloat()
+    val ate = Math.toDegrees(acos(k.toDouble())).toFloat()
+    oval.set(raio - r, h - raio - r, raio + r, h - raio + r)
+    val cores = LinearGradient(0f, 0f, w, h, pele.destaque, pele.selo1, Shader.TileMode.CLAMP)
+    traco.shader = cores; brilho.shader = cores
+    brilho.alpha = 120; traco.alpha = 235
+    c.drawArc(oval, 90f + de, ate - de, false, brilho)
+    c.drawArc(oval, 90f + de, ate - de, false, traco)
+  }
+}
+
 /** O fundo do painel: o céu do design, com poucas estrelas nas beiradas, longe do texto. */
 internal class CeuDrawable(private val pele: Pele, private val raio: Float, private val dp: Float) : Drawable() {
   private val fundo = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -122,8 +156,8 @@ internal class OndaView(ctx: Context, var cor: Int) : View(ctx) {
     duration = 1000; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
     addUpdateListener { t += 0.12f; for (i in alturas.indices) alturas[i] = (0.18f + nivel * (0.5f + 0.5f * sin(t + i * 0.8f).toFloat())).coerceIn(0.12f, 1f); invalidate() }
   }
-  /** rms do reconhecedor (≈ -2 a 10 dB). */
-  fun volume(rms: Float) { nivel = ((rms + 2f) / 12f).coerceIn(0f, 1f) }
+  /** 0 = silêncio, 1 = voz alta. */
+  fun volume(v: Float) { nivel = v.coerceIn(0f, 1f) }
   override fun onAttachedToWindow() { super.onAttachedToWindow(); anda.start() }
   override fun onDetachedFromWindow() { anda.cancel(); super.onDetachedFromWindow() }
   override fun onDraw(c: Canvas) {

@@ -27,9 +27,10 @@ export async function lerEstadoDoLume(pairing: Pairing): Promise<EstadoDoLume | 
   try { estado = await callRpc(pairing, 'lume.estado', {}, { timeoutMs: 6000 }); avisar(); } catch { /* fica o de antes */ }
   return estado;
 }
-let abrir: { modo: 'painel' | 'voz' } | null = null;
+export type ModoDeAbrir = 'painel' | 'voz' | 'tela';
+let abrir: { modo: ModoDeAbrir } | null = null;
 /** O botão do topo pede; quem abre é o `LumeDoApp`. */
-export function abrirLume(modo: 'painel' | 'voz'): void { abrir = { modo }; avisar(); }
+export function abrirLume(modo: ModoDeAbrir): void { abrir = { modo }; avisar(); }
 export const usePedidoDeAbrir = () => useSyncExternalStore(assinar, () => abrir);
 
 /** O andamento no PC. Só pergunta com o painel aberto ou uma tarefa andando (`olhar`): fora disso, nada roda. */

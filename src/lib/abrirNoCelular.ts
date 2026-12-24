@@ -7,7 +7,7 @@ import { irPara, telaDoLink } from './irPara';
  * `ref abrir:…` (o pedido saiu do PC). O Android só deixa abrir outro app com este na frente: no
  * fundo, vira notificação, e o toque abre.
  */
-export type AlvoNoCelular = { rotulo: string; url?: string; reserva?: string; pacote?: string; acao?: string };
+export type AlvoNoCelular = { rotulo: string; url?: string; reserva?: string; pacote?: string; acao?: string; /** O nome dito e os códigos que a loja achou: o celular procura entre os instalados. */ nome?: string; pacotes?: string[] };
 
 // 13/12 noite: `elysium://ir/<página>` = uma página deste app ("me leva para o monitor do PC").
 const URL_OK = /^(https:\/\/[^\s]+|spotify:(track|search|album|artist|playlist):[^\s]+|elysium:\/\/ir\/[a-z]+(\/[a-z]+)?)$/i;
@@ -26,8 +26,10 @@ export function lerAlvo(v: unknown): AlvoNoCelular | null {
     rotulo: typeof x.rotulo === 'string' ? x.rotulo.slice(0, 80) : 'app',
     url: texto('url', URL_OK), reserva: texto('reserva', URL_OK), pacote: texto('pacote', PACOTE_OK),
     acao: typeof x.acao === 'string' && ACOES.has(x.acao) ? x.acao : undefined,
+    ...(typeof x.nome === 'string' && x.nome.trim() ? { nome: x.nome.trim().slice(0, 60) } : {}),
+    ...(Array.isArray(x.pacotes) ? { pacotes: x.pacotes.filter((p): p is string => typeof p === 'string' && PACOTE_OK.test(p)).slice(0, 6) } : {}),
   };
-  return alvo.url || alvo.pacote || alvo.acao || alvo.reserva ? alvo : null;
+  return alvo.url || alvo.pacote || alvo.acao || alvo.reserva || alvo.nome ? alvo : null;
 }
 
 /** O alvo dentro do `ref` de uma entrega (`abrir:<base64url do JSON>`). Pura. */
@@ -42,16 +44,23 @@ export function alvoDoRef(ref: unknown): AlvoNoCelular | null {
   } catch { return null; }
 }
 
+/** O nativo procura entre os apps instalados. */
+async function peloNome(nome: string, pacotes: string[]): Promise<boolean> {
+  try { return !!(await (await import('./lumeFlutuante')).abrirAppPeloNome(nome, pacotes)); } catch { return false; }
+}
+
 async function tentar(a: AlvoNoCelular): Promise<boolean> {
   const pagina = telaDoLink(a.url);
   if (pagina) { irPara(pagina); return true; }
+  // O app instalado antes do site, e pelo nome do ícone: a loja nem sempre conhece o app daqui.
+  if (a.nome && (await peloNome(a.nome, [...(a.pacote ? [a.pacote] : []), ...(a.pacotes ?? [])]))) return true;
   if (a.acao || a.pacote) {
     try {
       const IL = await import('expo-intent-launcher');
       if (a.acao) await IL.startActivityAsync(a.acao);
       else IL.openApplication(a.pacote!);
       return true;
-    } catch { /* não instalado: vai pelo endereço */ }
+    } catch { if (a.pacote && !a.url && (await peloNome(a.rotulo, []))) return true; /* não instalado: vai pelo endereço */ }
   }
   for (const u of [a.url, a.reserva]) {
     if (!u) continue;
@@ -61,7 +70,7 @@ async function tentar(a: AlvoNoCelular): Promise<boolean> {
 }
 
 export async function abrirAlvo(a: AlvoNoCelular): Promise<void> {
-  if (!(await tentar(a))) ToastAndroid.show(`Não consegui abrir ${a.rotulo}.`, ToastAndroid.SHORT);
+  if (!(await tentar(a))) ToastAndroid.show(a.nome && !a.url ? `Não achei ${a.rotulo} instalado neste celular.` : `Não consegui abrir ${a.rotulo}.`, ToastAndroid.SHORT);
 }
 
 /** O mesmo alvo chega por até três caminhos (WS, fila, push): abre uma vez só. */

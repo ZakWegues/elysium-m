@@ -74,6 +74,7 @@ export type RpcMethod =
   | 'cerebro.medir'
   | 'aoVivo.testar'
   | 'aoVivo.instrucoes'
+  | 'aoVivo.avisos'
   | 'aoVivo.ferramenta'
   | 'aoVivo.resposta'
   | 'ui.gerar'
@@ -313,6 +314,7 @@ export type RpcMethod =
   | 'system.avisos'
   | 'lume.pedir'
   | 'lume.estado'
+  | 'lume.ouvir'
   | 'lume.parar'
   | 'lume.recado'
   | 'lume.responder'
@@ -787,6 +789,7 @@ export type RpcResults = {
   'cerebro.medir': { medidas: { elo: string; ms: number | null; ferramentas: boolean; erro?: string }[] };
   /** 10/12: bancada do Gemini Live no PC. */
   'aoVivo.instrucoes': { sistema: string; ferramentas: { name: string; description: string; parameters?: object }[] };
+  'aoVivo.avisos': { ate: number; textos: string[] };
   'aoVivo.ferramenta': { resultado: string; pergunta?: boolean; abrir?: unknown };
   'aoVivo.resposta': { resultado: string | null };
   'aoVivo.testar': { ok: boolean; modelo?: string; msSetup?: number; msPrimeiroAudio?: number; transcricao?: string; erro?: string };
@@ -1007,6 +1010,7 @@ export type RpcResults = {
   /** Quem chama é a parte nativa (TarefaNoCelular.kt): as ordens do PC para os apps daqui. */
   'lume.celular': unknown;
   'lume.estado': EstadoDoLume;
+  'lume.ouvir': { texto: string };
   'lume.parar': { ok: true };
   'lume.recado': { ok: boolean };
   'lume.responder': { ok: boolean };

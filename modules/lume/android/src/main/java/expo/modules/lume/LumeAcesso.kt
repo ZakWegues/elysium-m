@@ -107,7 +107,7 @@ class LumeAcesso : AccessibilityService() {
       "tecla" -> { tecla(d.optString("combo")); JSONObject() }
       "rolar" -> { rolar(d.optInt("passos") > 0); JSONObject() }
       "assentar" -> { assentar(d.optLong("max", 1000)); JSONObject() }
-      "abrir" -> abrir(d.optString("nome"))
+      "abrir" -> abrir(d.optString("nome"), d.optJSONArray("pacotes")?.let { l -> (0 until l.length()).map { l.optString(it) } }.orEmpty())
       "terminar", "parar" -> { naTela { camada?.cursor?.sumir() }; JSONObject() }
       "area" -> JSONObject().put("elementos", JSONArray())
       else -> throw Falha("o celular não conhece a ordem $cmd")
@@ -361,10 +361,8 @@ class LumeAcesso : AccessibilityService() {
     }
   }
 
-  private fun abrir(nome: String): JSONObject {
-    val (pacote, rotulo) = Apps.achar(this, nome) ?: return JSONObject()
-    val i = packageManager.getLaunchIntentForPackage(pacote) ?: return JSONObject()
-    startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+  private fun abrir(nome: String, pacotes: List<String>): JSONObject {
+    val (pacote, rotulo) = Apps.abrir(this, nome, pacotes) ?: return JSONObject()
     val fim = SystemClock.uptimeMillis() + 5000
     while (SystemClock.uptimeMillis() < fim) { if (daFrente()?.packageName == pacote) return JSONObject().put("aberto", rotulo); dormir(120) }
     throw Falha("o $rotulo não abriu")

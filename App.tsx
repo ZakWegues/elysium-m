@@ -72,6 +72,7 @@ import { ComandosIa } from './src/components/ComandosIa';
 import { FalaFlutuante } from './src/components/FalaFlutuante';
 import { BotaoDoLume } from './src/components/lume/BotaoDoLume';
 import { LumeDoApp } from './src/components/lume/LumeDoApp';
+import { usePedidosDaBolota } from './src/lib/lumeAoVivo';
 import { peleDoLume } from './src/lib/lumeRegras';
 import { AbaViva } from './src/components/AbaViva';
 import { Aba, abasMontadas, mesmasAbas } from './src/lib/abas';
@@ -289,6 +290,7 @@ function AppInner() {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') retomarLumeFora(); });
     return () => sub.remove();
   }, [pairing, palette, designLume]);
+  usePedidosDaBolota(pairing, () => setScreen((s) => (s === 'chat' ? 'home' : s)));
   // 01/12: o push se registra sozinho ao ter um PC (antes só pelo botão dos Ajustes).
   const pushTentado = useRef(false);
   useEffect(() => {

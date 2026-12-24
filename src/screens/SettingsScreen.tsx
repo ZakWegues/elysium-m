@@ -536,7 +536,7 @@ function SecaoLume({ pairing }: { pairing: Pairing }) {
       <ListGroup>
         <ListRow icone="navigation" area="pc" titulo="Botão do Lume no app" acessorio="switch" ligado={ligado} onToggle={(v) => mudarLume({ ligado: v })} />
         {TEM_LUME_FORA ? (
-          <ListRow icone="layers" area="ely" titulo="Lume por cima dos apps" detalhe={fora.ligada && !fora.permissao ? 'Falta permitir "exibir sobre outros apps"' : undefined}
+          <ListRow icone="layers" area="ely" titulo="Lume por cima dos apps" detalhe={fora.ligada && !fora.permissao ? 'Falta permitir "exibir sobre outros apps"' : 'Bolota no canto de baixo, à esquerda'}
             acessorio="switch" ligado={fora.ligada} onToggle={(v) => { ligarLumeFora(v); }} divisor />
         ) : null}
       </ListGroup>

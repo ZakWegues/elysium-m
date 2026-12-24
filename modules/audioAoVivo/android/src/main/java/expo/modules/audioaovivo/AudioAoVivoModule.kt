@@ -23,12 +23,12 @@ class AudioAoVivoModule : Module() {
       AoVivoServico.ouvinte = { evento, dados -> sendEvent(evento, dados) }
     }
 
-    Function("iniciar") { chave: String, modelo: String, sistema: String, voz: String, modoIlha: String?, ferramentas: String? ->
+    Function("iniciar") { chave: String, modelo: String, sistema: String, voz: String, modoIlha: String?, ferramentas: String?, nome: String? ->
       val ctx = appContext.reactContext ?: throw IllegalStateException("sem contexto")
       AoVivoServico.ouvinte = { evento, dados -> sendEvent(evento, dados) }
       val i = Intent(ctx, AoVivoServico::class.java).setAction(AoVivoServico.INICIAR)
         .putExtra("chave", chave).putExtra("modelo", modelo).putExtra("sistema", sistema).putExtra("voz", voz)
-        .putExtra("modoIlha", modoIlha ?: "auto").putExtra("ferramentas", ferramentas ?: "")
+        .putExtra("modoIlha", modoIlha ?: "auto").putExtra("ferramentas", ferramentas ?: "").putExtra("nome", nome ?: "Ely")
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i)
     }
 

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { abrirLume, lerEstadoDoLume, useAjusteDoLume, usePedidoDeAbrir } from '../../lib/lume';
 import type { Pairing } from '../../lib/pairing';
 import { Text } from '../ui';
-import { Controles, Redondo } from './Controles';
+import { BotaoAoVivo, Controles, Redondo } from './Controles';
 import { Funcoes } from './Funcoes';
 import { Ceu, Selo, usePeleDoLume } from './pecas';
 import { TelaDoLume } from './TelaDoLume';
@@ -31,7 +31,7 @@ export function LumeDoApp({ pairing, visivel }: { pairing: Pairing; visivel: boo
   useEffect(() => {
     if (!pedido) return;
     if (!c.trabalhando) c.limpar();
-    setEscrito(null); setModo('painel');
+    setEscrito(null); setModo(pedido.modo === 'tela' ? 'tela' : 'painel');
     if (pedido.modo === 'voz' && c.fase === 'parada' && !c.trabalhando) c.microfone();
   }, [pedido]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -58,7 +58,7 @@ export function LumeDoApp({ pairing, visivel }: { pairing: Pairing; visivel: boo
   if (!visivel || !ligado) return null;
   if (modo === 'tela') return <TelaDoLume pairing={pairing} c={c} pele={pele} onRecolher={() => setModo('painel')} onFechar={fechar} />;
   if (!modo) {
-    if (!c.trabalhando) return null;
+    if (!c.trabalhando && !c.aoVivo) return null;
     return (
       <Animated.View entering={FadeInUp.duration(220).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(140)} style={[styles.faixa, { top: insets.top + 56, borderColor: pele.borda }]}>
         <Ceu pele={pele} />
@@ -66,12 +66,12 @@ export function LumeDoApp({ pairing, visivel }: { pairing: Pairing; visivel: boo
           <Selo tamanho={32} pele={pele} ativo />
           <Text color={pele.texto} numberOfLines={2} style={{ flex: 1, fontWeight: '600', fontSize: 14 }}>{c.linha}</Text>
         </Pressable>
-        <Redondo icone="square" rotulo="Parar o Lume" pele={pele} parar tamanho={40} onPress={c.parar} />
+        <Redondo icone="square" rotulo={c.trabalhando ? 'Parar o Lume' : 'Desligar a conversa ao vivo'} pele={pele} parar tamanho={40} onPress={c.trabalhando ? c.parar : c.alternarAoVivo} />
       </Animated.View>
     );
   }
   const ultimaFala = c.falas[c.falas.length - 1];
-  const livre = !c.trabalhando && c.fase === 'parada';
+  const livre = !c.trabalhando && !c.aoVivo && c.fase === 'parada';
   return (
     <>
       <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={styles.veu}><Pressable style={{ flex: 1 }} onPress={fechar} accessibilityLabel="Fechar o Lume" /></Animated.View>
@@ -82,6 +82,7 @@ export function LumeDoApp({ pairing, visivel }: { pairing: Pairing; visivel: boo
           <Selo tamanho={38} pele={pele} ativo={!livre} />
           <Text variant="subheading" color={pele.texto} style={{ flex: 1 }}>Lume</Text>
           {c.trabalhando ? <Redondo icone="maximize-2" rotulo="Ver a tela do PC" pele={pele} tamanho={38} onPress={() => { Keyboard.dismiss(); setModo('tela'); }} /> : null}
+          <BotaoAoVivo c={c} pele={pele} tamanho={38} />
           <Redondo icone="x" rotulo="Fechar" pele={pele} tamanho={38} onPress={fechar} />
         </View>
         {c.linha ? <Animated.View key={c.linha} entering={FadeIn.duration(140)}><Text color={pele.texto} numberOfLines={5} style={{ fontWeight: '600' }}>{c.linha}</Text></Animated.View> : null}

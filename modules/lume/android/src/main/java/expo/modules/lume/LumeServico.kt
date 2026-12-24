@@ -1,9 +1,6 @@
 package expo.modules.lume
 
 import android.Manifest
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -19,35 +16,35 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
+import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.OpenableColumns
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.Base64
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.RoundedCorner
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -55,23 +52,28 @@ import android.widget.Toast
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.hypot
+import kotlin.math.log10
 import kotlin.math.min
 import org.json.JSONObject
 
 /**
  * O Lume por cima dos outros apps (24/12; antes, a Ely flutuante de 01/12).
  *
- *  - BOTÃO: o ícone na borda da tela. 3 s sem tocar, metade dele entra na borda e fica apagadinho,
- *    parado (bateria). Arrasta para qualquer altura, dos dois lados, e lembra o lugar.
- *  - PAINEL: tocar abre já ouvindo; segurar abre para escrever. Pedido de mexer no PC vira tarefa do
- *    Lume: o painel mostra o que ele faz, com Sim/Não, correção no meio e Parar. O resto é conversa
- *    com a Ely, falada pela voz neural do PC.
+ *  - CANTO: uma barrinha na curva de baixo, à esquerda. Fica parada (bateria).
+ *  - BOLOTA: tocar no canto traz o Lume. Um toque fala; dois toques ou segurar, escreve. 3 s sem
+ *    tocar, ela volta para o canto; trabalhando ou ao vivo, fica à vista.
+ *  - PAINEL: tudo o que o Lume faz no app: falar, escrever, ao vivo, arquivo, último print, colar,
+ *    ver o PC, jogar, repetir tarefa, mostrar como, Sim/Não, corrigir no meio e Parar. Pedido de
+ *    mexer no PC ou nos apps vira tarefa; o resto é conversa, falada pela voz neural do PC.
  *
  * Fica como serviço em primeiro plano (o Android mata serviço em segundo plano) com uma notificação
  * mínima e silenciosa.
  */
 class LumeServico : Service() {
-  companion object { @Volatile var atual: LumeServico? = null }
+  companion object {
+    @Volatile var atual: LumeServico? = null
+    private val JOGOS = listOf("Xadrez", "Damas", "Jogo da velha", "2048", "Sudoku", "Campo minado", "Termo", "Pôquer", "GeoGuessr")
+  }
 
   private val wm by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
   private val principal = Handler(Looper.getMainLooper())
@@ -80,8 +82,8 @@ class LumeServico : Service() {
   private val olho = Executors.newSingleThreadExecutor()
   private lateinit var pele: Pele
 
+  private var canto: CantoView? = null
   private var botao: LumeView? = null
-  private var botaoParams: WindowManager.LayoutParams? = null
   private var painel: FrameLayout? = null
   private var painelParams: WindowManager.LayoutParams? = null
   private var icone: LumeView? = null
@@ -93,15 +95,26 @@ class LumeServico : Service() {
   private var anexos: View? = null
   private var simNao: View? = null
   private var linha: View? = null
-  private var reconhecedor: SpeechRecognizer? = null
+  private var funcoes: LinearLayout? = null
+  private var vivo: ImageView? = null
+  private var gravador: MediaRecorder? = null
   private var tocador: MediaPlayer? = null
   private var pedidoAtual = 0
   private var ouvindo = false
+  private var buscandoFala = false
   /** O Lume está mexendo no PC por um pedido (daqui ou de outro lugar). */
   private var trabalhando = false
   /** O endereço que respondeu por último: os próximos pedidos vão direto nele. */
   @Volatile private var base: String? = null
-  private val encostar = Runnable { if (painel == null) acomodar() }
+  /** A tarefa foi pedida daqui: as explicações dela saem em voz alta. */
+  private var minha = false
+  private var ditaEm = 0L
+  /** "" = desligada; "pedindo" = chamei o app e espero ele responder; o resto vem do app. */
+  private var aoVivo = ""
+  /** O que está aberto nas funções: "" = os quatro botões, "jogos" ou "tarefas". */
+  private var lista = ""
+  private var ensina = false
+  private val recolher = Runnable { if (painel == null) irParaCanto() }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -110,7 +123,7 @@ class LumeServico : Service() {
     atual = this
     pele = Pele(this)
     primeiroPlano()
-    mostrarBotao()
+    mostrarCanto()
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
@@ -119,23 +132,23 @@ class LumeServico : Service() {
     atual = null
     principal.removeCallbacksAndMessages(null)
     pararVoz(); pararFala()
-    listOfNotNull(botao, painel).forEach { v -> runCatching { wm.removeView(v) } }
-    botao = null; painel = null
+    listOfNotNull(canto, botao, painel).forEach { v -> runCatching { wm.removeView(v) } }
+    canto = null; botao = null; painel = null
     fio.shutdownNow(); olho.shutdownNow()
     super.onDestroy()
   }
 
-  /** Girou a tela: o botão volta para a borda dele, na mesma altura proporcional. */
+  /** Girou a tela: a curva do canto é outra. */
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     if (painel != null) fecharPainel()
-    colocarNoLugar(); agendarEncosto()
+    canto?.let { v -> canto = null; runCatching { wm.removeView(v) }; mostrarCanto() }
   }
 
   /** O design ou o tema mudou no app: redesenha o que está na tela. */
   fun aplicarConfig() = principal.post {
     pele = Pele(this)
-    botao?.vestir(pele)
+    canto?.vestir(pele); botao?.vestir(pele)
     if (painel != null && !trabalhando && !ouvindo) fecharPainel()
   }
 
@@ -150,7 +163,7 @@ class LumeServico : Service() {
     val n = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, "elysium_lume") else Notification.Builder(this))
       .setSmallIcon(applicationInfo.icon)
       .setContentTitle("Lume")
-      .setContentText("Na borda da tela. Desligue em Ajustes › Lume, no ELYSIUM.")
+      .setContentText("No canto de baixo, à esquerda. Desligue em Ajustes › Lume, no ELYSIUM.")
       .setOngoing(true)
       .setContentIntent(pi)
       .build()
@@ -164,7 +177,7 @@ class LumeServico : Service() {
     // Focável (o campo de texto) sem prender o resto da tela: toque fora vai para o app de baixo.
     flags = if (focavel) flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL else flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
     return WindowManager.LayoutParams(w, h, tipo, flags, PixelFormat.TRANSLUCENT).apply {
-      gravity = Gravity.TOP or Gravity.START
+      gravity = Gravity.BOTTOM or Gravity.START
       x = 0; y = 0
       // 13/12: no Android 11+ a janela por cima dos apps se afasta das barras do sistema por padrão.
       // Zero: a conta do lugar é sobre a tela inteira.
@@ -173,87 +186,91 @@ class LumeServico : Service() {
     }
   }
 
-  // ── BOTÃO ────────────────────────────────────────────────────────────────
+  // ── CANTO ────────────────────────────────────────────────────────────────
 
   private fun tela(): Pair<Int, Int> =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) wm.currentWindowMetrics.bounds.let { it.width() to it.height() }
     else resources.displayMetrics.let { it.widthPixels to it.heightPixels }
 
-  private val tamBotao by lazy { dp(54f).toInt() }
-
-  /** x com o botão inteiro na tela, no lado em que ele mora. */
-  private fun xInteiro(direita: Boolean) = if (direita) tela().first - tamBotao - dp(6f).toInt() else dp(6f).toInt()
-
-  private fun colocarNoLugar() {
-    val v = botao ?: return; val p = botaoParams ?: return
-    val (direita, altura) = Config.lugar(this)
-    p.x = xInteiro(direita); p.y = (altura * tela().second).toInt().coerceIn(dp(48f).toInt(), (tela().second - tamBotao - dp(72f).toInt()).coerceAtLeast(dp(48f).toInt()))
-    v.alpha = 1f
-    runCatching { wm.updateViewLayout(v, p) }
+  /** O raio do canto de baixo à esquerda da tela (Android 12+), para a barrinha acompanhar a curva. */
+  private fun raioDoCanto(): Float {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val r = runCatching { wm.currentWindowMetrics.windowInsets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)?.radius }.getOrNull()
+      if (r != null && r > 0) return r.toFloat()
+    }
+    return dp(36f)
   }
 
+  /** Só uma coisa por vez na tela: o canto, a bolota ou o painel. */
   @SuppressLint("ClickableViewAccessibility")
-  private fun mostrarBotao() {
-    val v = LumeView(this, pele).apply { contentDescription = "Lume. Toque para falar, segure para escrever" }
-    val p = parametros(tamBotao, tamBotao)
-    var x0 = 0f; var y0 = 0f; var px = 0; var py = 0; var arrastou = false
-    val gestos = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-      override fun onDown(e: MotionEvent) = true
-      override fun onSingleTapUp(e: MotionEvent): Boolean { abrirPainel(voz = true); return true }
-      override fun onLongPress(e: MotionEvent) { if (!arrastou) { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); abrirPainel(voz = false) } }
-    })
+  private fun mostrarCanto() {
+    if (canto != null || botao != null || painel != null) return
+    val tam = maxOf(dp(26f), raioDoCanto() * 0.66f).toInt()
+    val v = CantoView(this, pele, raioDoCanto()).apply { contentDescription = "Lume. Toque para trazer a bolota" }
+    var x0 = 0f; var y0 = 0f
     v.setOnTouchListener { _, e ->
       when (e.actionMasked) {
-        MotionEvent.ACTION_DOWN -> {
-          principal.removeCallbacks(encostar)
-          x0 = e.rawX; y0 = e.rawY; px = p.x; py = p.y; arrastou = false
-          v.animate().cancel(); v.alpha = 1f
-        }
-        MotionEvent.ACTION_MOVE -> if (arrastou || hypot(e.rawX - x0, e.rawY - y0) > dp(10f)) {
-          arrastou = true
-          p.x = px + (e.rawX - x0).toInt(); p.y = py + (e.rawY - y0).toInt()
-          runCatching { wm.updateViewLayout(v, p) }
-        }
-        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-          if (arrastou) {
-            Config.lugar(this, p.x + tamBotao / 2 > tela().first / 2, p.y / tela().second.toFloat().coerceAtLeast(1f))
-            val (direita, _) = Config.lugar(this)
-            deslizar(xInteiro(direita)) { colocarNoLugar() }
-          }
-          agendarEncosto()
-        }
+        MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY }
+        // Arrastou ou tocou o canto: a bolota aparece.
+        MotionEvent.ACTION_MOVE -> if (hypot(e.rawX - x0, e.rawY - y0) > dp(10f)) sairDoCanto()
+        MotionEvent.ACTION_UP -> sairDoCanto()
       }
-      gestos.onTouchEvent(e)
       true
     }
-    // Na borda, o gesto de voltar do Android pegaria o arrastar; aqui não.
+    v.alpha = 0f
+    runCatching { wm.addView(v, parametros(tam, tam)) }.onFailure { stopSelf(); return }
+    v.animate().alpha(1f).setDuration(320).start()
+    canto = v
+  }
+
+  private fun tirarCanto() {
+    val v = canto ?: return
+    canto = null
+    v.animate().alpha(0f).setDuration(140).withEndAction { runCatching { wm.removeView(v) } }.start()
+  }
+
+  private fun sairDoCanto() { if (canto != null) { tirarCanto(); mostrarBolota() } }
+
+  // ── BOLOTA ───────────────────────────────────────────────────────────────
+
+  private fun ocupado() = trabalhando || aoVivo.isNotEmpty()
+
+  @SuppressLint("ClickableViewAccessibility")
+  private fun mostrarBolota() {
+    if (botao != null || painel != null) return
+    tirarCanto()
+    val tam = dp(72f).toInt()
+    val v = LumeView(this, pele).apply { contentDescription = "Lume. Toque para falar, dois toques ou segure para escrever" }
+    val gestos = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+      override fun onDown(e: MotionEvent) = true
+      override fun onSingleTapConfirmed(e: MotionEvent): Boolean { abrirPainel(voz = true); return true }
+      override fun onDoubleTap(e: MotionEvent): Boolean { abrirPainel(voz = false); return true }
+      override fun onLongPress(e: MotionEvent) { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); abrirPainel(voz = false) }
+    })
+    v.setOnTouchListener { _, e -> agendarRecolher(); gestos.onTouchEvent(e); true }
+    // Na borda, o gesto de voltar do Android pegaria o toque; aqui não.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) v.addOnLayoutChangeListener { w, _, _, _, _, _, _, _, _ -> w.systemGestureExclusionRects = listOf(Rect(0, 0, w.width, w.height)) }
-    v.scaleX = 0.4f; v.scaleY = 0.4f; v.alpha = 0f
-    runCatching { wm.addView(v, p) }.onFailure { stopSelf(); return }
-    botao = v; botaoParams = p
-    colocarNoLugar()
-    v.animate().scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(OvershootInterpolator(1.4f)).start()
-    agendarEncosto()
+    val p = parametros(tam, tam).apply { x = dp(8f).toInt(); y = dp(18f).toInt() }
+    v.scaleX = 0.2f; v.scaleY = 0.2f; v.alpha = 0f
+    v.pivotX = 0f; v.pivotY = tam.toFloat()
+    runCatching { wm.addView(v, p) }.onFailure { mostrarCanto(); return }
+    v.energia = if (ocupado()) 1f else 0f
+    v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(380).setInterpolator(OvershootInterpolator(1.6f)).start()
+    botao = v
+    agendarRecolher()
   }
 
-  private fun agendarEncosto() { principal.removeCallbacks(encostar); principal.postDelayed(encostar, 3000) }
+  private fun agendarRecolher() { principal.removeCallbacks(recolher); principal.postDelayed(recolher, 3000) }
 
-  /** Metade do botão entra na borda e ele apaga um pouco. Trabalhando no PC, fica inteiro. */
-  private fun acomodar() {
-    if (trabalhando) { agendarEncosto(); return }
-    val (direita, _) = Config.lugar(this)
-    deslizar(if (direita) tela().first - tamBotao / 2 else -tamBotao / 2) {}
-    botao?.animate()?.alpha(0.55f)?.setDuration(260)?.start()
+  /** Volta para o canto. Trabalhando ou ao vivo, ela fica à vista. */
+  private fun irParaCanto() {
+    val v = botao ?: return mostrarCanto()
+    if (ocupado()) { agendarRecolher(); return }
+    botao = null
+    v.animate().scaleX(0.15f).scaleY(0.15f).alpha(0f).setDuration(260).withEndAction { runCatching { wm.removeView(v) }; mostrarCanto() }.start()
   }
 
-  private fun deslizar(ate: Int, fim: () -> Unit) {
-    val v = botao ?: return; val p = botaoParams ?: return
-    ValueAnimator.ofInt(p.x, ate).apply {
-      duration = 240; interpolator = DecelerateInterpolator()
-      addUpdateListener { p.x = it.animatedValue as Int; if (v.isAttachedToWindow) runCatching { wm.updateViewLayout(v, p) } }
-      addListener(object : AnimatorListenerAdapter() { override fun onAnimationEnd(animation: Animator) = fim() })
-    }.start()
-  }
+  private fun tirarBolota() { botao?.let { v -> botao = null; runCatching { wm.removeView(v) } } }
 
   // ── PAINEL ───────────────────────────────────────────────────────────────
 
@@ -279,9 +296,9 @@ class LumeServico : Service() {
   @SuppressLint("ClickableViewAccessibility")
   private fun abrirPainel(voz: Boolean) {
     if (painel != null) return
-    principal.removeCallbacks(encostar)
-    colocarNoLugar()
-    botao?.visibility = View.GONE
+    principal.removeCallbacks(recolher)
+    tirarCanto()
+    lista = ""
     val largura = min(dp(360f).toInt(), tela().first - dp(24f).toInt())
 
     val cartao = LinearLayout(this).apply {
@@ -297,14 +314,8 @@ class LumeServico : Service() {
     nomes.addView(rotulo("Lume", 17f, pele.texto, true))
     val st = rotulo("", 13f, pele.fraco); nomes.addView(st)
     topo.addView(nomes, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    // PC ou celular: só aparece depois que ele liga a permissão.
-    if (LumeAcesso.atual != null) {
-      val onde = pilula(if (Config.noCelular(this)) "Celular" else "PC", pele.campo, pele.texto) {}
-      onde.setPadding(dp(16f).toInt(), 0, dp(16f).toInt(), 0)
-      onde.contentDescription = "Onde o Lume mexe"
-      onde.setOnClickListener { val v = !Config.noCelular(this); Config.noCelular(this, v); onde.text = if (v) "Celular" else "PC"; arrumar() }
-      topo.addView(onde, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40f).toInt()).apply { marginEnd = dp(8f).toInt() })
-    }
+    val vi = redondo(R.drawable.lume_vivo, "Conversar ao vivo", 40f, pele.campo, pele.texto) { alternarAoVivo() }
+    topo.addView(vi)
     topo.addView(redondo(R.drawable.lume_fechar, "Fechar", 40f, pele.campo, pele.texto) { fecharPainel() })
     cartao.addView(topo)
 
@@ -314,6 +325,9 @@ class LumeServico : Service() {
     val resp = rotulo("", 16f, pele.texto).apply { setLineSpacing(0f, 1.2f); setPadding(dp(2f).toInt(), dp(12f).toInt(), 0, 0); setTextIsSelectable(true) }
     rolagem.addView(resp)
     cartao.addView(rolagem, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+    // As funções de um toque, as mesmas do painel dentro do app.
+    val fu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(12f).toInt(), 0, 0) }
 
     val on = OndaView(this, pele.destaque)
     cartao.addView(on, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46f).toInt()))
@@ -331,7 +345,8 @@ class LumeServico : Service() {
         setOnClickListener { pedirAnexo(modo) }
       }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36f).toInt()).apply { marginEnd = dp(8f).toInt() })
     }
-    cartao.addView(an)
+    cartao.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(an) })
+    cartao.addView(fu)
 
     val embaixo = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50f).toInt()).apply { topMargin = dp(12f).toInt() }
     val li = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -373,15 +388,16 @@ class LumeServico : Service() {
       softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
     }
     posicionar(p, emCima = !voz)
-    val direita = Config.lugar(this).first
-    cartao.pivotX = if (direita) largura.toFloat() else 0f; cartao.pivotY = if (voz) dp(200f) else 0f
+    cartao.pivotX = 0f; cartao.pivotY = if (voz) dp(300f) else 0f
     cartao.scaleX = 0.7f; cartao.scaleY = 0.7f; cartao.alpha = 0f
-    runCatching { wm.addView(raiz, p) }.onFailure { botao?.visibility = View.VISIBLE; agendarEncosto(); return }
+    runCatching { wm.addView(raiz, p) }.onFailure { agendarRecolher(); return }
+    tirarBolota()
     cartao.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).setInterpolator(OvershootInterpolator(0.9f)).start()
 
-    painel = raiz; painelParams = p; resposta = resp; status = st; onda = on; campo = ed; acao = ac; icone = ic; anexos = an; simNao = sn; linha = li
-    arrumar()
-    if (!voz) focarCampo() else if (!trabalhando) ouvir()
+    painel = raiz; painelParams = p; resposta = resp; status = st; onda = on; campo = ed; acao = ac; icone = ic; anexos = an; simNao = sn; linha = li; funcoes = fu; vivo = vi
+    montarFuncoes(); arrumar()
+    if (!voz) focarCampo() else if (!ocupado()) ouvir()
+    if (aoVivo.isNotEmpty()) aoVivoMudou(aoVivo, "", "")
     // Aberto, mostra o que ele já estiver fazendo no PC (pedido por outro lugar também).
     acompanhar(pedidoAtual, soSeTrabalhar = true)
   }
@@ -395,15 +411,23 @@ class LumeServico : Service() {
     val (desenho, nome) = when {
       comTexto -> R.drawable.lume_mandar to "Mandar"
       trabalhando -> R.drawable.lume_parar to "Parar o Lume"
+      aoVivo.isNotEmpty() -> R.drawable.lume_parar to "Desligar a conversa ao vivo"
       ouvindo -> R.drawable.lume_mandar to "Mandar o que falei"
       else -> R.drawable.lume_mic to "Falar"
     }
-    val parar = trabalhando && !comTexto
+    val parar = ocupado() && !comTexto
     ac.setImageResource(desenho); ac.contentDescription = nome
     ac.setColorFilter(if (parar) Color.WHITE else pele.sobre)
     (ac.background as? GradientDrawable)?.setColor(if (parar) Color.parseColor("#E5484D") else pele.destaque)
     campo?.hint = if (trabalhando) "Corrigir: “não, o outro”" else if (LumeAcesso.atual != null && Config.noCelular(this)) "O que eu faço no celular?" else "O que eu faço no PC?"
-    anexos?.visibility = if (trabalhando || ouvindo) View.GONE else View.VISIBLE
+    val livre = !trabalhando && aoVivo.isEmpty()
+    anexos?.visibility = if (livre && !ouvindo && lista.isEmpty()) View.VISIBLE else View.GONE
+    // Com a resposta na tela, os botões saem da frente dela.
+    funcoes?.visibility = if (livre && !comTexto && (lista.isNotEmpty() || resposta?.text.isNullOrEmpty())) View.VISIBLE else View.GONE
+    val ligada = aoVivo.isNotEmpty()
+    vivo?.contentDescription = if (ligada) "Desligar a conversa ao vivo" else "Conversar ao vivo"
+    vivo?.setColorFilter(if (ligada) pele.sobre else pele.texto)
+    (vivo?.background as? GradientDrawable)?.setColor(if (ligada) pele.destaque else pele.campo)
     simNao?.visibility = if (confirma.isNotEmpty()) View.VISIBLE else View.GONE
     linha?.visibility = if (confirma.isNotEmpty()) View.GONE else View.VISIBLE
   }
@@ -413,7 +437,8 @@ class LumeServico : Service() {
     when {
       t.isNotBlank() -> enviar(t, false)
       trabalhando -> parar()
-      ouvindo -> runCatching { reconhecedor?.stopListening() }
+      aoVivo.isNotEmpty() -> alternarAoVivo()
+      ouvindo -> pararDeOuvir(true)
       else -> modoVoz()
     }
   }
@@ -440,7 +465,7 @@ class LumeServico : Service() {
     val ed = campo ?: return
     pararVoz()
     onda?.visibility = View.GONE
-    if (!trabalhando) status?.text = ""
+    if (!ocupado()) status?.text = ""
     arrumar()
     painelParams?.let { p ->
       p.flags = (p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()) or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -461,35 +486,32 @@ class LumeServico : Service() {
     val v = painel ?: return
     pararVoz(); pararFala()
     if (!trabalhando) pedidoAtual++
-    painel = null; painelParams = null; resposta = null; status = null; onda = null; campo = null; acao = null; icone = null; anexos = null; simNao = null; linha = null
+    if (aoVivo == "pedindo") aoVivo = ""
+    painel = null; painelParams = null; resposta = null; status = null; onda = null; campo = null; acao = null; icone = null; anexos = null; simNao = null; linha = null; funcoes = null; vivo = null
     val cartao = (v as? ViewGroup)?.getChildAt(0)
     val tirar = { runCatching { wm.removeView(v) }; Unit }
     if (cartao != null) cartao.animate().scaleX(0.8f).scaleY(0.8f).alpha(0f).setDuration(150).withEndAction(tirar).start() else tirar()
-    botao?.visibility = View.VISIBLE
-    botao?.energia = if (trabalhando) 1f else 0f
-    agendarEncosto()
+    mostrarBolota()
   }
 
   // ── voz ──────────────────────────────────────────────────────────────────
 
-  private var esperandoMicrofone = false
-  private val semAtividade = Runnable { if (esperandoMicrofone) { esperandoMicrofone = false; escutar() } }
+  private var comMicrofone: (() -> Unit)? = null
+  private val semAtividade = Runnable { comMicrofone?.let { f -> comMicrofone = null; f() } }
 
   /**
    * 01/12: o microfone só libera com o app "em cima" — abre a `VozAtividade` (transparente) e só
-   * começa a ouvir quando ela aparece (`microfoneLiberado`). Se ela não subir em 1,5 s, tenta assim mesmo.
+   * começa quando ela aparece (`microfoneLiberado`). Se ela não subir em 1,5 s, tenta assim mesmo.
    */
-  private fun ouvir() {
+  private fun abrirMicrofone(f: () -> Unit) {
     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
       status?.text = "Sem microfone"
-      resposta?.text = "Abra o ELYSIUM uma vez e permita o microfone. Enquanto isso, segure o Lume para escrever."
+      mostrar("Abra o ELYSIUM uma vez e permita o microfone. Enquanto isso, dá para escrever.")
+      arrumar()
       return
     }
-    if (!SpeechRecognizer.isRecognitionAvailable(this)) { focarCampo(); status?.text = "Sem reconhecimento de voz"; return }
-    pararVoz()
-    status?.text = "Ouvindo"
-    if (VozAtividade.atual != null) { escutar(); return }
-    esperandoMicrofone = true
+    if (VozAtividade.atual != null) { f(); return }
+    comMicrofone = f
     val aberta = runCatching {
       startActivity(Intent(this, VozAtividade::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
     }.isSuccess
@@ -498,68 +520,251 @@ class LumeServico : Service() {
 
   /** A `VozAtividade` apareceu: o app está "em cima", o microfone libera. */
   fun microfoneLiberado() = principal.post {
-    if (!esperandoMicrofone) return@post
-    esperandoMicrofone = false
+    val f = comMicrofone ?: return@post
+    comMicrofone = null
     principal.removeCallbacks(semAtividade)
-    // Um respiro para o sistema subir o estado do app antes do reconhecedor conferir o microfone.
-    principal.postDelayed({ if (painel != null) escutar() else soltarMicrofone() }, 150)
+    // Um respiro para o sistema subir o estado do app antes de abrir o microfone.
+    principal.postDelayed({ if (painel != null) f() else soltarMicrofone() }, 150)
   }
 
-  private fun soltarMicrofone() { VozAtividade.atual?.finish() }
+  /** Ligando a conversa ao vivo, a tela transparente espera: sem ela o Android nega o microfone. */
+  private fun soltarMicrofone() { if (aoVivo != "ligando" && aoVivo != "conectando") VozAtividade.atual?.finish() }
 
+  private fun ouvir() {
+    pararVoz(); pararFala()
+    status?.text = "Ouvindo"
+    abrirMicrofone { escutar() }
+  }
+
+  private val somGravado by lazy { File(cacheDir, "lume-fala.m4a") }
+  private var falou = false
+  private var comecou = 0L
+  private var ultimaVoz = 0L
+  private var ruido = 0f
+
+  /**
+   * 24/12 (o dono: "a transcrição tá uma porcaria, usa a mesma do chat"): grava aqui e quem
+   * transcreve é o PC, como no Chat. Parou de falar por 1,6 s, manda sozinho; tocar manda na hora.
+   */
   private fun escutar() {
-    pararReconhecedor()
-    val r = SpeechRecognizer.createSpeechRecognizer(this)
-    reconhecedor = r
-    ouvindo = true
+    largarGravador()
+    val g = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
+    gravador = g
+    runCatching {
+      g.setAudioSource(MediaRecorder.AudioSource.MIC)
+      g.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4); g.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+      g.setAudioChannels(1); g.setAudioSamplingRate(44_100); g.setAudioEncodingBitRate(96_000)
+      g.setOutputFile(somGravado.absolutePath)
+      g.prepare(); g.start()
+    }.onFailure { largarGravador(); naoOuvi("Sem microfone", "Outro app está usando o microfone. Tente de novo, ou escreva."); return }
+    ouvindo = true; falou = false; comecou = SystemClock.uptimeMillis(); ruido = Float.MAX_VALUE
     icone?.energia = 1f; onda?.visibility = View.VISIBLE
     status?.text = "Ouvindo"
     arrumar()
     ilhaEscuta(true)
-    r.setRecognitionListener(object : RecognitionListener {
-      override fun onReadyForSpeech(params: Bundle?) {}
-      override fun onBeginningOfSpeech() {}
-      override fun onRmsChanged(rmsdB: Float) { onda?.volume(rmsdB) }
-      override fun onBufferReceived(buffer: ByteArray?) {}
-      override fun onEndOfSpeech() { ouvindo = false; status?.text = "Pensando"; onda?.volume(-2f); ilhaEscuta(false) }
-      override fun onError(error: Int) {
-        soltarMicrofone()
-        ilhaEscuta(false)
-        ouvindo = false; onda?.visibility = View.GONE
-        status?.text = if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "Sem microfone" else "Não ouvi"
-        if (resposta?.text.isNullOrBlank()) resposta?.text = "Toque no microfone para tentar de novo, ou escreva."
-        icone?.energia = if (trabalhando) 1f else 0f
-        arrumar()
-      }
-      override fun onPartialResults(partialResults: Bundle?) {
-        partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { resposta?.text = "“$it”"; resposta?.setTextColor(pele.fraco) }
-      }
-      override fun onResults(results: Bundle?) {
-        soltarMicrofone()
-        ouvindo = false
-        val dito = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-        if (dito.isBlank()) onError(SpeechRecognizer.ERROR_NO_MATCH) else enviar(dito, true)
-      }
-      override fun onEvent(eventType: Int, params: Bundle?) {}
-    })
-    r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-      putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
-      putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-    })
+    principal.post(medir)
   }
 
-  private fun pararReconhecedor() {
-    if (reconhecedor != null) ilhaEscuta(false)
+  private val medir = object : Runnable {
+    override fun run() {
+      val g = gravador ?: return
+      if (!ouvindo) return
+      val som = runCatching { g.maxAmplitude }.getOrDefault(0).toFloat(); val agora = SystemClock.uptimeMillis()
+      onda?.volume((20f * log10(som.coerceAtLeast(1f)) - 40f) / 40f)
+      // O fundo é o mais baixo que já ouviu, subindo devagar se a rua ficar mais alta.
+      if (som > 0f) ruido = min(ruido * 1.01f, som)
+      if (som > maxOf(900f, ruido * 3f)) { falou = true; ultimaVoz = agora }
+      when {
+        falou && agora - ultimaVoz > 1600 || agora - comecou > 90_000 -> pararDeOuvir(true)
+        !falou && agora - comecou > 8000 -> pararDeOuvir(false)
+        else -> principal.postDelayed(this, 80)
+      }
+    }
+  }
+
+  private fun naoOuvi(titulo: String, texto: String) {
+    soltarMicrofone(); ilhaEscuta(false)
+    ouvindo = false; onda?.visibility = View.GONE
+    status?.text = titulo
+    mostrar(texto)
+    icone?.energia = if (ocupado()) 1f else 0f
+    arrumar()
+  }
+
+  private fun pararDeOuvir(mandar: Boolean) {
+    val g = gravador ?: return
+    gravador = null; ouvindo = false
+    val gravou = runCatching { g.stop() }.isSuccess
+    runCatching { g.release() }
+    soltarMicrofone(); ilhaEscuta(false); onda?.visibility = View.GONE
+    if (!mandar || !gravou) { naoOuvi("Não ouvi. Tente de novo", ""); return }
+    status?.text = "Entendendo"
+    arrumar()
+    val meu = pedidoAtual; val enderecos = Config.enderecos(this); val token = Config.token(this)
+    fio.execute {
+      val r = runCatching {
+        val som = somGravado.readBytes(); somGravado.delete()
+        Rede.rpc(enderecos, token, "lume.ouvir", JSONObject().put("audioBase64", Base64.encodeToString(som, Base64.NO_WRAP)), prazoMs = 45_000, quem = base)
+      }.getOrNull()
+      principal.post {
+        if (meu != pedidoAtual) return@post
+        if (r == null) { naoOuvi("Sem o PC", "Não consegui falar com o PC agora. Abra o ELYSIUM para conferir a conexão."); return@post }
+        base = r.second
+        val dito = r.first.optString("texto").trim()
+        if (dito.isEmpty()) naoOuvi("Não ouvi. Tente de novo", "") else enviar(dito, true)
+      }
+    }
+  }
+
+  private fun largarGravador() {
+    val g = gravador
+    gravador = null
+    if (g != null) { runCatching { g.stop() }; runCatching { g.release() }; somGravado.delete(); ilhaEscuta(false) }
     ouvindo = false
-    reconhecedor?.let { runCatching { it.cancel(); it.destroy() } }; reconhecedor = null
   }
   private fun pararVoz() {
-    esperandoMicrofone = false
+    comMicrofone = null
     principal.removeCallbacks(semAtividade)
-    pararReconhecedor()
+    largarGravador()
     soltarMicrofone()
   }
+
+  // ── ao vivo ──────────────────────────────────────────────────────────────
+
+  /** A conversa roda no app (mesmo com ele no fundo): daqui só se liga, desliga e mostra. */
+  private fun alternarAoVivo() {
+    if (aoVivo.isNotEmpty()) { LumeModule.avisar("parar"); aoVivoMudou("", "", ""); return }
+    pararVoz(); pararFala()
+    aoVivo = "pedindo"; lista = ""; montarFuncoes()
+    status?.text = "Ligando"; mostrar("")
+    icone?.energia = 1f
+    arrumar()
+    abrirMicrofone {
+      if (!LumeModule.avisar("aovivo")) abrirOApp("aovivo")
+      // O app não respondeu: abre ele, que liga sozinho.
+      else principal.postDelayed({ if (aoVivo == "pedindo") abrirOApp("aovivo") }, 5000)
+    }
+    // Sem a permissão do microfone, nem chegou a pedir.
+    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { aoVivo = ""; icone?.energia = 0f; arrumar() }
+  }
+
+  /** Traz o app para a frente com um pedido guardado (`tomarPedido`). */
+  private fun abrirOApp(pedido: String) {
+    LumeModule.pendente = pedido
+    if (aoVivo == "pedindo") aoVivo = ""
+    runCatching { startActivity(packageManager.getLaunchIntentForPackage(packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    fecharPainel()
+  }
+
+  /** O app conta como vai a conversa: "" = acabou. */
+  fun aoVivoMudou(estado: String, quem: String, texto: String) = principal.post {
+    val antes = aoVivo; aoVivo = estado
+    // Conectou: o microfone já é do serviço da conversa e a tela transparente pode sair.
+    if (estado == "ouvindo" || estado == "falando" || estado.isEmpty()) soltarMicrofone()
+    val e = if (ocupado()) 1f else 0f
+    icone?.energia = e; botao?.energia = e
+    if (antes.isEmpty() && estado.isNotEmpty() && canto != null) sairDoCanto()
+    if (estado == "fazendo") { aoVivo = "ouvindo"; acompanhar(pedidoAtual, soSeTrabalhar = true) }
+    onda?.visibility = if (aoVivo.isNotEmpty() || ouvindo) View.VISIBLE else View.GONE
+    onda?.volume(if (aoVivo == "falando") 0.7f else if (aoVivo == "ouvindo") 0.25f else 0f)
+    if (!trabalhando) status?.text = when (aoVivo) { "" -> ""; "falando" -> "Falando"; "ouvindo" -> "Ao vivo, pode falar"; "pausado" -> "Pausado"; else -> "Ligando" }
+    if (texto.isNotBlank()) mostrar(if (quem == "eu") "“$texto”" else texto, forte = quem != "eu")
+    arrumar()
+  }
+
+  // ── as funções de um toque ───────────────────────────────────────────────
+
+  private fun montarFuncoes() {
+    val f = funcoes ?: return
+    f.removeAllViews()
+    val cheio = ViewGroup.LayoutParams.MATCH_PARENT
+    fun linha() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    if (lista.isEmpty()) {
+      val l = linha()
+      l.addView(tecla(R.drawable.lume_tela, "Ver o PC", "#7FD0FF", "#2F6FE0") { abrirOApp("tela") })
+      l.addView(tecla(R.drawable.lume_jogar, "Jogar", "#FFC46B", "#F0683A") { abrirLista("jogos") })
+      l.addView(tecla(R.drawable.lume_repetir, "Repetir", "#8FE8B4", "#1F9E68") { abrirLista("tarefas") })
+      l.addView(tecla(R.drawable.lume_olho, "Mostrar", "#D9B3FF", "#7B45D6") { campo?.setText("Mostra como "); campo?.setSelection(campo?.text?.length ?: 0); focarCampo() })
+      f.addView(l, LinearLayout.LayoutParams(cheio, dp(78f).toInt()))
+      // PC ou celular: só aparece depois que ele liga a permissão.
+      if (LumeAcesso.atual != null) f.addView(troca("No PC", "No celular", Config.noCelular(this)) { Config.noCelular(this, it); arrumar() }, LinearLayout.LayoutParams(cheio, dp(46f).toInt()).apply { topMargin = dp(10f).toInt() })
+      return
+    }
+    val topo = linha()
+    topo.addView(redondo(R.drawable.lume_voltar, "Voltar", 40f, pele.campo, pele.texto) { abrirLista("") }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = 0 })
+    topo.addView(rotulo(if (lista == "jogos") "Jogar no PC" else "Repetir tarefa", 16f, pele.texto, true).apply { setPadding(dp(10f).toInt(), 0, 0, 0) })
+    f.addView(topo)
+    val abaixo = { a: Float -> LinearLayout.LayoutParams(cheio, dp(a).toInt()).apply { topMargin = dp(8f).toInt() } }
+    if (lista == "jogos") {
+      f.addView(troca("Ele joga", "Me ensina", ensina) { ensina = it }, abaixo(46f))
+      for (tres in JOGOS.chunked(3)) {
+        val l = linha()
+        tres.forEachIndexed { i, nome ->
+          l.addView(pilula(nome, pele.campo, pele.texto) { abrirLista(""); enviar(if (ensina) "Me ajuda a jogar $nome" else "Joga $nome", false) }.apply { textSize = 13f; maxLines = 2 },
+            LinearLayout.LayoutParams(0, cheio, 1f).apply { if (i > 0) marginStart = dp(8f).toInt() })
+        }
+        f.addView(l, abaixo(48f))
+      }
+      return
+    }
+    val aviso = rotulo("Procurando", 15f, pele.fraco).apply { setPadding(dp(2f).toInt(), dp(12f).toInt(), 0, dp(4f).toInt()) }
+    f.addView(aviso)
+    val enderecos = Config.enderecos(this); val token = Config.token(this)
+    olho.execute {
+      val r = Rede.rpcLista(enderecos, token, "lume.tarefas", quem = base)
+      principal.post {
+        if (funcoes !== f || lista != "tarefas") return@post
+        if (r == null) { aviso.text = "Não consegui falar com o PC agora."; return@post }
+        if (r.isEmpty()) { aviso.text = "Nenhuma ainda. No PC, abra o Lume e toque em Ensinar: ele olha você fazer uma vez e guarda."; return@post }
+        f.removeView(aviso)
+        val dentro = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        r.forEach { nome -> dentro.addView(pilula(nome, pele.campo, pele.texto) { abrirLista(""); enviar(nome, false) }, abaixo(48f)) }
+        f.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(dentro) }, LinearLayout.LayoutParams(cheio, dp(56f * min(r.size, 4)).toInt()))
+      }
+    }
+  }
+
+  private fun abrirLista(qual: String) {
+    pararVoz(); onda?.visibility = View.GONE; icone?.energia = 0f; status?.text = ""
+    lista = qual
+    mostrar(""); montarFuncoes(); arrumar()
+  }
+
+  /** Um botão com ícone de volume, a mesma cara do painel dentro do app. */
+  private fun tecla(desenho: Int, nome: String, de: String, ate: String, toque: () -> Unit) = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+    background = GradientDrawable().apply { cornerRadius = dp(20f); setColor(pele.campo) }
+    val caixa = FrameLayout(context).apply {
+      background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor(de), Color.parseColor(ate))).apply { cornerRadius = dp(13f) }
+      clipToOutline = true
+      addView(View(context).apply { setBackgroundColor(Color.parseColor("#38FFFFFF")) }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(17f).toInt()))
+      addView(ImageView(context).apply { setImageResource(desenho); setColorFilter(Color.WHITE) }, FrameLayout.LayoutParams(dp(20f).toInt(), dp(20f).toInt(), Gravity.CENTER))
+    }
+    addView(caixa, LinearLayout.LayoutParams(dp(38f).toInt(), dp(38f).toInt()))
+    addView(rotulo(nome, 12.5f, pele.texto, true).apply { maxLines = 1; setPadding(0, dp(5f).toInt(), 0, 0) })
+    contentDescription = nome
+    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(3f).toInt(); marginEnd = dp(3f).toInt() }
+    setOnClickListener { toque() }
+  }
+
+  /** Duas opções lado a lado; a escolhida fica cheia. */
+  private fun troca(um: String, dois: String, segunda: Boolean, mudou: (Boolean) -> Unit): View {
+    val l = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      val p = dp(4f).toInt(); setPadding(p, p, p, p)
+      background = GradientDrawable().apply { cornerRadius = dp(23f); setColor(pele.campo) }
+    }
+    val lados = listOf(um, dois).map { rotulo(it, 14f, pele.texto, true).apply { gravity = Gravity.CENTER } }
+    fun pintar(s: Boolean) = lados.forEachIndexed { i, v ->
+      val este = s == (i == 1)
+      v.setTextColor(if (este) pele.sobre else pele.texto)
+      v.background = GradientDrawable().apply { cornerRadius = dp(19f); setColor(if (este) pele.destaque else Color.TRANSPARENT) }
+    }
+    lados.forEachIndexed { i, v -> v.setOnClickListener { pintar(i == 1); mudou(i == 1) }; l.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)) }
+    pintar(segunda)
+    return l
+  }
+
   private fun pararFala() { tocador?.let { runCatching { it.stop(); it.release() } }; tocador = null }
 
   // ── a conversa ───────────────────────────────────────────────────────────
@@ -576,6 +781,9 @@ class LumeServico : Service() {
     val enderecos = Config.enderecos(this)
     val token = Config.token(this)
     campo?.setText("")
+    if (lista.isNotEmpty()) { lista = ""; montarFuncoes() }
+    // Ao vivo, o que ele escreve entra na conversa.
+    if (aoVivo.isNotEmpty() && mostrarComo == null) { LumeModule.avisar("texto", t); mostrar("“$t”", forte = false); return }
     onda?.visibility = View.GONE
     mostrar(mostrarComo ?: "“$t”", forte = false)
     if (trabalhando && mostrarComo == null) {
@@ -612,6 +820,7 @@ class LumeServico : Service() {
         principal.post {
           principal.removeCallbacks(ilha)
           if (meu != pedidoAtual) return@post
+          minha = true; ditaEm = 0L
           trabalhou(true); ilha(true)
           status?.text = "Começando"
           acompanhar(meu)
@@ -641,9 +850,9 @@ class LumeServico : Service() {
 
   private fun trabalhou(sim: Boolean) {
     trabalhando = sim
-    icone?.energia = if (sim) 1f else 0f
-    botao?.energia = if (sim) 1f else 0f
-    if (sim) { principal.removeCallbacks(encostar); if (painel == null) colocarNoLugar() } else if (painel == null) agendarEncosto()
+    val e = if (ocupado()) 1f else 0f
+    icone?.energia = e; botao?.energia = e
+    if (painel == null) { if (sim) sairDoCanto(); agendarRecolher() }
     arrumar()
   }
 
@@ -669,7 +878,9 @@ class LumeServico : Service() {
         if (e.optBoolean("trabalhando")) {
           if (!trabalhando) trabalhou(true)
           val confirma = texto(e, "confirma"); val pergunta = texto(e, "pergunta")
-          if (!ouvindo) {
+          narrar(e, enderecos, token, meu)
+          if (aoVivo.isNotEmpty()) { status?.text = texto(e, "agora").ifEmpty { "Trabalhando" }; arrumar(confirma) }
+          else if (!ouvindo) {
             status?.text = if (confirma.isNotEmpty() || pergunta.isNotEmpty()) "Preciso de você" else "Trabalhando no PC"
             mostrar(if (confirma.isNotEmpty()) "Posso? $confirma" else pergunta.ifEmpty { texto(e, "agora").ifEmpty { "Começando" } })
             arrumar(confirma)
@@ -678,13 +889,25 @@ class LumeServico : Service() {
           return@post
         }
         if (soSeTrabalhar && !trabalhando) return@post
-        trabalhou(false); ilha(false)
+        trabalhou(false); ilha(false); minha = false
+        // Ao vivo, quem conta o fim é a conversa.
+        if (aoVivo.isNotEmpty()) { status?.text = "Ao vivo, pode falar"; return@post }
         val fim = e.optJSONObject("fim")?.let { texto(it, "texto") }.orEmpty().ifEmpty { "Pronto." }
         status?.text = ""
         if (painel != null) { mostrar(fim); falar(base ?: enderecos.first(), token, fim, meu) }
         else Toast.makeText(this, "Lume: $fim", Toast.LENGTH_LONG).show()
       }
     }
+  }
+
+  /** As explicações do jogo pedido daqui, uma por vez: atrasou, fala só a mais nova. */
+  private fun narrar(e: JSONObject, enderecos: List<String>, token: String, meu: Int) {
+    if (!minha || aoVivo.isNotEmpty() || ouvindo || tocador != null || buscandoFala) return
+    val passos = e.optJSONArray("passos") ?: return
+    val p = (passos.length() - 1 downTo 0).firstNotNullOfOrNull { i -> passos.optJSONObject(i)?.takeIf { it.optBoolean("voz") } } ?: return
+    if (p.optLong("em") <= ditaEm) return
+    ditaEm = p.optLong("em")
+    falar(base ?: enderecos.first(), token, p.optString("texto"), meu)
   }
 
   private fun texto(o: JSONObject, chave: String) = if (o.isNull(chave)) "" else o.optString(chave, "")
@@ -798,9 +1021,12 @@ class LumeServico : Service() {
 
   /** A resposta na voz neural do PC (nunca a voz do Android: "só a voz neural"). */
   private fun falar(base: String, token: String, texto: String, meu: Int) {
+    buscandoFala = true
     fio.execute {
-      val arq = Rede.voz(base, token, texto, File(cacheDir, "lume.audio")) ?: return@execute
+      val arq = Rede.voz(base, token, texto, File(cacheDir, "lume.audio"))
       principal.post {
+        buscandoFala = false
+        if (arq == null) return@post
         if (meu != pedidoAtual) return@post
         pararFala()
         tocador = runCatching {

@@ -77,7 +77,11 @@ internal object Rede {
         con.setRequestProperty("X-Elysium-Confirm", "1")
         con.setFixedLengthStreamingMode(corpo.size)
         con.outputStream.use { it.write(corpo) }
-        if (con.responseCode == 200) return (JSONObject(con.inputStream.bufferedReader().readText()).optJSONObject("result") ?: JSONObject()) to base
+        if (con.responseCode == 200) {
+          val r = JSONObject(con.inputStream.bufferedReader().readText())
+          // Resposta em lista ("lume.tarefas") vai dentro de `lista`.
+          return (r.optJSONObject("result") ?: JSONObject().put("lista", r.optJSONArray("result"))) to base
+        }
         if (con.responseCode == 401) return null
       } catch (_: Exception) {
         // o próximo endereço
@@ -88,6 +92,12 @@ internal object Rede {
       }
     }
     return null
+  }
+
+  /** Os nomes de uma resposta em lista, ou null sem o PC. */
+  fun rpcLista(enderecos: List<String>, token: String, metodo: String, quem: String? = null): List<String>? {
+    val l = (rpc(enderecos, token, metodo, prazoMs = 8000, quem = quem) ?: return null).first.optJSONArray("lista") ?: return emptyList()
+    return (0 until l.length()).mapNotNull { l.optJSONObject(it)?.optString("nome")?.takeIf(String::isNotBlank) }
   }
 
   /** 13/12: a Ely olhando uma imagem (o `vision.ask` do app). Resposta + endereço, ou null. */

@@ -15,11 +15,31 @@ import expo.modules.kotlin.modules.ModuleDefinition
  * com o PC é o `LumeServico`, mesmo com o app fechado.
  */
 class LumeModule : Module() {
+  companion object {
+    @Volatile private var vivo: LumeModule? = null
+    @Volatile var pendente = ""
+    /** Avisa o app. false = ele não está de pé. */
+    fun avisar(tipo: String, texto: String = ""): Boolean {
+      val m = vivo ?: return false
+      return runCatching { m.sendEvent("pedido", mapOf("tipo" to tipo, "texto" to texto)) }.isSuccess
+    }
+  }
+
   private val contexto: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
   override fun definition() = ModuleDefinition {
     Name("Lume")
+    // O que ele tocou na bolota e quem faz é o app: "aovivo", "parar", "texto" e "tela".
+    Events("pedido")
+    OnCreate { vivo = this@LumeModule }
+    OnDestroy { if (vivo === this@LumeModule) vivo = null }
+    /** O pedido que abriu o app (a bolota, com o app fechado). Lido uma vez só. */
+    Function("tomarPedido") { val p = pendente; pendente = ""; p }
+    /** A conversa ao vivo, para a bolota mostrar: o estado, quem falou e o quê. */
+    Function("aoVivo") { estado: String, quem: String, texto: String -> LumeServico.atual?.aoVivoMudou(estado, quem, texto); Unit }
+    /** "Abre o GitHub no meu celular": pelo nome do ícone ou pelo código da loja. "" = não está instalado. */
+    AsyncFunction("abrirApp") { nome: String, pacotes: List<String> -> Apps.abrir(contexto, nome, pacotes)?.second ?: "" }
 
     Function("temPermissao") { Settings.canDrawOverlays(contexto) }
 
@@ -92,10 +112,6 @@ internal object Config {
   /** "#AARRGGBB" do design escolhido no app; sem nada guardado, o Galático de noite. */
   fun cor(c: Context, chave: String): Int =
     runCatching { android.graphics.Color.parseColor(p(c).getString("cor_$chave", null)) }.getOrDefault(android.graphics.Color.parseColor(NOITE.getValue(chave)))
-  /** Onde ele deixou o botão: o lado e a altura (0 a 1), para valer também com a tela girada. */
-  fun lugar(c: Context): Pair<Boolean, Float> = p(c).getBoolean("direita", true) to p(c).getFloat("altura", 0.62f)
-  fun lugar(c: Context, direita: Boolean, altura: Float) { p(c).edit().putBoolean("direita", direita).putFloat("altura", altura).apply() }
-
   /** Onde o Lume mexe quando o pedido não diz: nos apps do celular ou no PC. */
   fun noCelular(c: Context) = p(c).getBoolean("no_celular", false)
   fun noCelular(c: Context, v: Boolean) { p(c).edit().putBoolean("no_celular", v).apply() }

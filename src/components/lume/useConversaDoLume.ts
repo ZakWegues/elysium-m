@@ -6,6 +6,7 @@ import { prepararGravador } from '../../lib/gravador';
 import { haptica } from '../../lib/haptica';
 import { lerEstadoDoLume, pararLume, pedirAoLume, recadoAoLume, responderAoLume, useEstadoDoLume } from '../../lib/lume';
 import { lerAcesso, pedirNoCelular } from '../../lib/lumeFlutuante';
+import { desligarLumeAoVivo, escreverNoAoVivo, ligarLumeAoVivo, lumeAoVivoLigado, useLumeAoVivo } from '../../lib/lumeAoVivo';
 import { ehMarcaNoPc, ehNoCelular, limparResposta, linhaDoLume, paraFalar } from '../../lib/lumeRegras';
 import { liberarMicrofone, ocuparMicrofone } from '../../lib/microfone';
 import type { Pairing } from '../../lib/pairing';
@@ -27,6 +28,8 @@ export function useConversaDoLume(pairing: Pairing | null, aberto: boolean) {
   const ouvindo = useRef(false);
   ouvindo.current = fase === 'ouvindo';
   const trabalhando = !!estado?.trabalhando;
+  // Ao vivo, quem fala e conta o que aconteceu é a conversa.
+  const vivo = useLumeAoVivo();
   // Fechado, ele segue acompanhando até a tarefa acabar.
   useEffect(() => setAndando(trabalhando), [trabalhando]);
 
@@ -34,7 +37,7 @@ export function useConversaDoLume(pairing: Pairing | null, aberto: boolean) {
   const dita = useRef(0), narrando = useRef(false), atual = useRef(estado);
   atual.current = estado;
   const narrar = async () => {
-    if (narrando.current) return;
+    if (narrando.current || lumeAoVivoLigado()) return;
     narrando.current = true;
     for (let p = paraFalar(atual.current, dita.current); p && !ouvindo.current; p = paraFalar(atual.current, dita.current)) { dita.current = p.em; await falar(p.texto, pairing).catch(() => {}); }
     narrando.current = false;
@@ -52,7 +55,7 @@ export function useConversaDoLume(pairing: Pairing | null, aberto: boolean) {
   // Terminou no PC: o resultado entra na conversa. A tarefa que já tinha acabado antes de abrir, não.
   const antes = useRef(false), porVoz = useRef(false), esperando = useRef(false);
   useEffect(() => {
-    if ((antes.current || esperando.current) && !trabalhando && estado?.fim) {
+    if ((antes.current || esperando.current) && !trabalhando && estado?.fim && !vivo.estado) {
       dizer('lume', estado.fim.texto);
       if (porVoz.current) void falar(estado.fim.texto, pairing).catch(() => {});
       porVoz.current = esperando.current = false;
@@ -84,6 +87,7 @@ export function useConversaDoLume(pairing: Pairing | null, aberto: boolean) {
     const t = texto.trim();
     if (!t) return;
     if (!pairing) { dizer('lume', 'Pareie o celular com o PC primeiro.'); return; }
+    if (vivo.estado) { escreverNoAoVivo(t); return; }
     dizer('eu', t);
     porVoz.current = falado;
     try {
@@ -132,9 +136,15 @@ export function useConversaDoLume(pairing: Pairing | null, aberto: boolean) {
     } catch { semPc(); } finally { setFase('parada'); }
   }
 
+  const doVivo = !vivo.estado ? '' : vivo.estado === 'ouvindo' ? 'Ao vivo, pode falar' : vivo.estado === 'falando' ? 'Falando' : vivo.estado === 'pausado' ? 'Pausado' : 'Ligando a conversa';
+  // Desligou: o que foi dito fica à vista.
+  useEffect(() => { if (!vivo.estado && (vivo.falas.length || vivo.erro)) setFalas((l) => [...l, ...vivo.falas, ...(vivo.erro ? [{ de: 'lume' as const, texto: vivo.erro }] : [])].slice(-30)); }, [vivo.estado]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return {
-    estado, trabalhando, falas, fase, mandar,
-    linha: linhaDoLume(estado) || (fase === 'ouvindo' ? 'Ouvindo. Toque para mandar' : fase === 'pensando' ? 'Pensando' : ''),
+    estado, trabalhando, falas: vivo.estado ? [...falas, ...vivo.falas] : falas, fase, mandar,
+    aoVivo: !!vivo.estado,
+    alternarAoVivo: () => { void haptica.medio(); if (vivo.estado) desligarLumeAoVivo(); else if (pairing) { largarMicrofone(); pararDeFalar(); void ligarLumeAoVivo(pairing); } },
+    linha: linhaDoLume(estado) || doVivo || (fase === 'ouvindo' ? 'Ouvindo. Toque para mandar' : fase === 'pensando' ? 'Pensando' : ''),
     microfone: () => { if (fase === 'ouvindo') void terminarDeOuvir(); else if (fase === 'parada') void ouvir(); },
     responder: (sim: boolean) => { if (pairing) responderAoLume(pairing, sim).catch(semPc); },
     parar: () => { void haptica.medio(); largarMicrofone(); if (narrando.current) pararDeFalar(); if (pairing) pararLume(pairing).catch(semPc); },
