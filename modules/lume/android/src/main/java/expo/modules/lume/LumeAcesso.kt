@@ -107,7 +107,8 @@ class LumeAcesso : AccessibilityService() {
       "tecla" -> { tecla(d.optString("combo")); JSONObject() }
       "rolar" -> { rolar(d.optInt("passos") > 0); JSONObject() }
       "assentar" -> { assentar(d.optLong("max", 1000)); JSONObject() }
-      "abrir" -> abrir(d.optString("nome"), d.optJSONArray("pacotes")?.let { l -> (0 until l.length()).map { l.optString(it) } }.orEmpty())
+      "abrir" -> if (d.optString("url").startsWith("https://")) abrirEndereco(d.optString("url")) else abrir(d.optString("nome"), d.optJSONArray("pacotes")?.let { l -> (0 until l.length()).map { l.optString(it) } }.orEmpty())
+      "sistema" -> JSONObject().put("feito", sistema(d.optString("acao")))
       "terminar", "parar" -> { naTela { camada?.cursor?.sumir() }; JSONObject() }
       "area" -> JSONObject().put("elementos", JSONArray())
       else -> throw Falha("o celular não conhece a ordem $cmd")
@@ -332,6 +333,29 @@ class LumeAcesso : AccessibilityService() {
     }
   }
 
+  /** O que o Android faz sozinho: voltar, notificações, print, lanterna, volume, uma página das Configurações. */
+  private fun sistema(acao: String): Boolean {
+    val som = getSystemService(android.media.AudioManager::class.java); val midia = android.media.AudioManager.STREAM_MUSIC
+    return when {
+      acao == "voltar" -> performGlobalAction(GLOBAL_ACTION_BACK)
+      acao == "inicio" -> performGlobalAction(GLOBAL_ACTION_HOME)
+      acao == "recentes" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+      acao == "notificacoes" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+      acao == "rapidos" -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+      acao == "print" -> Build.VERSION.SDK_INT >= 28 && performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+      acao == "lanterna" || acao == "sem_lanterna" -> runCatching {
+        val c = getSystemService(android.hardware.camera2.CameraManager::class.java)
+        val id = c.cameraIdList.first { c.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+        c.setTorchMode(id, acao == "lanterna")
+      }.isSuccess
+      acao == "volume_mais" || acao == "volume_menos" -> { val para = if (acao == "volume_mais") android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER; repeat(3) { som.adjustStreamVolume(midia, para, android.media.AudioManager.FLAG_SHOW_UI) }; true }
+      acao.startsWith("volume_") -> { val n = acao.removePrefix("volume_").toIntOrNull()?.coerceIn(0, 100) ?: return false; som.setStreamVolume(midia, Math.round(som.getStreamMaxVolume(midia) * n / 100f), android.media.AudioManager.FLAG_SHOW_UI); true }
+      acao.startsWith("ajustes_") && Regex("ajustes_[A-Z_]{3,40}").matches(acao) ->
+        listOf("android.settings.${acao.removePrefix("ajustes_")}_SETTINGS", "android.settings.SETTINGS").any { runCatching { startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
+      else -> false
+    }
+  }
+
   private fun rolar(paraCima: Boolean) {
     livre()
     val r = raiz() ?: throw Falha("não consegui ler a tela")
@@ -362,9 +386,18 @@ class LumeAcesso : AccessibilityService() {
   }
 
   private fun abrir(nome: String, pacotes: List<String>): JSONObject {
-    val (pacote, rotulo) = Apps.abrir(this, nome, pacotes) ?: return JSONObject()
+    val (pacote, rotulo) = Apps.abrir(this, nome, pacotes) ?: return JSONObject().put("instalados", JSONArray(Apps.nomes(this)))
     val fim = SystemClock.uptimeMillis() + 5000
     while (SystemClock.uptimeMillis() < fim) { if (daFrente()?.packageName == pacote) return JSONObject().put("aberto", rotulo); dormir(120) }
     throw Falha("o $rotulo não abriu")
+  }
+
+  /** Um endereço já com a busca pronta: abre no app dele (YouTube, Maps) ou no navegador. */
+  private fun abrirEndereco(url: String): JSONObject {
+    val antes = daFrente()?.packageName
+    try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { return JSONObject() }
+    val fim = SystemClock.uptimeMillis() + 4000
+    while (SystemClock.uptimeMillis() < fim) { val p = daFrente()?.packageName; if (p != null && p != antes && p != packageName) break; dormir(120) }
+    return JSONObject().put("aberto", daFrente()?.packageName?.let { Apps.nome(this, it.toString()) } ?: "navegador")
   }
 }

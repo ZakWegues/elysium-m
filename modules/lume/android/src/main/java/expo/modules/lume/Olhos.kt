@@ -110,6 +110,10 @@ internal object Apps {
   private val APELIDOS = mapOf("zap" to "whatsapp", "zapzap" to "whatsapp", "whats" to "whatsapp", "insta" to "instagram", "face" to "facebook", "navegador" to "chrome", "ajustes" to "configuracoes", "config" to "configuracoes", "email" to "gmail", "loja" to "play store", "yt" to "youtube")
   fun nome(c: Context, pacote: String): String = runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(pacote, 0)).toString() } }.getOrDefault(pacote)
 
+  /** Os nomes de tudo o que dá para abrir, para escolher quando o nome dito não existe. */
+  fun nomes(c: Context): List<String> = c.packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0)
+    .map { it.loadLabel(c.packageManager).toString() }.distinct().sorted().take(120)
+
   private fun junto(t: String) = Bloqueio.norm(t).replace(Regex("[^a-z0-9]"), "")
   /** Quantas letras separam dois nomes ("gepoker" e "ggpoker": 1). Pura. */
   private fun distancia(a: String, b: String): Int {
