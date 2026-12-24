@@ -342,6 +342,7 @@ class LumeAcesso : AccessibilityService() {
       acao == "recentes" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
       acao == "notificacoes" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
       acao == "rapidos" -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+      acao == "bloquear" -> Build.VERSION.SDK_INT >= 28 && performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
       acao == "print" -> Build.VERSION.SDK_INT >= 28 && performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
       acao == "lanterna" || acao == "sem_lanterna" -> runCatching {
         val c = getSystemService(android.hardware.camera2.CameraManager::class.java)
