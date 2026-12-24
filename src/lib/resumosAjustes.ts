@@ -36,11 +36,11 @@ export function resumoDaEly(grupos: GrupoAjustesPc[] | null, estilo: string | nu
   return [voz, jeito].filter(Boolean).join(' · ') || 'Voz e jeito de responder';
 }
 
-/** "Avisos, ilha e flutuante" ligados — ou o que estiver. */
-export function resumoDosAvisos(avisos: boolean, ilha: boolean, flutuante: boolean): string {
-  const on = [avisos && 'avisos', ilha && 'ilha', flutuante && 'flutuante'].filter(Boolean) as string[];
+/** "Avisos e ilha" ligados — ou o que estiver. */
+export function resumoDosAvisos(avisos: boolean, ilha: boolean): string {
+  const on = [avisos && 'avisos', ilha && 'ilha'].filter(Boolean) as string[];
   if (!on.length) return 'Tudo desligado';
-  if (on.length === 1) return { avisos: 'Avisos ligados', ilha: 'Ilha ligada', flutuante: 'Ely flutuante ligada' }[on[0]] ?? 'Ligado';
+  if (on.length === 1) return { avisos: 'Avisos ligados', ilha: 'Ilha ligada' }[on[0]] ?? 'Ligado';
   const lista = on.length === 1 ? on[0] : `${on.slice(0, -1).join(', ')} e ${on[on.length - 1]}`;
   return `${lista.charAt(0).toUpperCase()}${lista.slice(1)} ligados`;
 }

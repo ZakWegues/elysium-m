@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import type { PeleDoLume } from '../../lib/lumeRegras';
+import { Text } from '../ui';
+import type { ConversaDoLume } from './useConversaDoLume';
+
+/** A parte de baixo, igual na cápsula e na tela cheia: Sim/Não quando ele pergunta, campo, microfone e Parar. */
+export function Controles({ c, pele, focar = false }: { c: ConversaDoLume; pele: PeleDoLume; focar?: boolean }) {
+  const [texto, setTexto] = useState('');
+  const mandar = () => { const t = texto; setTexto(''); Keyboard.dismiss(); void c.mandar(t); };
+  if (c.estado?.confirma) {
+    return (
+      <View style={styles.linha}>
+        <Resposta rotulo="Não" pele={pele} onPress={() => c.responder(false)} />
+        <Resposta rotulo="Sim, pode" pele={pele} cheio onPress={() => c.responder(true)} />
+      </View>
+    );
+  }
+  const ouvindo = c.fase === 'ouvindo';
+  return (
+    <View style={styles.linha}>
+      <TextInput value={texto} onChangeText={setTexto} autoFocus={focar} onSubmitEditing={mandar} returnKeyType="send"
+        placeholder={c.estado?.pergunta ? 'Responda aqui' : c.trabalhando ? 'Corrigir: "não, o outro"' : 'O que eu faço no PC?'} placeholderTextColor={pele.fraco}
+        accessibilityLabel="Pedido ao Lume" style={[styles.campo, { backgroundColor: pele.campo, color: pele.texto }]} />
+      {texto.trim()
+        ? <Redondo icone="arrow-up" rotulo="Mandar" pele={pele} cheio onPress={mandar} />
+        : c.trabalhando
+          ? <Redondo icone="square" rotulo="Parar o Lume" pele={pele} parar onPress={c.parar} />
+          : <Redondo icone={ouvindo ? 'arrow-up' : 'mic'} rotulo={ouvindo ? 'Mandar o que falei' : 'Falar com o Lume'} pele={pele} cheio ocupado={c.fase === 'pensando'} onPress={c.microfone} />}
+    </View>
+  );
+}
+
+function Resposta({ rotulo, pele, cheio, onPress }: { rotulo: string; pele: PeleDoLume; cheio?: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.botao, { backgroundColor: cheio ? pele.destaque : pele.campo, opacity: pressed ? 0.8 : 1 }]}>
+      <Text color={cheio ? pele.sobreDestaque : pele.texto} style={{ fontWeight: '700' }}>{rotulo}</Text>
+    </Pressable>
+  );
+}
+
+export function Redondo({ icone, rotulo, pele, cheio, parar, ocupado, tamanho = 50, onPress }: { icone: keyof typeof Feather.glyphMap; rotulo: string; pele: PeleDoLume; cheio?: boolean; parar?: boolean; ocupado?: boolean; tamanho?: number; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} disabled={ocupado} accessibilityRole="button" accessibilityLabel={rotulo} hitSlop={tamanho < 44 ? 6 : 0}
+      style={({ pressed }) => ({ width: tamanho, height: tamanho, borderRadius: tamanho / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: parar ? '#E5484D' : cheio ? pele.destaque : pele.campo, opacity: ocupado ? 0.5 : pressed ? 0.8 : 1 })}>
+      <Feather name={icone} size={tamanho * 0.42} color={parar ? '#FFFFFF' : cheio ? pele.sobreDestaque : pele.texto} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  campo: { flex: 1, height: 50, borderRadius: 25, paddingHorizontal: 18, fontSize: 16 },
+  botao: { flex: 1, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+});

@@ -3,16 +3,16 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { reduzirUI } from '../../lib/motion';
-import { alvoDaBolota } from '../../lib/bolotaDoApp';
-import { useAjusteDaBolota } from '../../lib/bolotaAjuste';
+import { alvoDoLume } from '../../lib/lumeRegras';
+import { useAjusteDoLume } from '../../lib/lume';
 import { Planeta } from '../Planeta';
 
 /**
  * A abertura. 23/12: a tela do Android já mostra o planeta do ícone, e a de antes apagava ele para
  * montar outro com poeira. Agora é um planeta só: começa no lugar, no tamanho e no fundo da tela do
  * Android (200 dp, #0a0c14), acorda (o anel dá uma volta e um risco de luz atravessa o corpo) e voa
- * em arco até a bolota, enquanto o céu se abre para a Início. 1,2 s, sem esperar a conexão: a Início
- * já tem o que mostrar. Sem bolota na tela, ele mergulha para dentro. "Reduzir movimento": só um fade.
+ * em arco até o Lume, enquanto o céu se abre para a Início. 1,2 s, sem esperar a conexão: a Início
+ * já tem o que mostrar. Sem o Lume na tela, ele mergulha para dentro. "Reduzir movimento": só um fade.
  */
 /** O `splash-icon.png` tem 200 dp e desenha 200 unidades; o quadro do Planeta tem 184 delas. */
 export const TAM_ABERTURA = 184;
@@ -23,11 +23,11 @@ const ESTRELAS = Array.from({ length: 26 }, (_, i) => ({
   x: (i * 75.49 + 7) % 100, y: (i * 56.98 + 11) % 100, t: 1.5 + (i % 3) * 0.8, o: 0.25 + ((i * 7) % 5) * 0.13,
 }));
 
-export function Abertura({ comBolota, aoSumir }: { comBolota: boolean; aoSumir: () => void }) {
+export function Abertura({ comLume, aoSumir }: { comLume: boolean; aoSumir: () => void }) {
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const ajuste = useAjusteDaBolota();
-  const alvo = comBolota ? alvoDaBolota(ajuste, W, H, insets.top) : null;
+  const ajuste = useAjusteDoLume();
+  const alvo = comLume ? alvoDoLume(ajuste, W, H) : null;
   const ax = useSharedValue(0), ay = useSharedValue(0), ae = useSharedValue(2.4), some = useSharedValue(1);
   useEffect(() => {
     ax.value = alvo ? alvo.x - W / 2 : 0;
@@ -53,7 +53,7 @@ export function Abertura({ comBolota, aoSumir }: { comBolota: boolean; aoSumir: 
 
   const ceu = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, voo.value * 1.25) }));
   const estrelas = useAnimatedStyle(() => ({ opacity: Math.min(1, acorda.value * 2.5), transform: [{ scale: 1 + 0.05 * acorda.value + 0.5 * voo.value * voo.value }] }));
-  // Em arco: para os lados sai devagar, para baixo cai logo. Encolhe junto e assenta no tamanho da bolota.
+  // Em arco: para os lados sai devagar, para baixo cai logo. Encolhe junto e assenta no tamanho dele.
   const planeta = useAnimatedStyle(() => {
     if (reduzirUI.value) return { opacity: 1 - voo.value, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
     const k = voo.value;

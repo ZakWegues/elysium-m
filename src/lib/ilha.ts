@@ -55,6 +55,7 @@ type Nativo = {
   ilhaDiagnostico(): Record<string, unknown>;
   ilhaModo(modo: string): void;
   guardarChaveDosAtalhos(chave: string): void;
+  vestirMusica(cores: string[]): void;
   addListener?(evento: 'onIlhaAcao', fn: (e: { id: string; chave: string }) => void): { remove(): void };
 };
 /** Sob demanda, como em ponte.ts: sem o módulo (APK antigo, prévia web, testes) é null. */
@@ -199,6 +200,10 @@ export function diagnosticoDaIlha(): Record<string, unknown> {
   try { return { modo: modoAtual, ...(nativo?.ilhaDiagnostico() ?? {}) }; } catch (e) { return { modo: modoAtual, erro: String(e) }; }
 }
 
+/** 24/12: o widget de música no design dos widgets. Vazio = Colorido. */
+export function vestirMusica(cores: string[]): void {
+  try { nativo?.vestirMusica(cores); } catch { /* sem a parte nativa */ }
+}
 export function guardarChaveDosAtalhos(chave: string): void {
   try { nativo?.guardarChaveDosAtalhos(chave); } catch { /* APK antigo */ }
 }

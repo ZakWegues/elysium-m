@@ -553,6 +553,14 @@
       "destructive": false
     },
     {
+      "method": "lume.ajustes",
+      "destructive": true
+    },
+    {
+      "method": "lume.dados",
+      "destructive": true
+    },
+    {
       "method": "lume.estado",
       "destructive": false
     },

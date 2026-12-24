@@ -90,6 +90,8 @@ class NotificacoesModule : Module() {
     Function("sinalLimparAviso") { Sinal.limparAviso(contexto) }
 
     /** A chave dos atalhos (a do widget) para o bloco "Falar com a Ely". */
+    /** 24/12: o design do widget de música: 3 cores (fundo, texto, fraco) no Básico, vazio no Colorido. */
+    Function("vestirMusica") { cores: List<String> -> MusicaWidget.vestir(contexto, cores) }
     Function("guardarChaveDosAtalhos") { chave: String -> Ilha.guardarChave(contexto, chave) }
   }
 }

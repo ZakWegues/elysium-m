@@ -317,6 +317,8 @@ export type RpcMethod =
   | 'lume.recado'
   | 'lume.responder'
   | 'lume.provas'
+  | 'lume.ajustes'
+  | 'lume.dados'
   | 'chat.search'
   | 'comandos.save'
   | 'comandos.delete'
@@ -996,7 +998,9 @@ export type RpcResults = {
   'agenda.status': { configurado: boolean; conectado: boolean; conta: string };
   'agenda.dia': { eventos: EventoAgenda[]; frase: string };
   'system.avisos': { avisos: string[] };
-  'lume.pedir': { ok: true };
+  'lume.pedir': { ok: true; lume?: boolean };
+  'lume.ajustes': AjustesDoLume;
+  'lume.dados': DadosDoLume;
   'lume.estado': EstadoDoLume;
   'lume.parar': { ok: true };
   'lume.recado': { ok: boolean };
@@ -1093,6 +1097,9 @@ export type SyncedChatSession = {
 
 /** Compromisso do Google Agenda (só leitura) — `agenda.ts` do desktop. */
 /** 24/12: o que o Lume está fazendo no PC (`lume.ts` do desktop). */
+export type AjustesDoLume = { lumeVelocidade: number; lumeCor: string; lumeBloqueados: string[] };
+export type FichaDoLume = { conferida: boolean; campos: Record<string, string>; outros: { nome: string; valor: string }[] };
+export type DadosDoLume = { ficha: FichaDoLume; campos: [string, string][]; sugestoes: Record<string, string> };
 export type EstadoDoLume = { trabalhando: boolean; pedido: string; agora: string; passos: { texto: string; em: number }[]; pergunta: string; confirma: string; fim: { fim: 'feito' | 'parado' | 'erro'; texto: string } | null };
 export type EventoAgenda = { id: string; titulo: string; inicio: number; fim: number; diaInteiro: boolean; local?: string };
 /** Um trecho achado na busca das conversas do PC. */

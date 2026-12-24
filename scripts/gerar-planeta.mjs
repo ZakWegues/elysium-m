@@ -32,13 +32,7 @@ async function gerar() {
     fs.writeFileSync(destino, Buffer.from(url.split(',')[1], 'base64'));
     console.log(`${arquivo}  ${fs.statSync(destino).size} bytes`);
   };
-  const g = A.planetaArte(), m = A.planetaArte({ miudo: true });
-  const bolha = 'bolha/android/src/main/res/drawable-nodpi', L = 320;
-  await pintar(`${bolha}/elysium_pl_tras.png`, L, L, [[g.tras, 0, 0, L, L]]);
-  await pintar(`${bolha}/elysium_pl_corpo.png`, L, L, [[g.corpo, 0, 0, L, L]]);
-  await pintar(`${bolha}/elysium_pl_frente.png`, L, L, [[g.frente, 0, 0, L, L]]);
-  await pintar(`${bolha}/elysium_pl_sombra.png`, 172, 172, [[A.SOMBRA, 0, 0, 172, 172]]);
-  await pintar(`${bolha}/elysium_pl_nuvens.png`, 516, 172, [[A.MANCHAS, 0, 0, 516, 172]]);
+  const m = A.planetaArte({ miudo: true });
   const T = 192;
   await pintar('notificacoes/android/src/main/res/drawable-nodpi/elysium_planeta.png', T, T,
     [[m.tras, 0, 0, T, T, A.INCLINACAO], [m.corpo, 0, 0, T, T], [m.frente, 0, 0, T, T, A.INCLINACAO]]);

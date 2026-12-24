@@ -1,14 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('expo', () => ({ requireOptionalNativeModule: () => null }));
-const { coresDaBolha } = await import('../src/lib/bolhaFlutuante');
+const { coresParaONativo, corDoAndroid } = await import('../src/lib/lumeFlutuante');
+const { peleDoLume } = await import('../src/lib/lumeRegras');
 const { climaCurto, ehHoje } = await import('../src/lib/hojeNova');
 
 describe('APK 2.18.0 (01/12)', () => {
-  it('as cores da bolha saem do tema, só hex de 6', () => {
-    expect(coresDaBolha({ primary: '#d9b168', accent: '#9fd8cf', surface: '#16161A', text: '#FFFFFF', textMuted: '#A1A1AA' }))
-      .toEqual({ cor: '#d9b168', cor2: '#9fd8cf', fundo: '#16161A', texto: '#FFFFFF', fraco: '#A1A1AA' });
-    expect(coresDaBolha({ primary: 'rgba(1,2,3,1)', surface: '#000000', text: '#ffffff', textMuted: '#999999' }).cor).toBe('#8B5CF6');
+  it('as cores do Lume viram #AARRGGBB, a transparência na frente', () => {
+    expect([corDoAndroid('#d9b168'), corDoAndroid('#FFFFFF17'), corDoAndroid('rgba(255,0,16,0.5)'), corDoAndroid('')]).toEqual(['#ffd9b168', '#17FFFFFF', '#80ff0010', '#00000000']);
+    const tema = { claro: false, surface: '#1a1a1a', surfaceRaised: '#262626', text: '#ffffff', textMuted: '#aaaaaa', border: 'rgba(255,255,255,0.1)', primary: '#d9a441', onPrimary: '#111111' };
+    for (const d of ['galatico', 'basico', 'colorido'] as const) for (const claro of [true, false]) {
+      for (const [k, v] of Object.entries(coresParaONativo(peleDoLume(d, { ...tema, claro })))) expect(v, `${d} ${k}`).toMatch(/^#[0-9a-f]{8}$/i);
+    }
   });
   it('a linha do clima e o "é hoje" da Hoje nova', () => {
     expect(climaCurto({ cidade: 'X', temperatura: 26.6, max: 28.2, min: 19, descricao: 'Nublado', icone: '', chuvaHoje: true })).toBe('27° · nublado · máx 28° · leve guarda-chuva');

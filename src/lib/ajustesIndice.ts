@@ -1,15 +1,16 @@
 /**
- * 20/12 (Etapa 2) — o mapa dos Ajustes: os 8 grupos, o que mora em cada um e a busca.
+ * 20/12 (Etapa 2) — o mapa dos Ajustes: os 9 grupos, o que mora em cada um e a busca.
  *
  * A busca acha pelo nome do ajuste ou por um sinônimo ("barulho" → Notificações, "tema" →
  * Aparência). Os ids antigos (de antes da reorganização, que a Ely ainda pode mandar em
  * `ajustes/<id>`) caem no grupo novo certo.
  */
-export type SecaoAjustes = 'voce' | 'ely' | 'aparencia' | 'avisos' | 'pc' | 'conexao' | 'sobre' | 'perigo';
+export type SecaoAjustes = 'voce' | 'ely' | 'lume' | 'aparencia' | 'avisos' | 'pc' | 'conexao' | 'sobre' | 'perigo';
 
 export const SECOES: { id: SecaoAjustes; titulo: string; icone: string; area: 'ely' | 'hoje' | 'pc' | 'planos' | 'clima' | null }[] = [
   { id: 'voce', titulo: 'Você', icone: 'user', area: 'ely' },
   { id: 'ely', titulo: 'Ely', icone: 'message-circle', area: 'ely' },
+  { id: 'lume', titulo: 'Lume', icone: 'navigation', area: 'pc' },
   { id: 'aparencia', titulo: 'Aparência', icone: 'droplet', area: 'clima' },
   { id: 'avisos', titulo: 'Notificações', icone: 'bell', area: 'hoje' },
   { id: 'pc', titulo: 'PC', icone: 'cpu', area: 'pc' },
@@ -31,17 +32,21 @@ export const ITENS: { secao: SecaoAjustes; nome: string; palavras: string[] }[] 
   { secao: 'ely', nome: 'Respostas interativas', palavras: ['telas', 'graficos'] },
   { secao: 'ely', nome: 'Modo sem censura', palavras: ['censura', 'recusa'] },
   { secao: 'ely', nome: 'Modos', palavras: ['modo', 'entrevistador', 'matematica', 'ingles'] },
+  { secao: 'lume', nome: 'Botão do Lume no app', palavras: ['bolota', 'bolinha', 'flutuante', 'botao'] },
+  { secao: 'lume', nome: 'Lume por cima dos outros apps', palavras: ['bolha', 'ely flutuante', 'por cima dos apps', 'fora do app'] },
+  { secao: 'lume', nome: 'Velocidade do cursor', palavras: ['devagar', 'rapido', 'mouse', 'cursor'] },
+  { secao: 'lume', nome: 'Cor do cursor', palavras: ['mouse', 'cor do mouse', 'cor do lume'] },
+  { secao: 'lume', nome: 'Programas que ele não vê nem toca', palavras: ['bloquear', 'bloqueados', 'privacidade'] },
+  { secao: 'lume', nome: 'Meus dados', palavras: ['formulario', 'preencher', 'endereco', 'escola', 'cpf', 'telefone'] },
   { secao: 'aparencia', nome: 'Estilo', palavras: ['tema', 'basico', 'glass', 'vidro', 'stark'] },
   { secao: 'aparencia', nome: 'Claro ou escuro', palavras: ['modo escuro', 'modo claro', 'noite', 'brilho'] },
   { secao: 'aparencia', nome: 'Cor de destaque', palavras: ['cor', 'cores', 'dourado', 'elisio', 'mare', 'neon'] },
   { secao: 'aparencia', nome: 'Fundo', palavras: ['papel de parede', 'imagem', 'wallpaper'] },
   { secao: 'aparencia', nome: 'Design de cada lugar', palavras: ['widgets coloridos', 'inicio', 'modo mesa', 'aba pc', 'widgets do android', 'basico', 'colorido', 'design'] },
   { secao: 'aparencia', nome: 'Economia de bateria', palavras: ['bateria', 'animacao'] },
-  { secao: 'aparencia', nome: 'Bolota da Ely', palavras: ['bolota', 'esfera'] },
   { secao: 'avisos', nome: 'Avisar neste celular', palavras: ['notificacao', 'notificacoes', 'barulho', 'som', 'alerta'] },
   { secao: 'avisos', nome: 'Avisos do PC', palavras: ['push', 'lembretes', 'saude do pc', 'disco', 'recados'] },
   { secao: 'avisos', nome: 'Ely puxa conversa', palavras: ['iniciativa', 'quantas vezes', 'assuntos que nao quero', 'falar sozinha', 'gostei'] },
-  { secao: 'avisos', nome: 'Ely flutuante', palavras: ['bolha', 'por cima dos apps'] },
   { secao: 'avisos', nome: 'Hyper Island', palavras: ['ilha', 'dynamic island'] },
   { secao: 'pc', nome: 'Cérebro Hermes', palavras: ['cerebro', 'hermes', 'modelo', 'ia'] },
   { secao: 'pc', nome: 'Ajustes do PC', palavras: ['voz do pc', 'iniciar com o windows', 'atualizacao do pc', 'ollama', 'groq', 'gemini'] },

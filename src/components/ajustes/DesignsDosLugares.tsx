@@ -2,11 +2,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { escolherDesign, LUGARES, NOME_DO_DESIGN, usarEmTodos, useDesign, type Design, type Lugar } from '../../lib/designs';
 import { haptica } from '../../lib/haptica';
+import { peleDoLume } from '../../lib/lumeRegras';
 import { comAlfa, useTheme } from '../../theme';
+import { Ceu, Selo } from '../lume/pecas';
 import { Button, SectionHeader, Text } from '../ui';
 
-/** Os lugares que existem neste aparelho. O Lume do celular ainda não tem tela aqui: entra quando tiver. */
-const AQUI = (Object.keys(LUGARES) as Lugar[]).filter((l) => l !== 'lume' && (l !== 'widgets' || Platform.OS === 'android'));
+/** Os lugares que existem neste aparelho. */
+const AQUI = (Object.keys(LUGARES) as Lugar[]).filter((l) => l !== 'widgets' || Platform.OS === 'android');
 
 /** 24/12: o design de cada lugar, com a miniatura do que muda. As funções são as mesmas em todos. */
 export function DesignsDosLugares() {
@@ -57,6 +59,7 @@ function Miniatura({ lugar, design }: { lugar: Lugar; design: Design }) {
       {botao ? <View style={{ width: '34%', height: 7, borderRadius: 4, marginTop: 5, backgroundColor: liso ? palette.primary : '#FFFFFF' }} /> : null}
     </View>
   );
+  if (lugar === 'lume') return <MiniaturaDoLume design={design} />;
   if (lugar === 'mesa') return (
     <View style={styles.quadro}>
       {peca('m', AZUL, { flex: 1 }, true)}
@@ -69,6 +72,17 @@ function Miniatura({ lugar, design }: { lugar: Lugar; design: Design }) {
     <View style={styles.quadro}>
       {peca('a', lugar === 'widgets' ? AZUL : VERDE, { flex: 1.5 }, true)}
       <View style={{ flex: 1, gap: 4 }}>{peca('b', LARANJA, { flex: 1 })}{peca('c', ROXO, { flex: 1 })}</View>
+    </View>
+  );
+}
+
+function MiniaturaDoLume({ design }: { design: Design }) {
+  const { palette } = useTheme();
+  const pele = peleDoLume(design, palette);
+  return (
+    <View style={[styles.quadro, { borderRadius: 14, borderWidth: 1, borderColor: pele.borda, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }]}>
+      <Ceu pele={pele} />
+      <Selo tamanho={34} pele={pele} />
     </View>
   );
 }

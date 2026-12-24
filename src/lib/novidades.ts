@@ -31,6 +31,7 @@ export function iconeDoItem(t: string): string {
   const s = t.toLowerCase();
   if (/ao vivo|\blive\b|voz|fala|microfone/.test(s)) return 'mic';
   if (/tema|cor|claro|escuro|visual|design|aparência/.test(s)) return 'droplet';
+  if (/\blume\b/.test(s)) return 'navigation';
   if (/planeta|bolota|esfera|abertura/.test(s)) return 'globe';
   if (/ilha|notifica/.test(s)) return 'bell';
   if (/lembrete|alarme|timer/.test(s)) return 'clock';

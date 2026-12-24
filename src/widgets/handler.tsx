@@ -5,6 +5,7 @@ import { FlexWidget, registerWidgetTaskHandler, requestWidgetUpdate, TextWidget,
 import { loadPairing, Pairing, resolveActiveEndpoint } from '../lib/pairing';
 import { callRpc } from '../lib/rpc';
 import { climaDoAparelho, lerClima } from '../lib/clima';
+import { vestirMusica } from '../lib/ilha';
 import { paletaDosWidgets } from './tema';
 import { corComAlfa, tamanhoDoWidget, type Tamanho } from './medidas';
 import {
@@ -300,6 +301,9 @@ export async function atualizarWidgetEstado(_pairing?: Pairing | null): Promise<
 /** 24/12: trocou o design ou o tema dos widgets: esquece o desenho antigo e refaz todos. */
 export async function redesenharWidgets(): Promise<void> {
   ultimos.clear();
+  // O de música é desenhado no nativo: recebe as cores prontas (vazio = Colorido).
+  const p = await paletaDosWidgets();
+  vestirMusica(p.liso ? [p.surface, p.text, p.textMuted].map((cor) => corComAlfa(cor, 1).slice(0, 7)) : []);
   await Promise.all([WIDGET_ELY, WIDGET_PC, WIDGET_HOJE, WIDGET_CLIMA].map(atualizar));
 }
 

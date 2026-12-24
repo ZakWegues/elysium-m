@@ -39,10 +39,12 @@ import { falaAntecipadaLigada, lerRespostasEscritas, ligarFalaAntecipada, ligarL
 import { ligarPalavra, palavraLigada, useEstadoPalavra } from '../lib/palavraNoCelular';
 import { trocarModo, useModo } from '../lib/modo';
 import { ligarBrilhoSegueAparelho, useBrilhoSegueAparelho } from '../lib/brilhoAparelho';
-import { mudarBolota, useAjusteDaBolota } from '../lib/bolotaAjuste';
+import { mudarLume, useAjusteDoLume } from '../lib/lume';
+import { peleDoLume } from '../lib/lumeRegras';
+import { AjustesDoLume } from '../components/lume/AjustesDoLume';
 import { ligarBarraVidro, useBarraVidro } from '../lib/barraVidro';
 import { DesignsDosLugares } from '../components/ajustes/DesignsDosLugares';
-import { ligarBolha, TEM_BOLHA, useBolha } from '../lib/bolhaFlutuante';
+import { ligarLumeFora, TEM_LUME_FORA, useLumeFora } from '../lib/lumeFlutuante';
 import { ligarEconomia, useEconomia } from '../lib/ritmo';
 import { BARRA_VIDRO } from '../components/BarraVidro';
 import { SecaoNotificacoes } from './ajustes/SecaoNotificacoes';
@@ -71,7 +73,8 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
   const [busca, setBusca] = useState('');
   const [avisos, setAvisos] = useState(false);
   const modo = useModo();
-  const bolha = useBolha();
+  const fora = useLumeFora();
+  const lume = useAjusteDoLume();
   const estadoPc = useEstadoPc();
   const toast = useDesfazer();
   useEffect(() => { notificacoesAtivas().then(setAvisos); }, [secao]);
@@ -96,7 +99,8 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
     voce: resumoDaMemoria(nFatos),
     ely: [resumoDaEly(ajustesPc, estilo), modo ? `modo ${modo.nome}` : null].filter(Boolean).join(' · '),
     aparencia: cor.rotulo.startsWith(ROTULO_FAMILIA[familiaResolvida]) ? cor.rotulo : `${ROTULO_FAMILIA[familiaResolvida]} · ${cor.rotulo}`,
-    avisos: resumoDosAvisos(avisos, modoDaIlha() !== 'desligado', TEM_BOLHA && bolha.ligada),
+    avisos: resumoDosAvisos(avisos, modoDaIlha() !== 'desligado'),
+    lume: lume.ligado || (TEM_LUME_FORA && fora.ligada) ? 'Mexe no PC para você' : 'Botão desligado',
     pc: resumoDoPc(ajustesPc),
     conexao: resumoDoPareamento(estadoPc.online, pairing.activeIp === IP_DA_PONTE, nPcs),
     sobre: `Versão ${versaoInstalada()}`,
@@ -130,7 +134,7 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
           ) : <Text variant="caption" style={{ textAlign: 'center' }}>Nada com "{busca.trim()}".</Text>
         ) : (
           <>
-            {grupo(['voce', 'ely', 'aparencia', 'avisos'])}
+            {grupo(['voce', 'ely', 'lume', 'aparencia', 'avisos'])}
             {grupo(['pc', 'conexao', 'sobre'])}
             {grupo(['perigo'])}
             <ListGroup>
@@ -147,6 +151,7 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
       <Voltar titulo={SECOES.find((s) => s.id === secao)!.titulo} onPress={() => setSecao(null)} />
       {secao === 'voce' && <SecaoVoce pairing={pairing} toast={toast} />}
       {secao === 'ely' && <SecaoEly pairing={pairing} toast={toast} />}
+      {secao === 'lume' && <SecaoLume pairing={pairing} />}
       {secao === 'aparencia' && <SecaoAparencia />}
       {secao === 'avisos' && <SecaoAvisos pairing={pairing} />}
       {secao === 'pc' && (<><CerebroHermes pairing={pairing} /><SecaoAjustesPc pairing={pairing} /></>)}
@@ -439,7 +444,6 @@ function ElySemOPc({ pairing }: { pairing: Pairing }) {
 function SecaoAparencia() {
   const { name, palette, tokens, familia, familiaResolvida, setTheme, setFamilia, aparencia, setAparencia, claro } = useTheme();
   const segue = useBrilhoSegueAparelho();
-  const bolota = useAjusteDaBolota();
   const barraDeVidro = useBarraVidro();
   const economia = useEconomia();
   return (
@@ -479,7 +483,6 @@ function SecaoAparencia() {
       <SectionHeader titulo="Movimento e bateria" />
       <ListGroup>
         <ListRow icone="battery" titulo="Economia de bateria" detalhe="Para o fundo e a esfera" acessorio="switch" ligado={economia} onToggle={ligarEconomia} />
-        <ListRow icone="circle" titulo="Bolota da Ely" acessorio="switch" ligado={bolota.estado !== 'desligada'} onToggle={(v) => mudarBolota({ estado: v ? 'solta' : 'desligada' })} divisor />
         {BARRA_VIDRO ? <ListRow icone="droplet" titulo="Barra com liquid glass" acessorio="switch" ligado={barraDeVidro} onToggle={ligarBarraVidro} divisor /> : null}
         {VIDRO_NATIVO && familiaResolvida !== 'stark' ? <ListRow icone="sun" titulo="Brilho segue o celular" detalhe="O reflexo do vidro inclina com o aparelho" acessorio="switch" ligado={segue} onToggle={ligarBrilhoSegueAparelho} divisor /> : null}
       </ListGroup>
@@ -522,10 +525,28 @@ function SecaoFundo() {
   );
 }
 
-/** Notificações: neste celular, as do PC (por canal), a Ely flutuante e a ilha. */
+/** O Lume: onde ele aparece neste celular e os ajustes que valem no PC. O visual fica em Aparência. */
+function SecaoLume({ pairing }: { pairing: Pairing }) {
+  const { palette, tokens } = useTheme();
+  const { ligado } = useAjusteDoLume();
+  const fora = useLumeFora();
+  return (
+    <View style={{ gap: tokens.spacing.lg }}>
+      <ListGroup>
+        <ListRow icone="navigation" area="pc" titulo="Botão do Lume no app" acessorio="switch" ligado={ligado} onToggle={(v) => mudarLume({ ligado: v })} />
+        {TEM_LUME_FORA ? (
+          <ListRow icone="layers" area="ely" titulo="Lume por cima dos outros apps" detalhe={fora.ligada && !fora.permissao ? 'Falta permitir "exibir sobre outros apps"' : undefined}
+            acessorio="switch" ligado={fora.ligada} onToggle={(v) => { ligarLumeFora(v); }} divisor />
+        ) : null}
+      </ListGroup>
+      <AjustesDoLume pairing={pairing} pele={peleDoLume('basico', palette)} />
+    </View>
+  );
+}
+
+/** Notificações: neste celular, as do PC (por canal) e a ilha. */
 function SecaoAvisos({ pairing }: { pairing: Pairing }) {
   const { tokens } = useTheme();
-  const bolha = useBolha();
   const [local, setLocal] = useState(false);
   useEffect(() => { notificacoesAtivas().then(setLocal); }, []);
   async function alternarLocal(v: boolean) {
@@ -541,10 +562,6 @@ function SecaoAvisos({ pairing }: { pairing: Pairing }) {
     <View style={{ gap: tokens.spacing.lg }}>
       <ListGroup>
         <ListRow icone="smartphone" area="hoje" titulo="Avisar neste celular" detalhe="Lembretes tocam mesmo sem rede" acessorio="switch" ligado={local} onToggle={(v) => void alternarLocal(v)} />
-        {TEM_BOLHA ? (
-          <ListRow icone="circle" area="ely" titulo="Ely flutuante" detalhe={bolha.ligada && !bolha.permissao ? 'Falta permitir "exibir sobre outros apps"' : 'Por cima de qualquer app'}
-            acessorio="switch" ligado={bolha.ligada} onToggle={(v) => { ligarBolha(v); }} divisor />
-        ) : null}
       </ListGroup>
       <SectionHeader titulo="Avisos do PC" />
       <PushSection pairing={pairing} />

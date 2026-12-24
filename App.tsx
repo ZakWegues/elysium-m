@@ -34,7 +34,7 @@ import { acordarPc, fraseDoAcordar, type ResultadoAcordar } from './src/lib/acor
 import { corDaIlha, encerrarIlha, guardarChaveDosAtalhos, ilhaDaFala, ilhaDoAcordar, useAcaoDaIlha } from './src/lib/ilha';
 import { chaveDoWidget } from './src/lib/chaveWidget';
 import { registrarPushSozinho } from './src/lib/pushNotifications';
-import { configurarBolha, coresDaBolha, retomarBolha, TEM_BOLHA } from './src/lib/bolhaFlutuante';
+import { configurarLumeFora, coresParaONativo, retomarLumeFora, TEM_LUME_FORA } from './src/lib/lumeFlutuante';
 import { diagTela } from './src/lib/telaDiag';
 import { IP_DA_PONTE, ponteUtil } from './src/lib/ponte';
 import { useConnection } from './src/lib/useConnection';
@@ -70,7 +70,8 @@ import { aoMudarPalavra, DiagPalavra, palavraLigada, usePalavraNoCelular } from 
 import { useMicrofoneLivre } from './src/lib/microfone';
 import { ComandosIa } from './src/components/ComandosIa';
 import { FalaFlutuante } from './src/components/FalaFlutuante';
-import { BolotaDoApp } from './src/components/BolotaDoApp';
+import { LumeDoApp } from './src/components/lume/LumeDoApp';
+import { peleDoLume } from './src/lib/lumeRegras';
 import { AbaViva } from './src/components/AbaViva';
 import { Aba, abasMontadas, mesmasAbas } from './src/lib/abas';
 import { AvisoOta } from './src/components/AvisoOta';
@@ -266,9 +267,9 @@ function AppInner() {
   // 24/12: eles também refazem na hora quando muda o design ou o tema.
   const designWidgets = useDesign('widgets');
   useEffect(() => { const t = setTimeout(() => { void redesenharWidgets(); }, 600); return () => clearTimeout(t); }, [designWidgets, palette]);
-  // 01/12: a Ely flutuante — o nativo recebe os endereços do PC, o token e as cores do tema; ao voltar
+  // O Lume fora do app: o nativo recebe os endereços do PC, o token e as cores do design; ao voltar
   // ao app (depois de dar a permissão, ou se o Android derrubou o serviço) ela sobe de novo.
-  const paletaBolha = palette;
+  const designLume = useDesign('lume');
   // 07/12: a esfera da ilha na cor do tema, e a chave dos atalhos para o bloco "Falar com a Ely".
   useEffect(() => { corDaIlha(palette.primary); }, [palette.primary]);
   // 08/12: a Ely falando na Hyper Island (com Pausar/Parar), de qualquer aba.
@@ -281,12 +282,12 @@ function AppInner() {
   });
   useEffect(() => { void chaveDoWidget().then(guardarChaveDosAtalhos).catch(() => {}); }, []);
   useEffect(() => {
-    if (!pairing || !TEM_BOLHA) return;
-    configurarBolha(pairing, coresDaBolha(paletaBolha));
-    retomarBolha();
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') retomarBolha(); });
+    if (!pairing || !TEM_LUME_FORA) return;
+    configurarLumeFora(pairing, coresParaONativo(peleDoLume(designLume, palette)));
+    retomarLumeFora();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') retomarLumeFora(); });
     return () => sub.remove();
-  }, [pairing, paletaBolha]);
+  }, [pairing, palette, designLume]);
   // 01/12: o push se registra sozinho ao ter um PC (antes só pelo botão dos Ajustes).
   const pushTentado = useRef(false);
   useEffect(() => {
@@ -846,9 +847,8 @@ function AppInner() {
       </View>
       {/* Fase 22: no Chat a esfera já mostra a fala — a pílula só aparece nas outras abas. */}
       {screen !== 'chat' && <FalaFlutuante />}
-      {/* 14/11: a bolota da Ely (como a do PC) por cima das abas; no Chat já tem a esfera dele. */}
-      {/* 23/11: no Chat ela só se esconde; desmontar cortava a resposta que estava chegando. */}
-      {pairing ? <BolotaDoApp pairing={pairing} visivel={screen !== 'chat' && !telaMandada && !abrindo} onAbrirChat={() => setScreen('chat')} /> : null}
+      {/* 24/12: o Lume por cima das abas; no Chat ele só se esconde (desmontar cortaria a resposta). */}
+      {pairing ? <LumeDoApp pairing={pairing} visivel={screen !== 'chat' && !telaMandada && !abrindo} /> : null}
       <StatusBar style={palette.claro ? "dark" : "light"} />
 
       <SpotifyPlayer pairing={pairing} visible={playerOpen} onClose={() => setPlayerOpen(false)} />
@@ -878,8 +878,8 @@ function AppInner() {
       <FolhaCompartilhar />
       {/* 21/12: o aviso curto de qualquer tela (lib/aviso.ts), por cima das gavetas. */}
       <AvisoGlobal folga={(barraNaTela ? insets.bottom + FOLGA_DA_BARRA : 0) + alturaAvisos} />
-      {/* 23/12: o planeta do ícone acorda e voa até a bolota (1,2 s). */}
-      {abrindo && <Abertura comBolota={!!pairing && screen !== 'chat' && !telaMandada && !onboarding} aoSumir={() => setAbrindo(false)} />}
+      {/* 23/12: o planeta do ícone acorda e voa até o Lume (1,2 s). */}
+      {abrindo && <Abertura comLume={!!pairing && screen !== 'chat' && !telaMandada && !onboarding} aoSumir={() => setAbrindo(false)} />}
       {!abrindo && novidades && (
         <ModalNovidades lista={novidades}
           aoEntender={() => { void marcarNovidadesVistas(); void marcarNovidadeDoPcVista(); setNovidades(null); setNovidadesFechadas(true); }}

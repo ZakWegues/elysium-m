@@ -1,0 +1,71 @@
+import { requireOptionalNativeModule } from 'expo';
+import { useSyncExternalStore } from 'react';
+import type { Pairing } from './pairing';
+import { enderecosDe } from './notificacoesLidas';
+import type { PeleDoLume } from './lumeRegras';
+
+/**
+ * O Lume por cima dos outros apps (24/12; antes, a Ely flutuante de 01/12). Quem desenha e conversa
+ * com o PC é o nativo (modules/lume). Aqui: ligar/desligar, a permissão "exibir sobre outros apps" e
+ * a configuração (endereços do PC, o token deste aparelho e as cores do design).
+ */
+type Nativo = {
+  temPermissao(): boolean;
+  pedirPermissao(): boolean;
+  configurar(enderecos: string[], token: string, cores: Record<string, string>): void;
+  ligar(): boolean;
+  desligar(): boolean;
+  estado(): { ligada: boolean; ativa: boolean; permissao: boolean };
+};
+const nativo = requireOptionalNativeModule<Nativo>('Lume');
+/** Este aparelho tem a parte nativa? (Na prévia web, não.) */
+export const TEM_LUME_FORA = !!nativo;
+
+export type EstadoLumeFora = { ligada: boolean; ativa: boolean; permissao: boolean };
+let atual: EstadoLumeFora = { ligada: false, ativa: false, permissao: false };
+const ouvintes = new Set<() => void>();
+export function atualizarLumeFora(): void {
+  try { if (nativo) atual = nativo.estado(); } catch { /* fica o de antes */ }
+  ouvintes.forEach((f) => f());
+}
+export function useLumeFora(): EstadoLumeFora {
+  return useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; }, () => atual);
+}
+
+/** "#rrggbb", "#rrggbbaa" ou "rgba(r,g,b,a)" → o "#AARRGGBB" do Android. Pura. */
+export function corDoAndroid(c: string): string {
+  const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(c);
+  const h = (n: number) => Math.round(n).toString(16).padStart(2, '0');
+  if (m) return `#${h(Number(m[4] ?? 1) * 255)}${h(Number(m[1]))}${h(Number(m[2]))}${h(Number(m[3]))}`;
+  if (/^#[0-9a-f]{8}$/i.test(c)) return `#${c.slice(7)}${c.slice(1, 7)}`;
+  return /^#[0-9a-f]{6}$/i.test(c) ? `#ff${c.slice(1)}` : '#00000000';
+}
+/** A pele do Lume para o nativo desenhar igual fora do app. Pura. */
+export function coresParaONativo(p: PeleDoLume): Record<string, string> {
+  const cores: Record<string, string> = { ceu0: p.ceu[0], ceu1: p.ceu[1], ceu2: p.ceu[2], selo0: p.selo[0], selo1: p.selo[1], seta: p.seta, texto: p.texto, fraco: p.fraco, borda: p.borda, campo: p.campo, destaque: p.destaque, sobre: p.sobreDestaque, estrelas: p.estrelas };
+  return Object.fromEntries(Object.entries(cores).map(([k, v]) => [k, corDoAndroid(v)]));
+}
+
+export function configurarLumeFora(pairing: Pairing, cores: Record<string, string>): void {
+  try { nativo?.configurar(enderecosDe(pairing), pairing.token, cores); } catch { /* sem a parte nativa */ }
+}
+
+/** Liga: sem a permissão, abre a tela dela (e liga quando ele voltar, ver `retomarLumeFora`). */
+export function ligarLumeFora(v: boolean): 'ok' | 'permissao' {
+  if (!nativo) return 'ok';
+  if (!v) { nativo.desligar(); atualizarLumeFora(); return 'ok'; }
+  if (!nativo.temPermissao()) { nativo.pedirPermissao(); pedindo = true; return 'permissao'; }
+  nativo.ligar();
+  setTimeout(atualizarLumeFora, 400);
+  return 'ok';
+}
+
+let pedindo = false;
+/** Voltou ao app depois de dar a permissão: liga. Também sobe de novo se estava ligada e caiu. */
+export function retomarLumeFora(): void {
+  if (!nativo) return;
+  const e = nativo.estado();
+  if (pedindo && e.permissao) { pedindo = false; nativo.ligar(); }
+  else if (e.ligada && e.permissao && !e.ativa) nativo.ligar();
+  setTimeout(atualizarLumeFora, 400);
+}

@@ -1,0 +1,44 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <!-- 13/12: "Último print" da bolha (a foto mais recente da galeria). -->
+  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+  <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+  <queries>
+    <intent>
+      <action android:name="android.speech.RecognitionService" />
+    </intent>
+  </queries>
+  <application>
+    <!-- 01/12: o Lume, por cima dos outros apps (ver LumeServico.kt). -->
+    <service
+      android:name="expo.modules.lume.LumeServico"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Assistente flutuante por cima dos apps" />
+    </service>
+    <!-- Transparente, só enquanto o Lume ouve (o microfone só libera com o app "em cima"). -->
+    <activity
+      android:name="expo.modules.lume.VozAtividade"
+      android:exported="false"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar"
+      android:taskAffinity="expo.modules.lume.voz"
+      android:launchMode="singleTask"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|uiMode" />
+    <!-- 13/12: seletor de arquivo, última foto e área de transferência para o Lume (transparente). -->
+    <activity
+      android:name="expo.modules.lume.AnexoAtividade"
+      android:exported="false"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar"
+      android:taskAffinity="expo.modules.lume.anexo"
+      android:excludeFromRecents="true"
+      android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|uiMode" />
+  </application>
+</manifest>

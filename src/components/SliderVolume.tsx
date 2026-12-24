@@ -20,7 +20,8 @@ import { VidroNativo, VIDRO_NATIVO } from './vidro/VidroNativo';
  * 🔴 Worklet não enxerga constante de módulo nem valor padrão de parâmetro (§23): tudo que
  * os callbacks do gesto usam está DENTRO deles ou chega por shared value.
  */
-export default function SliderVolume({ nivel, mudo, aoMudar }: {
+export default function SliderVolume({ nivel, mudo, aoMudar, rotulo = 'Volume do PC' }: {
+  rotulo?: string;
   nivel: number;
   mudo: boolean;
   /** Recebe 0–100. `final` = o dedo soltou. */
@@ -92,7 +93,7 @@ export default function SliderVolume({ nivel, mudo, aoMudar }: {
           style={styles.area}
           onLayout={(e: LayoutChangeEvent) => { largura.value = e.nativeEvent.layout.width; }}
           accessibilityRole="adjustable"
-          accessibilityLabel="Volume do PC"
+          accessibilityLabel={rotulo}
           accessibilityValue={{ min: 0, max: 100, now: mostrado }}
         >
           <View style={[styles.trilha, { backgroundColor: palette.primarySoft }]}>

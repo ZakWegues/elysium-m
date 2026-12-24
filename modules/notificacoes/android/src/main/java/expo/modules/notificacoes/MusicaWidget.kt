@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
@@ -130,7 +132,9 @@ class MusicaWidget : AppWidgetProvider() {
       val largDp = op.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180).coerceAtLeast(110)
       val altDp = op.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 60).coerceIn(40, 260)
       val tam = tamanho(largDp, altDp)
-      val cores = coresDaCapa(t?.arte?.let(Midia::corDominante), t?.arte?.let(Midia::coresDominantes))
+      val liso = basico(c)
+      val cores = if (liso != null) Cores(liso.fraco, intArrayOf(liso.fundo, liso.fundo))
+        else coresDaCapa(t?.arte?.let(Midia::corDominante), t?.arte?.let(Midia::coresDominantes))
       val rv = RemoteViews(c.packageName, tam.layout)
 
       // O desenho vai menor que o real (até 540 px de largura, mesma proporção) e a tela estica: no
@@ -148,6 +152,7 @@ class MusicaWidget : AppWidgetProvider() {
       rv.setDisplayedChild(R.id.em_capas, lado)
       prefs.edit().putString("faixa_$id", chave).putInt("lado_$id", lado).apply()
 
+      vestirTextos(rv, tam, liso)
       val girando = t?.tocando == true
       rv.setTextViewText(R.id.em_titulo, t?.titulo ?: "Bora de música?")
       rv.setTextViewText(R.id.em_artista, if (t == null) "Toque para escolher" else t.artista.ifBlank { "Spotify" })
@@ -172,7 +177,7 @@ class MusicaWidget : AppWidgetProvider() {
       rv.setViewVisibility(R.id.em_play, if (t != null) View.VISIBLE else View.GONE)
       if (t != null) {
         rv.setImageViewResource(R.id.em_play, if (t.tocando) R.drawable.elysium_m_pause else R.drawable.elysium_m_play)
-        rv.setInt(R.id.em_play, "setColorFilter", cores.tons[0])
+        rv.setInt(R.id.em_play, "setColorFilter", if (liso == null) cores.tons[0] else if (liso.claro) Color.WHITE else liso.fundo)
         rv.setOnClickPendingIntent(R.id.em_play, botao(c, "play", t.fonte, 1))
       }
       if (tam != Tamanho.PEQUENO) {
@@ -185,6 +190,20 @@ class MusicaWidget : AppWidgetProvider() {
         }
       }
       return rv
+    }
+
+    /** As cores das letras, da barra e dos botões. Sempre postas: o layout reaproveitado guarda as do design anterior. */
+    private fun vestirTextos(rv: RemoteViews, tam: Tamanho, liso: Basico?) {
+      val forte = liso?.texto ?: Color.WHITE
+      val fraca = liso?.fraco ?: Color.parseColor("#E6FFFFFF")
+      rv.setTextColor(R.id.em_titulo, forte); rv.setTextColor(R.id.em_artista, fraca)
+      if (tam.temTempo) { rv.setTextColor(R.id.em_tempo, fraca); rv.setTextColor(R.id.em_total, fraca) }
+      if (tam != Tamanho.PEQUENO) { rv.setInt(R.id.em_ant, "setColorFilter", forte); rv.setInt(R.id.em_prox, "setColorFilter", forte) }
+      rv.setInt(R.id.em_play, "setBackgroundResource", if (liso?.claro == true) R.drawable.elysium_pilula_escura else R.drawable.elysium_pilula)
+      if (tam.temBarra && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        rv.setColorStateList(R.id.em_barra, "setProgressTintList", ColorStateList.valueOf(forte))
+        rv.setColorStateList(R.id.em_barra, "setProgressBackgroundTintList", ColorStateList.valueOf(forte))
+      }
     }
 
     private fun progresso(t: Tocando?): Int =
@@ -247,6 +266,20 @@ class MusicaWidget : AppWidgetProvider() {
     // ── cores e bitmaps ──────────────────────────────────────────────────────
 
     private class Cores(val acento: Int, val tons: IntArray)
+
+    /** 24/12: o design Básico deste widget (superfície do tema, claro ou escuro). Null = Colorido. */
+    private class Basico(val fundo: Int, val texto: Int, val fraco: Int) { val claro = luminancia(fundo) > 0.4 }
+    private fun basico(c: Context): Basico? = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("basico", null)
+      ?.split(",")?.mapNotNull { runCatching { Color.parseColor(it) }.getOrNull() }?.takeIf { it.size == 3 }?.let { Basico(it[0], it[1], it[2]) }
+
+    /** O app avisa quando o design ou o tema muda; vazio = Colorido. */
+    fun vestir(c: Context, cores: List<String>) {
+      val novo = if (cores.size == 3) cores.joinToString(",") else null
+      val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      if (p.getString("basico", null) == novo) return
+      p.edit().putString("basico", novo).apply()
+      atualizar(c)
+    }
 
     /** A cor da capa "acesa" (o fundo rico vem dos `tons`, como o `paletaViva` de src/widgets/icones.ts). */
     private fun coresDaCapa(hex: String?, varias: List<String>? = null): Cores {

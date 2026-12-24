@@ -19,9 +19,9 @@ describe('resumos dos blocos dos Ajustes (09/12)', () => {
     expect(resumoDoPc(null)).toBe('Cérebro, voz e sistema do PC');
     expect(resumoDaEly(grupos, 'equilibrado')).toBe('Gemini Kore · Equilibrado');
     expect(resumoDaEly(null, null)).toBe('Voz e jeito de responder');
-    expect(resumoDosAvisos(true, true, true)).toBe('Avisos, ilha e flutuante ligados');
-    expect(resumoDosAvisos(false, true, false)).toBe('Ilha ligada');
-    expect(resumoDosAvisos(false, false, false)).toBe('Tudo desligado');
+    expect(resumoDosAvisos(true, true)).toBe('Avisos e ilha ligados');
+    expect(resumoDosAvisos(false, true)).toBe('Ilha ligada');
+    expect(resumoDosAvisos(false, false)).toBe('Tudo desligado');
     expect(resumoDaMemoria(128)).toBe('128 lembranças');
     expect(resumoDaMemoria(1)).toBe('1 lembrança');
   });
