@@ -23,10 +23,10 @@ internal object TarefaNoCelular {
   fun comecar(c: Context, pedido: String, quem: String? = null): String {
     val mao = LumeAcesso.atual ?: return "Ligue a permissão do Lume nos apps, em Ajustes, Lume."
     if (rodando) return "Estou no meio de outra tarefa."
-    val token = Config.token(c)
-    if (Config.enderecos(c).isEmpty() || token.isEmpty()) return "Pareie o celular com o PC primeiro."
+    val todos = Config.enderecos(c); val token = Config.token(c)
+    if (todos.isEmpty() || token.isEmpty()) return "Pareie o celular com o PC primeiro."
     // Daqui vêm ordens de tocar na tela e vão fotos dela: por http, quem está no Wi-Fi veria e mandaria.
-    val enderecos = Config.enderecos(c).filter(LigacaoAoPc::protegida)
+    val enderecos = todos.filter(LigacaoAoPc::protegida)
     if (enderecos.isEmpty()) return "Só mexo nos apps com a conexão segura. Atualize o ELYSIUM do PC e abra este app perto dele uma vez."
     val (r, base) = Rede.rpc(enderecos, token, "lume.celular", JSONObject().put("comecar", pedido).put("decidir", true), quem = quem) ?: return "Não consegui falar com o PC. Quem pensa é ele, então precisa estar ligado e com o ELYSIUM atualizado."
     if (r.has("erro")) return r.optString("erro")
@@ -76,6 +76,7 @@ internal object TarefaNoCelular {
       pronta.await(4, TimeUnit.SECONDS)
       if (a.camada == null) { fim = "Não consegui mostrar o botão Parar, então nem comecei. Tente de novo."; parar(null) }
       while (fim.isEmpty()) {
+        mao.paradaDeFora?.let { parar(it) }
         val v = Rede.rpc(enderecos, token, "lume.celular", JSONObject().put("id", id).put("respostas", respostas).put("motivo", a.motivo), prazoMs = 20_000, quem = base, manter = true)
         if (v == null) {
           // A rede piscou: as respostas continuam guardadas e vão na próxima.

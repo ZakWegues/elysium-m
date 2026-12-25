@@ -49,6 +49,8 @@ class LumeAcesso : AccessibilityService() {
   @Volatile private var ultimoGesto = 0L
   /** Bloqueou a tela ou tocou nela: a próxima ordem já não vale. */
   @Volatile private var interrompido: Falha? = null
+  /** Parada que não veio da pílula: com uma pergunta aberta não há ordem que a leve ao PC. */
+  internal val paradaDeFora: String? get() = interrompido?.motivo?.takeIf { it == "tela" || it == "permissao" }
   internal var camada: CamadaDoLume? = null
     private set
 

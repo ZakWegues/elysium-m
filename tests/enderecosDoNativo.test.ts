@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('expo', () => ({ requireOptionalNativeModule: () => null }));
@@ -25,16 +25,23 @@ describe('os endereços do lado nativo', () => {
 
 describe('o Kotlin passa pela ligação que confere o certificado', () => {
   it('ninguém abre conexão com o PC por conta própria', () => {
-    for (const f of ['lume/android/src/main/java/expo/modules/lume/Rede.kt', 'notificacoes/android/src/main/java/expo/modules/notificacoes/RedePc.kt', 'notificacoes/android/src/main/java/expo/modules/notificacoes/Guarda.kt']) {
-      expect(ler(f), f).not.toContain('openConnection');
-      expect(ler(f), f).toContain('LigacaoAoPc.abrir(');
-    }
+    const quem = (trecho: string) => ['lume', 'notificacoes'].flatMap((m) => {
+      const pasta = `${m}/android/src/main/java/expo/modules/${m}`;
+      return readdirSync(new URL(`../modules/${pasta}`, import.meta.url)).filter((f) => f.endsWith('.kt') && ler(`${pasta}/${f}`).includes(trecho));
+    });
+    expect(quem('LigacaoAoPc.abrir(').sort()).toEqual(['Guarda.kt', 'Rede.kt', 'RedePc.kt']);
+    // A capa da música, que vem da internet e só em https.
+    expect(quem('openConnection(')).toEqual(['MusicaWidget.kt']);
+  });
+  it('o Lume guarda os endereços em https', () => {
+    expect(ler('lume/android/src/main/java/expo/modules/lume/LumeModule.kt')).toContain('enderecos.filter { it.startsWith("https://") || it.startsWith("http://") }');
   });
   it('lume.celular recebe ordens: só por endereço protegido', () => {
-    expect(ler('lume/android/src/main/java/expo/modules/lume/TarefaNoCelular.kt')).toContain('Config.enderecos(c).filter(LigacaoAoPc::protegida)');
+    expect(ler('lume/android/src/main/java/expo/modules/lume/TarefaNoCelular.kt')).toContain('.filter(LigacaoAoPc::protegida)');
+    expect(ler('confianca/android/src/main/java/expo/modules/confianca/LigacaoAoPc.kt')).toContain('fun protegida(url: String) = url.startsWith("https://") || url.startsWith("http://127.0.0.1:")\n');
   });
   it('127.0.0.1 só com o túnel deste processo escutando: outro app pode abrir a porta antes', () => {
     expect(ler('confianca/android/src/main/java/expo/modules/confianca/LigacaoAoPc.kt')).toMatch(/host == "127\.0\.0\.1" && !TunelDaPonte\.escutaNa\(/);
-    expect(ler('ponte/android/src/main/java/expo/modules/ponte/PonteModule.kt')).toMatch(/object TunelDaPonte/);
+    expect(ler('ponte/android/src/main/java/expo/modules/ponte/Tunel.kt')).toContain('fun escutaNa(p: Int) = escutando && cfg.porta == p\n');
   });
 });
