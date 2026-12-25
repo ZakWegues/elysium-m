@@ -12,7 +12,8 @@ const STEAM = 'https://store.steampowered.com/api/';
 type Cru = Record<string, unknown>;
 const lista = (v: unknown): Cru[] => (Array.isArray(v) ? (v as Cru[]) : []);
 const objeto = (v: unknown): Cru => (v && typeof v === 'object' ? (v as Cru) : {});
-const foto = (v: unknown): string | null => (/^https:\/\//.test(String(v)) ? String(v) : null);
+/** Só imagem dos endereços das próprias lojas. */
+const foto = (v: unknown): string | null => (/^https:\/\/([\w-]+\.)*(steamstatic|steampowered|epicgames|unrealengine)\.com\//.test(String(v)) ? String(v) : null);
 export const semAcento = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 const daEpic = (j: unknown) => objeto(objeto(objeto(objeto(j).data).Catalog).searchStore).elements;
@@ -26,7 +27,7 @@ export function lerGratis(j: unknown): JogoGratis[] {
     const o = ofertas.map((x) => ({ inicio: Date.parse(String(x.startDate)), fim: Date.parse(String(x.endDate)), paga: objeto(x.discountSetting).discountPercentage }))
       .filter((x) => x.paga === 0 && x.fim > x.inicio).sort((a, b) => a.inicio - b.inicio)[0];
     if (!nome || !o) continue;
-    const preco = objeto(objeto(e.price).totalPrice), casas = Number(objeto(preco.currencyInfo).decimals ?? 2), de = Number(preco.originalPrice) / 10 ** casas;
+    const preco = objeto(objeto(e.price).totalPrice), casas = Number(objeto(preco.currencyInfo).decimals ?? 2), de = preco.currencyCode === 'BRL' ? Number(preco.originalPrice) / 10 ** casas : 0;
     const imagens = lista(e.keyImages), imagem = ['OfferImageTall', 'OfferImageWide', 'DieselStoreFrontWide', 'Thumbnail'].map((t) => foto(imagens.find((k) => k.type === t)?.url)).find(Boolean);
     const pagina = [...lista(objeto(e.catalogNs).mappings), ...lista(e.offerMappings)].map((m) => String(m.pageSlug ?? ''));
     const slug = [...pagina, String(e.productSlug ?? '').replace(/\/home$/, '')].find((s) => /^[\w-]+$/.test(s)), pacote = lista(e.categories).some((c) => c.path === 'bundles');

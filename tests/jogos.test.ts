@@ -32,7 +32,7 @@ describe('Jogos: palavras e contas', () => {
     expect(horaDaCopia(agora - 4 * D, agora)).toBe('há 4 dias');
     expect([espaco(3.5 * 2 ** 30), espaco(90 * 2 ** 30), espaco(300 * 2 ** 20)]).toEqual(['3,5 GB', '90 GB', '300 MB']);
     expect([reais(0), reais(9.9), reais(1234.5)]).toEqual(['De graça', 'R$ 9,90', 'R$ 1.234,50']);
-    expect([lerAlvo(''), lerAlvo('49,90'), lerAlvo('0'), lerAlvo('abc')]).toEqual([null, 49.9, undefined, undefined]);
+    expect(['', '49,90', '49.90', '1.000', '1.000,50', '0', 'abc'].map(lerAlvo)).toEqual([null, 49.9, 49.9, 1000, 1000.5, undefined, undefined]);
   });
   it('o topo: aberto, último jogado, de graça ou qualquer um; sem o PC nada está aberto', () => {
     const jogos = [jogo('a', { ultimaVez: 5 }), jogo('b', { ultimaVez: 9, aberto: false }), jogo('c', { aberto: true }), jogo('d', { ultimaVez: 99, escondido: true })];
@@ -75,11 +75,15 @@ describe('Jogos: lojas lidas direto do celular', () => {
   it('Epic: de graça é quem paga 0; metade do preço não é', () => {
     const o = (paga: number) => ({ promotionalOffers: [{ startDate: '2026-12-20T16:00:00Z', endDate: '2026-12-31T16:00:00Z', discountSetting: { discountPercentage: paga } }] });
     const j = { data: { Catalog: { searchStore: { elements: [
-      { title: 'Um', promotions: { promotionalOffers: [o(0)], upcomingPromotionalOffers: [] }, price: { totalPrice: { originalPrice: 5999, currencyInfo: { decimals: 2 } } }, keyImages: [{ type: 'OfferImageTall', url: 'https://img/1.jpg' }], catalogNs: { mappings: [{ pageSlug: 'um-abc' }] } },
+      { title: 'Um', promotions: { promotionalOffers: [o(0)], upcomingPromotionalOffers: [] }, price: { totalPrice: { originalPrice: 5999, currencyCode: 'BRL', currencyInfo: { decimals: 2 } } }, keyImages: [{ type: 'OfferImageTall', url: 'https://cdn1.epicgames.com/1.jpg' }], catalogNs: { mappings: [{ pageSlug: 'um-abc' }] } },
       { title: 'Meio', promotions: { promotionalOffers: [o(50)], upcomingPromotionalOffers: [] } }, { title: 'Sem', promotions: null },
     ] } } } };
-    expect(lerGratis(j)).toMatchObject([{ nome: 'Um', de: 59.99, imagem: 'https://img/1.jpg', url: 'https://store.epicgames.com/pt-BR/p/um-abc', surpresa: false }]);
+    expect(lerGratis(j)).toMatchObject([{ nome: 'Um', de: 59.99, imagem: 'https://cdn1.epicgames.com/1.jpg', url: 'https://store.epicgames.com/pt-BR/p/um-abc', surpresa: false }]);
     expect(lerGratis('lixo')).toEqual([]);
+    // Preço em dólar não vira "R$", e imagem de fora das lojas não é buscada.
+    const x = structuredClone(j).data.Catalog.searchStore.elements[0]!;
+    x.price!.totalPrice.currencyCode = 'USD'; x.keyImages![0]!.url = 'https://epicgames.com.outro.test/1.jpg';
+    expect(lerGratis({ data: { Catalog: { searchStore: { elements: [x] } } } })).toMatchObject([{ nome: 'Um', de: null, imagem: null }]);
   });
   it('Steam: só preço em real, sem repetir, da maior para a menor', () => {
     const i = (o: object) => ({ id: 10, type: 0, name: 'A', discount_percent: 40, final_price: 5990, original_price: 9990, currency: 'BRL', ...o });

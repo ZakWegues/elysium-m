@@ -36,10 +36,10 @@ export function horaDaCopia(ms: number, agora = Date.now()): string {
 export const espaco = (b: number): string => (b >= 1e9 ? `${(b / 2 ** 30).toFixed(b < 10e9 ? 1 : 0).replace('.', ',')} GB` : `${Math.max(1, Math.round(b / 2 ** 20))} MB`);
 export const reais = (v: number): string => (v ? `R$ ${v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')}` : 'De graça');
 export const maiuscula = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
-/** "50" ou "49,90" → 50; vazio → null (qualquer desconto); o resto → undefined. */
+/** "50", "49,90", "1.000" ou "1.000,50"; vazio → null (qualquer desconto); o resto → undefined. */
 export function lerAlvo(t: string): number | null | undefined {
   if (!t.trim()) return null;
-  const n = Number(t.replace(',', '.'));
+  const n = Number(t.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(t.trim()) ? t.replace(/\./g, '').replace(',', '.') : t);
   return n > 0 && n < 100_000 ? n : undefined;
 }
 
