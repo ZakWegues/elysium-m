@@ -7,7 +7,7 @@ import { useTheme } from '../../theme';
 import { useColorido } from '../Icone';
 import { Text, Toque } from '../ui';
 import { Capa, useCapa } from './Capa';
-import { FotoDaLoja, Grande, relevo, TINTA_ESCURA } from './pecas';
+import { FotoDaLoja, Grande, relevo } from './pecas';
 
 /** O que está acontecendo agora, com um botão só: o jogo aberto, o último jogado ou o de graça. */
 export function Topo({ pairing, topo, jogando, ligado, semPc, onJogar, onFicha, onPegar }: {
@@ -23,7 +23,6 @@ export function Topo({ pairing, topo, jogando, ligado, semPc, onJogar, onFicha, 
   const [dado, resto] = g ? (g.de ? [reais(g.de), 'nos outros dias'] : ['', 'Fica seu para sempre'])
     : agora && jogando?.ms ? [tempoJogado(jogando.ms), 'nesta partida'] : j!.semana ? [tempoJogado(j!.semana), 'esta semana'] : j!.total ? [tempoJogado(j!.total), 'no total']
       : j!.ultimaVez ? [quandoFoi(j!.ultimaVez), 'foi a última vez'] : ['', 'Ainda não jogado'];
-  const cores = colorido ? { fundo: luz, tinta: TINTA_ESCURA } : undefined;
   return (
     <View style={[styles.topo, { backgroundColor: palette.surface }, relevo(palette)]}>
       {colorido ? <LinearGradient colors={fundo} locations={[0, 0.55, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.85, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
@@ -38,9 +37,9 @@ export function Topo({ pairing, topo, jogando, ligado, semPc, onJogar, onFicha, 
         </View>
         {g ? <FotoDaLoja url={g.imagem} style={[styles.capa, { aspectRatio: 3 / 4, borderRadius: 14 }]} /> : <Capa pairing={pairing} id={j!.id} nome={j!.nome} ligado={ligado} semNome style={styles.capa} />}
       </Toque>
-      {g ? <Grande titulo="Pegar de graça" icone="gift" cores={cores} onPress={() => onPegar(g.url)} />
-        : agora ? <Grande titulo="Ver o tempo" icone="clock" cores={cores} onPress={() => onFicha(j!.id)} />
-          : <Grande titulo="Jogar no computador" icone="play" cores={cores} desligado={!!semPc} onPress={() => onJogar(j!.id)} />}
+      {g ? <Grande titulo="Pegar de graça" icone="gift" branco={colorido} onPress={() => onPegar(g.url)} />
+        : agora ? <Grande titulo="Ver o tempo" icone="clock" branco={colorido} onPress={() => onFicha(j!.id)} />
+          : <Grande titulo="Jogar no computador" icone="play" branco={colorido} desligado={!!semPc} onPress={() => onJogar(j!.id)} />}
       {semPc && j && !agora ? <Text variant="caption" color={fraco} style={{ textAlign: 'center' }}>{semPc}</Text> : null}
     </View>
   );

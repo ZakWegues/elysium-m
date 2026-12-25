@@ -53,6 +53,16 @@ export function ComLume({ placares, onAbrir }: { placares: EstadoJogos['placares
   );
 }
 
+/** Por que a partida pedida daqui parou. */
+export function LumeParou({ texto, onFechar }: { texto: string; onFechar: () => void }) {
+  return (
+    <Cartao style={{ gap: 14 }}>
+      <View style={{ gap: 2 }} accessibilityLiveRegion="polite"><Text variant="bodyStrong">O Lume parou</Text><Text variant="caption">{texto}</Text></View>
+      <Grande titulo="Fechar" neutro onPress={onFechar} />
+    </Cartao>
+  );
+}
+
 /** A ficha de um jogo do Lume: o placar, a força do adversário e o botão. */
 export function FichaDoLume({ jogo, placares, semPc, onFechar, onPedir }: { jogo: JogoDoLume | null; placares: EstadoJogos['placares']; semPc: string | null; onFechar: () => void; onPedir: (p: Pedido) => void }) {
   const { palette } = useTheme(), colorido = useColorido();

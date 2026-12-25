@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Topo } from '../components/jogos/Topo';
-import { ComLume, FichaDoLume, LumeAgora } from '../components/jogos/ComLume';
+import { ComLume, FichaDoLume, LumeAgora, LumeParou } from '../components/jogos/ComLume';
 import { FichaDoJogo, MeusJogos, SemJogos } from '../components/jogos/MeusJogos';
 import { FolhaDoAlvo, Ofertas } from '../components/jogos/Ofertas';
 import { Cartao, Situacao } from '../components/jogos/pecas';
@@ -38,6 +38,7 @@ function Dentro({ pairing, noLume, onClose }: Omit<Props, 'visible'>) {
   const [ficha, setFicha] = useState<string | null>(null), [noFicha, setNoFicha] = useState<JogoDoLume | null>(null), [alvo, setAlvo] = useState<Desejo | null>(null), [puxando, setPuxando] = useState(false);
   const rolo = useRef<ScrollView>(null), jaRolou = useRef(!noLume);
   const { ligado: comLume } = useAjusteDoLume(), lume = useEstadoDoLume(pairing, ligado), jogando = ligado && !!lume?.trabalhando;
+  const [meuPedido, setMeuPedido] = useState(''), parou = !jogando && meuPedido && lume?.pedido === meuPedido && lume.fim && lume.fim.fim !== 'feito' ? lume.fim.texto : '';
 
   const atualizar = useCallback(() => atualizarJogos(pairing), [pairing]);
   useEffect(() => {
@@ -81,14 +82,14 @@ function Dentro({ pairing, noLume, onClose }: Omit<Props, 'visible'>) {
         {e.pronto && !e.meus?.jogos.length && situacao !== 'procurando' ? <Cartao><SemJogos conhece={!!e.meus} onDenovo={() => void atualizar()} /></Cartao> : null}
         {e.meus?.jogos.length ? <MeusJogos pairing={pairing} e={e} ligado={ligado} topo={noTopo} onFicha={setFicha} onAchado={(id, sim) => void fazer(() => confirmarAchado(pairing, id, sim))} /> : null}
         <View style={{ gap: 14 }} onLayout={(v) => { if (!jaRolou.current && e.pronto) { jaRolou.current = true; rolo.current?.scrollTo({ y: v.nativeEvent.layout.y - 12, animated: false }); } }}>
-          {jogando && lume ? <LumeAgora lume={lume} onParar={() => void fazer(async () => { await pararLume(pairing); })} onVer={() => { onClose(); abrirLume(lume.confirma || lume.pergunta ? 'painel' : 'tela'); }} /> : null}
+          {jogando && lume ? <LumeAgora lume={lume} onParar={() => void fazer(async () => { await pararLume(pairing); })} onVer={() => { onClose(); abrirLume(lume.confirma || lume.pergunta ? 'painel' : 'tela'); }} /> : parou ? <LumeParou texto={parou} onFechar={() => setMeuPedido('')} /> : null}
           <ComLume placares={e.placares} onAbrir={setNoFicha} />
         </View>
         <Ofertas e={e} noTopo={topo?.tipo === 'gratis' ? topo.jogo.nome : undefined} onAbrir={abrirLinkSeguro} onDesejo={desejar} onAlvo={setAlvo} />
       </ScrollView>
 
       <FichaDoJogo pairing={pairing} jogo={e.meus?.jogos.find((j) => j.id === ficha) ?? null} contaDesde={e.meus?.contaDesde ?? null} ligado={ligado} semPc={semPc} onFechar={() => setFicha(null)} onJogar={(id) => void jogar(id)} onMarcar={(j, muda) => void marcar(j, muda)} />
-      <FichaDoLume jogo={noFicha} placares={e.placares} semPc={semPc} onFechar={() => setNoFicha(null)} onPedir={(p) => void fazer(async () => { setNoFicha(null); await callRpc(pairing, 'jogos.jogarComLume', p); return 'O Lume vai começar no computador.'; })} />
+      <FichaDoLume jogo={noFicha} placares={e.placares} semPc={semPc} onFechar={() => setNoFicha(null)} onPedir={(p) => void fazer(async () => { setNoFicha(null); setMeuPedido((await callRpc(pairing, 'jogos.jogarComLume', p)).pedido); return 'O Lume vai começar no computador.'; })} />
       <FolhaDoAlvo desejo={alvo} onFechar={() => setAlvo(null)} onGuardar={(d) => { setAlvo(null); void mudarDesejo(pairing, d.appid, d); }} />
       <Snackbar estado={toast} />
     </KeyboardAvoidingView>

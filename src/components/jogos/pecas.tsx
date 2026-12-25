@@ -5,15 +5,13 @@ import { SvgXml } from 'react-native-svg';
 import { arteDeJogos } from '../../lib/jogosArte';
 import { tempo } from '../../lib/motion';
 import { comAlfa, useTheme, type Palette } from '../../theme';
-import { CorCheia, Icone, useColorido, type NomeDeIcone } from '../Icone';
+import { Icone, useColorido, type NomeDeIcone } from '../Icone';
 import { Text, Toque } from '../ui';
 
 /** 25/12 — as peças da tela Jogos. Básico: cinza com relevo leve e o dourado só na ação. Colorido: cor cheia. */
 
 /** A luz no alto e a sombra no pé, para nada ficar chapado. */
 export const relevo = (p: Palette): ViewStyle => ({ borderWidth: 1, borderColor: p.divisor, borderTopColor: comAlfa('#ffffff', p.claro ? 0.9 : 0.13), borderBottomColor: comAlfa('#000000', p.claro ? 0.12 : 0.35) });
-/** A tinta em cima da cor clara tirada da capa. */
-export const TINTA_ESCURA = '#14101a';
 
 export function Cartao({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { palette } = useTheme();
@@ -25,12 +23,12 @@ export const Arte = ({ nome, lado }: { nome: Parameters<typeof arteDeJogos>[0]; 
   return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><SvgXml xml={xml} width={lado} height={lado} /></View>;
 };
 
-/** O botão grande. O ícone tem uma cor só, a do texto. `cores`: a luz da capa ou do jogo, no Colorido. */
-export function Grande({ titulo, icone, onPress, desligado = false, neutro = false, cores, rotulo, style }: {
-  titulo: string; icone?: NomeDeIcone; onPress: () => void; desligado?: boolean; neutro?: boolean; cores?: { fundo: string; tinta: string }; rotulo?: string; style?: StyleProp<ViewStyle>;
+/** O botão grande. O ícone tem uma cor só, a do texto. `branco`: em cima da cor cheia da capa, combina com qualquer jogo. */
+export function Grande({ titulo, icone, onPress, desligado = false, neutro = false, branco = false, rotulo, style }: {
+  titulo: string; icone?: NomeDeIcone; onPress: () => void; desligado?: boolean; neutro?: boolean; branco?: boolean; rotulo?: string; style?: StyleProp<ViewStyle>;
 }) {
   const { palette } = useTheme();
-  const fundo = desligado || neutro ? palette.selecao : cores?.fundo ?? palette.primary, tinta = desligado ? palette.textMuted : neutro ? palette.text : cores?.tinta ?? palette.onPrimary;
+  const fundo = desligado || neutro ? palette.selecao : branco ? '#fff' : palette.primary, tinta = desligado ? palette.textMuted : neutro ? palette.text : branco ? '#14101a' : palette.onPrimary;
   return (
     <Toque onPress={onPress} disabled={desligado} accessibilityRole="button" accessibilityLabel={rotulo ?? titulo} accessibilityState={{ disabled: desligado }}
       style={[styles.grande, { backgroundColor: fundo, borderTopColor: comAlfa('#ffffff', desligado ? 0.06 : neutro ? (palette.claro ? 0.9 : 0.12) : 0.45), borderBottomColor: comAlfa('#000000', desligado ? 0.06 : 0.22) }, style]}>
@@ -42,18 +40,18 @@ export function Grande({ titulo, icone, onPress, desligado = false, neutro = fal
 
 /** Escolher um de dois ou três: a parte clara desliza até o escolhido. */
 export function Barra<T extends string>({ opcoes, valor, onChange, rotulo }: { opcoes: readonly { id: T; nome: string }[]; valor: T; onChange: (id: T) => void; rotulo: string }) {
-  const { palette } = useTheme(), colorido = useColorido();
+  const { palette } = useTheme();
   const i = Math.max(0, opcoes.findIndex((o) => o.id === valor)), [largura, setLargura] = useState(0), x = useSharedValue(i), cada = (largura - 8) / opcoes.length;
   useEffect(() => { x.value = tempo(i, 220); }, [i, x]);
   const desliza = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * cada }] }));
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={rotulo} onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={[styles.barra, { backgroundColor: palette.selecao }]}>
       {largura ? (
-        <Animated.View style={[styles.dedo, { width: cada, backgroundColor: palette.claro ? '#fff' : palette.surface3 }, relevo(palette), desliza]}>{colorido ? <CorCheia cor="rosa" raio={13} /> : null}</Animated.View>
+        <Animated.View style={[styles.dedo, { width: cada, backgroundColor: palette.claro ? '#fff' : palette.surface3 }, relevo(palette), desliza]} />
       ) : null}
       {opcoes.map((o) => (
         <Toque key={o.id} haptico="tique" onPress={() => onChange(o.id)} accessibilityRole="radio" accessibilityState={{ selected: o.id === valor }} style={styles.opcao}>
-          <Text variant="label" color={o.id !== valor ? palette.textMuted : colorido ? '#fff' : palette.text} style={{ textAlign: 'center' }}>{o.nome}</Text>
+          <Text variant="label" color={o.id !== valor ? palette.textMuted : palette.text} style={{ textAlign: 'center' }}>{o.nome}</Text>
         </Toque>
       ))}
     </View>
@@ -96,7 +94,7 @@ export function FotoDaLoja({ url, style }: { url: string | null | undefined; sty
   const { palette } = useTheme(), [falhou, setFalhou] = useState<string | null>(null);
   return (
     <View style={[{ backgroundColor: palette.surface3, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, style]}>
-      {url && falhou !== url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFalhou(url)} /> : <Icone name="gamepad" size={30} color={palette.textFaint} aceso={false} />}
+      {url && falhou !== url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFalhou(url)} /> : <Arte nome="controle" lado={48} />}
     </View>
   );
 }
