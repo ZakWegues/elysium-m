@@ -34,6 +34,12 @@ describe('a chave do widget sai do gerador seguro (25/12)', () => {
 describe('acordar o PC só com a chave (25/12)', () => {
   const ler = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
+  it('o app confere a chave antes de acordar', () => {
+    const trecho = /destino === 'acordar'\)[\s\S]{0,400}/.exec(ler('App.tsx'))?.[0] ?? '';
+    expect(trecho).toContain('urlDoWidget(url)');
+    expect(trecho.indexOf('urlDoWidget(url)')).toBeLessThan(trecho.indexOf('acordarComIlha('));
+  });
+
   it('o bloco "Abrir no PC" manda a chave dos atalhos', () => {
     expect(ler('modules/notificacoes/android/src/main/java/expo/modules/notificacoes/Blocos.kt')).toContain('elysium://acordar?k=$it');
   });

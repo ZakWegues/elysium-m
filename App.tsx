@@ -636,7 +636,14 @@ function AppInner() {
       const id = idDaTelaMandada(`tela:${decodeURIComponent(/[?&]id=([^&#]+)/.exec(url)?.[1] ?? '')}`);
       if (id) abrirTelaMandada(id);
     }
-    else if (destino === 'acordar' && pairingRef.current) void acordarComIlha(pairingRef.current).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => {});
+    // 25/12: só o nosso bloco (com a chave) liga o PC; um link de fora só abre a aba PC.
+    else if (destino === 'acordar') {
+      void urlDoWidget(url).then((nosso) => {
+        const p = pairingRef.current;
+        if (nosso && p) return acordarComIlha(p).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r)));
+        setScreen('control');
+      }).catch(() => {});
+    }
   }, []));
 
   // 13/12 noite: a Ely leva a uma página ("me leva para o monitor do PC"): `irPara(tela)`.
