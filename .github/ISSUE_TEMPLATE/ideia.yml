@@ -3,12 +3,26 @@ description: Uma sugestão de melhoria
 labels: [enhancement]
 body:
   - type: textarea
-    id: ideia
+    id: problema
     attributes:
-      label: O que você queria conseguir fazer
+      label: Que problema ou necessidade existe
     validations:
       required: true
   - type: textarea
-    id: hoje
+    id: proposta
     attributes:
-      label: Como você faz hoje
+      label: Qual é a proposta
+      description: Explique o comportamento desejado, sem precisar definir a implementação.
+    validations:
+      required: true
+  - type: textarea
+    id: beneficios
+    attributes:
+      label: Benefícios esperados
+    validations:
+      required: true
+  - type: textarea
+    id: impactos
+    attributes:
+      label: Possíveis impactos
+      description: Considere compatibilidade, privacidade, segurança, acessibilidade e desempenho.
