@@ -57,6 +57,11 @@ describe('montar sem internet', () => {
     expect(hist.every((q) => temaDe(q.tema)!.materia === 'hist')).toBe(true);
   });
 
+  it('tema de Matemática mistura o banco com o gerador, para não acabar', () => {
+    const doBanco = new Set(PACOTE.temas['mat-estatistica']!.q.map((q) => q.id));
+    expect(montar({ tipo: 'tema', tema: 'mat-estatistica' }, copia()).filter((q) => doBanco.has(q.id))).toHaveLength(5);
+  });
+
   it('a distribuição do simulado fecha a conta e toda matéria aparece', () => {
     for (const n of [15, 45]) { const d = distribuicao(n); expect(Object.values(d).reduce((a, b) => a + b, 0)).toBe(n); for (const m of MATERIAS) expect(d[m.id]).toBeGreaterThan(0); }
   });

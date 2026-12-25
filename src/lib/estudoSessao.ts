@@ -101,7 +101,7 @@ export function montar(p: PedidoSessao, c: CopiaEstudo, extras: QuestaoPronta[] 
     return saida;
   };
   switch (p.tipo) {
-    case 'tema': return embaralhar(completarMat(p.tema, doTema(p.tema, 8, c, extras, sorteio), 8, sorteio), sorteio);
+    case 'tema': return embaralhar(completarMat(p.tema, doTema(p.tema, p.tema.startsWith('mat-') ? 5 : 8, c, extras, sorteio), 8, sorteio), sorteio);
     case 'materia': {
       if (p.materia) return embaralhar(espalhar(TEMAS.filter((t) => t.materia === p.materia).map((t) => t.id), 10), sorteio);
       // "Questões" do dia: metade dos temas mais fracos, metade das matérias que mais pesam.
@@ -122,7 +122,7 @@ export function montar(p: PedidoSessao, c: CopiaEstudo, extras: QuestaoPronta[] 
   }
 }
 
-/** Tema de matemática tem 3 questões de contexto; o gerador completa. */
+/** Em matemática, 5 questões do banco e o resto do gerador: assim a sessão não se repete. */
 function completarMat(tema: string, qs: QuestaoPronta[], n: number, sorteio: () => number): QuestaoPronta[] {
   if (!tema.startsWith('mat-') || qs.length >= n) return qs;
   const novas = ([1, 2, 3] as const).flatMap((nivel) => gerarSerie({ tipos: tiposDoTema(tema), nivel, quantidade: 3, semente: Math.floor(sorteio() * 1e9) }));
