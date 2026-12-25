@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 25/12: Android 11 ou menos. O que fica fora da nuvem do Google: o cofre, o token do Lume e a escuta de notificações. -->
+<full-backup-content>
+  <include domain="sharedpref" path="." />
+  <exclude domain="sharedpref" path="SecureStore" />
+  <exclude domain="sharedpref" path="elysium_bolha.xml" />
+  <exclude domain="sharedpref" path="elysium.notificacoes.xml" />
+</full-backup-content>

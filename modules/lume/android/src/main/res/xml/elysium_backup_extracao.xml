@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 25/12: Android 12 ou mais. As mesmas exclusões de elysium_backup.xml, na nuvem e na troca de aparelho. -->
+<data-extraction-rules>
+  <cloud-backup>
+    <include domain="sharedpref" path="." />
+    <exclude domain="sharedpref" path="SecureStore" />
+    <exclude domain="sharedpref" path="elysium_bolha.xml" />
+    <exclude domain="sharedpref" path="elysium.notificacoes.xml" />
+  </cloud-backup>
+  <device-transfer>
+    <include domain="sharedpref" path="." />
+    <exclude domain="sharedpref" path="SecureStore" />
+    <exclude domain="sharedpref" path="elysium_bolha.xml" />
+    <exclude domain="sharedpref" path="elysium.notificacoes.xml" />
+  </device-transfer>
+</data-extraction-rules>
