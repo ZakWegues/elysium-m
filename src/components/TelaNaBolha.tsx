@@ -321,8 +321,8 @@ function Quadro({ html, modo, tela, rolavel, onAltura, onEstado, onPerguntar, on
         if (!url) { avisar('Link recusado (só https).'); return; }
         // Quem abre é o celular: confirma antes, mostrando o endereço de verdade.
         const curto = url.length > 160 ? `${url.slice(0, 157)}…` : url;
-        if (Platform.OS === 'web') { if (window.confirm(`Abrir no navegador?\n\n${curto}`)) Linking.openURL(url).catch(() => {}); }
-        else Alert.alert('Abrir no navegador?', curto, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Abrir', onPress: () => { Linking.openURL(url).catch(() => {}); } }]);
+        if (Platform.OS === 'web') { if (window.confirm(`Abrir no navegador?\n\n${curto}`)) Linking.openURL(url).catch(() => avisar('Não consegui abrir o link.')); }
+        else Alert.alert('Abrir no navegador?', curto, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Abrir', onPress: () => { Linking.openURL(url).catch(() => avisar('Não consegui abrir o link.')); } }]);
       } else if (m.acao === 'copiar') {
         try { await Clipboard.setStringAsync(m.valor); haptica.leve(); avisar('Copiado.'); } catch { avisar('Não consegui copiar.'); }
       } else if (m.acao === 'haptica') {

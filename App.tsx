@@ -36,7 +36,8 @@ import { corDaIlha, encerrarIlha, guardarChaveDosAtalhos, ilhaDaFala, ilhaDoAcor
 import { chaveDoWidget } from './src/lib/chaveWidget';
 import { registrarPushSozinho } from './src/lib/pushNotifications';
 import { configurarLumeFora, coresParaONativo, retomarLumeFora, TEM_LUME_FORA } from './src/lib/lumeFlutuante';
-import { diagTela } from './src/lib/telaDiag';
+import { avisar } from './src/lib/aviso';
+import { diagTela, erroCurto } from './src/lib/telaDiag';
 import { IP_DA_PONTE, ponteUtil } from './src/lib/ponte';
 import { useConnection } from './src/lib/useConnection';
 import { enderecoMudou } from './src/lib/notificacoesLidas';
@@ -297,7 +298,7 @@ function AppInner() {
   useEffect(() => {
     if (!pairing || pushTentado.current) return;
     pushTentado.current = true;
-    const t = setTimeout(() => { void registrarPushSozinho(pairing).then((s) => diagTela(`push: ${s}`)).catch(() => {}); }, 4000);
+    const t = setTimeout(() => { void registrarPushSozinho(pairing).then((s) => diagTela(`push: ${s}`)).catch((e) => diagTela(`push: ${erroCurto(e)}`)); }, 4000);
     return () => clearTimeout(t);
   }, [pairing]);
   useEffect(() => {
@@ -414,17 +415,17 @@ function AppInner() {
     if (status !== 'online' || !pairing) return;
     let cancelled = false;
     // 10/12: o que a Ely do celular anotou sem o PC sobe, e a cópia da memória se atualiza.
-    void subirLembrancas(pairing).then(() => copiarMemoriaDoPc(pairing)).catch(() => {});
+    void subirLembrancas(pairing).then(() => copiarMemoriaDoPc(pairing)).catch((e) => diagTela(`subir lembranças: ${erroCurto(e)}`));
     // 13/12: lembretes criados sem o PC sobem para ele (e a notificação local sai).
-    void subirLembretesLocais(pairing).catch(() => {});
+    void subirLembretesLocais(pairing).catch((e) => diagTela(`subir lembretes: ${erroCurto(e)}`));
     // 14/12: planos montados sem o PC sobem também.
-    void import('./src/lib/planoLocal').then((m) => m.subirPlanosLocais(pairing)).catch(() => {});
+    void import('./src/lib/planoLocal').then((m) => m.subirPlanosLocais(pairing)).catch((e) => diagTela(`subir planos: ${erroCurto(e)}`));
     // 16/12: o que mudou no Hoje sem internet (marcar, tirar, pôr, concluir…) sobe e a cópia se atualiza.
-    void import('./src/lib/hojeOffline').then((m) => m.sincronizarHoje(pairing)).catch(() => {});
+    void import('./src/lib/hojeOffline').then((m) => m.sincronizarHoje(pairing)).catch((e) => diagTela(`subir hoje: ${erroCurto(e)}`));
     // 21/12: treino feito na academia sem o PC sobe sozinho, sem precisar abrir a tela.
-    void import('./src/lib/academiaLocal').then((m) => m.sincronizarAcademia(pairing)).catch(() => {});
+    void import('./src/lib/academiaLocal').then((m) => m.sincronizarAcademia(pairing)).catch((e) => diagTela(`subir academia: ${erroCurto(e)}`));
     // 21/12: o mesmo para as questões e os cartões do Estudo.
-    void import('./src/lib/estudoLocal').then((m) => m.sincronizarEstudo(pairing)).catch(() => {});
+    void import('./src/lib/estudoLocal').then((m) => m.sincronizarEstudo(pairing)).catch((e) => diagTela(`subir estudo: ${erroCurto(e)}`));
     (async () => {
       const pending = await listQueue();
       if (cancelled || pending.length === 0) return;
@@ -451,7 +452,7 @@ function AppInner() {
   useEffect(() => {
     if (!pairing) return;
     pedirPermissao().catch(() => {});
-    registrarTarefa().catch(() => {});
+    registrarTarefa().catch((e) => diagTela(`tarefa de fundo: ${erroCurto(e)}`));
     // O widget Estado ganha dados frescos toda vez que o app volta ao primeiro plano.
     atualizarWidgetEstado(pairing).catch(() => {});
     return ligarSincronizacaoEmPrimeiroPlano(pairing);
@@ -636,7 +637,7 @@ function AppInner() {
       const id = idDaTelaMandada(`tela:${decodeURIComponent(/[?&]id=([^&#]+)/.exec(url)?.[1] ?? '')}`);
       if (id) abrirTelaMandada(id);
     }
-    else if (destino === 'acordar' && pairingRef.current) void acordarComIlha(pairingRef.current).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => {});
+    else if (destino === 'acordar' && pairingRef.current) void acordarComIlha(pairingRef.current).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => avisar('Não consegui acordar o PC.'));
   }, []));
 
   // 13/12 noite: a Ely leva a uma página ("me leva para o monitor do PC"): `irPara(tela)`.
@@ -761,7 +762,7 @@ function AppInner() {
               onOpenConversation={(id) => { setActiveSessionId(id); setModoChat('ia'); setScreen('chat'); }}
               onPerguntar={(texto) => { setPerguntaPendente(texto); setModoChat('ia'); setScreen('chat'); }}
               onAbrirCaixa={() => { setModoChat('pc'); setScreen('chat'); }}
-              onAcordarPc={() => { if (pairing) void acordarComIlha(pairing).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => {}); }}
+              onAcordarPc={() => { if (pairing) void acordarComIlha(pairing).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => avisar('Não consegui acordar o PC.')); }}
               onUnpair={handleUnpair}
               pedidoBusca={pedidoBusca}
             /></LugarDosIcones.Provider>

@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { guardarJson, lerJson } from './guardar';
 import { useSyncExternalStore } from 'react';
 import type { Pairing } from './pairing';
 import { callRpc, type ItemPlano, type ModeloPlano, type Plano } from './rpc';
@@ -17,12 +17,12 @@ let lista: Guardado[] = [];
 let carregou = false;
 const ouvintes = new Set<() => void>();
 const avisar = () => ouvintes.forEach((f) => f());
-void AsyncStorage.getItem(CHAVE).then((t) => { try { lista = JSON.parse(t ?? '[]') as Guardado[]; } catch { lista = []; } carregou = true; avisar(); }).catch(() => {});
+void lerJson<Guardado[]>(CHAVE, []).then((l) => { lista = l; carregou = true; avisar(); });
 
 function gravar(nova: Guardado[]): void {
   lista = nova;
   avisar();
-  AsyncStorage.setItem(CHAVE, JSON.stringify(nova)).catch(() => {});
+  void guardarJson(CHAVE, nova);
 }
 
 export function planosLocais(): Plano[] { return lista; }

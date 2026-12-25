@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import type { Pairing } from './pairing';
+import { guardarJson, lerJson } from './guardar';
 import { chavePorPc } from './pcAtivo';
 import { callRpc, RpcHttpError, type ItemPlano, type Lista, type PainelHoje, type Plano, type RpcMethod, type Tarefa } from './rpc';
 import { comModelo, precoDe } from './planos';
@@ -177,8 +177,8 @@ function avisar(): void {
 const kCopia = () => chavePorPc('hoje-copia');
 const kFila = () => chavePorPc('hoje-fila');
 const guardar = () => {
-  AsyncStorage.setItem(kCopia(), JSON.stringify(base)).catch(() => {});
-  AsyncStorage.setItem(kFila(), JSON.stringify(fila)).catch(() => {});
+  void guardarJson(kCopia(), base);
+  void guardarJson(kFila(), fila);
 };
 
 /** Lê do aparelho a cópia e a fila do PC ativo (uma vez por PC). */
@@ -186,8 +186,8 @@ export async function carregarHojeOffline(): Promise<void> {
   const chave = kCopia();
   if (chave === chaveCarregada) return;
   chaveCarregada = chave;
-  try { base = { ...VAZIA, ...(JSON.parse((await AsyncStorage.getItem(chave)) ?? 'null') ?? {}) }; } catch { base = VAZIA; }
-  try { fila = JSON.parse((await AsyncStorage.getItem(kFila())) ?? '[]') as Operacao[]; } catch { fila = []; }
+  base = { ...VAZIA, ...await lerJson<Partial<CopiaHoje>>(chave, {}) };
+  fila = await lerJson<Operacao[]>(kFila(), []);
   enviadas = [];
   avisar();
 }
