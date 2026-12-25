@@ -15,4 +15,4 @@ Assédio, discriminação, ameaças, insultos direcionados, exposição de infor
 
 ## Aplicação e relatos
 
-O mantenedor pode editar ou remover conteúdo inadequado e limitar a participação de quem repetir ou agravar a conduta. Para relatar uma situação, envie uma mensagem privada ao mantenedor pelo [perfil do GitHub](https://github.com/ZakWegues), com links e contexto suficientes. Não use issues públicas para expor dados pessoais. Para vulnerabilidades, siga [SECURITY.md](SECURITY.md).
+O mantenedor pode editar ou remover conteúdo inadequado e limitar a participação de quem repetir ou agravar a conduta. Para relatar uma situação em particular, use o formulário privado do repositório (aba *Security* → *Report a vulnerability*), com links e contexto suficientes. Ele só chega ao mantenedor e serve também para conduta. Não use issues públicas para expor dados pessoais. Para vulnerabilidades, siga [SECURITY.md](SECURITY.md).

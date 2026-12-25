@@ -8,7 +8,7 @@
 
 ## Validação
 
-- [ ] Rodei <code>npm run check</code>.
+- [ ] Rodei `npm run check`.
 - [ ] Validei mudanças nativas em um aparelho Android quando necessário.
 - [ ] Registrei as limitações da validação abaixo.
 

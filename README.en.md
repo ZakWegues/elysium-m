@@ -27,13 +27,13 @@ New versions are announced in the app. ELYSIUM-M is not currently distributed th
 
 Development requires [Node.js 24](https://nodejs.org).
 
-~~~bash
+```bash
 npm ci
 npm start
 npm run check
-~~~
+```
 
-The detailed Android build and signing instructions are in [docs/DESENVOLVER.md](docs/DESENVOLVER.md). Also see the [architecture](docs/ARCHITECTURE.md), [development guide](docs/DEVELOPMENT.md), and [testing guide](docs/TESTING.md). Keep signing keys and service configuration files outside the repository.
+See the [development, build, and signing guide](docs/DESENVOLVER.md), the [architecture](docs/ARCHITECTURE.md), and the [testing guide](docs/TESTING.md) (in Portuguese). Keep signing keys and service configuration files outside the repository.
 
 ## Privacy and security
 
