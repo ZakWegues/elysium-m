@@ -13,6 +13,7 @@ ELYSIUM-M is the Android companion app for [ELYSIUM](https://github.com/ZakWegue
 - Tasks, habits, reminders, and plans that can be used offline and synchronized when the PC reconnects.
 - Study cards and questions, workout plans, rest timers, and records.
 - PC controls including screen viewing, touchpad and keyboard input, music and volume control, and file transfers.
+- Lume, an on-screen helper: ask from the phone and it works on the computer, or in Android apps when the accessibility service is enabled.
 - Android home-screen widgets for music, weather, Today, and PC status.
 
 ## Install

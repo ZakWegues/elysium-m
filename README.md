@@ -13,6 +13,7 @@ O [ELYSIUM](https://github.com/ZakWegues/elysium) no Android. Converse com a Ely
 - **Hoje**: tarefas, hábitos, lembretes e planos, também sem internet. Sincroniza quando o PC volta.
 - **Academia e Estudo**: ficha, descanso, recordes, cartões de revisão e questões.
 - **PC**: ver a tela, usar como touchpad e teclado, controlar música e volume, trocar arquivos.
+- **Lume**: peça pelo celular e ele faz no computador, ou nos próprios apps do Android com a acessibilidade ligada.
 - **Tela inicial do Android**: widgets de música, clima, Hoje e PC.
 
 ## Instalar
