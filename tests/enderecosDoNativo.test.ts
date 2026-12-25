@@ -33,4 +33,8 @@ describe('o Kotlin passa pela ligação que confere o certificado', () => {
   it('lume.celular recebe ordens: só por endereço protegido', () => {
     expect(ler('lume/android/src/main/java/expo/modules/lume/TarefaNoCelular.kt')).toContain('Config.enderecos(c).filter(LigacaoAoPc::protegida)');
   });
+  it('127.0.0.1 só com o túnel deste processo escutando: outro app pode abrir a porta antes', () => {
+    expect(ler('confianca/android/src/main/java/expo/modules/confianca/LigacaoAoPc.kt')).toMatch(/host == "127\.0\.0\.1" && !TunelDaPonte\.escutaNa\(/);
+    expect(ler('ponte/android/src/main/java/expo/modules/ponte/PonteModule.kt')).toMatch(/object TunelDaPonte/);
+  });
 });

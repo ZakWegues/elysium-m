@@ -1,5 +1,7 @@
 package expo.modules.confianca
 
+import expo.modules.ponte.TunelDaPonte
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.net.ssl.HostnameVerifier
@@ -16,8 +18,11 @@ object LigacaoAoPc {
   // O certificado do PC não leva o IP no nome; a impressão fixada já é a prova.
   private val nomes = HostnameVerifier { _, _ -> true }
 
+  /** Lança em 127.0.0.1 sem o nosso túnel: outro app pode ter aberto a porta antes, e o pedido iria para ele. */
   fun abrir(url: String): HttpURLConnection {
-    val con = URL(url).openConnection() as HttpURLConnection
+    val u = URL(url)
+    if (u.host == "127.0.0.1" && !TunelDaPonte.escutaNa(u.port)) throw IOException("a ponte não está de pé")
+    val con = u.openConnection() as HttpURLConnection
     if (con is HttpsURLConnection) { con.sslSocketFactory = ssl; con.hostnameVerifier = nomes }
     return con
   }

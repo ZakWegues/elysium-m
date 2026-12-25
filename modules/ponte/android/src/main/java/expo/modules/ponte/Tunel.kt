@@ -53,6 +53,7 @@ internal class Tunel(private val cfg: ConfigDaPonte) {
   @Volatile private var parado = false
 
   val escutando get() = porta?.isClosed == false
+  fun escutaNa(p: Int) = escutando && cfg.porta == p
   val aberta get() = conversa?.pronta == true
 
   fun ligar() {
