@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState, BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, FadeOut, ReduceMotion, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { irPara } from '../../lib/irPara';
 import { abrirLume, lerEstadoDoLume, useAjusteDoLume, usePedidoDeAbrir } from '../../lib/lume';
 import type { Pairing } from '../../lib/pairing';
 import { Text } from '../ui';
@@ -92,7 +93,7 @@ export function LumeDoApp({ pairing, visivel }: { pairing: Pairing; visivel: boo
           </ScrollView>
         ) : null}
         {livre && !teclado ? (
-          <Funcoes pairing={pairing} pele={pele} pedir={(t) => { void c.mandar(t); }} onVerPc={() => setModo('tela')} onMostrar={() => setEscrito({ texto: 'Mostra como ', n: Date.now() })} />
+          <Funcoes pairing={pairing} pele={pele} pedir={(t) => { void c.mandar(t); }} onVerPc={() => setModo('tela')} onMostrar={() => setEscrito({ texto: 'Mostra como ', n: Date.now() })} onJogos={() => { fechar(); irPara('jogos/lume'); }} />
         ) : null}
         <Controles key={escrito?.n ?? 0} c={c} pele={pele} focar={!!escrito} inicio={escrito?.texto} />
       </Animated.View>

@@ -23,7 +23,7 @@ describe("Início (fase 22)", () => {
 describe("Início nova (22/12)", () => {
   it("o arranjo dele é aproveitado: vivos na frente, o resto na ordem dele", () => {
     const v = layoutV3({ ordem: ["listas", "sugestoes", "hoje", "computador", "atalhos", "energia"], ocultos: ["energia", "clima"], fixos: ["clima", "listas"], tamanhos: { musica: { alt: 300 }, listas: { col: 0.5 } } });
-    expect(v.ordem).toEqual(["clima", "musica", "dia", "academia", "rapida", "computador", "listas", "sugestoes", "hoje", "atalhos", "energia"]);
+    expect(v.ordem).toEqual(["clima", "musica", "dia", "academia", "rapida", "computador", "jogos", "listas", "sugestoes", "hoje", "atalhos", "energia"]);
     expect(v.ocultos).toEqual(["energia", "sugestoes", "hoje"]);
     expect(v.fixos).toEqual(["listas"]);
     expect(v.tamanhos).toEqual({ listas: { col: 0.5 } });

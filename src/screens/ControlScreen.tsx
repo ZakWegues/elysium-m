@@ -19,6 +19,7 @@ import {
 import { confirmDestructive } from '../lib/confirm';
 import { errMessage } from '../lib/errors';
 import { useDesign } from '../lib/designs';
+import { irPara } from '../lib/irPara';
 import { haptica } from '../lib/haptica';
 import { openTelemetryStream, TelemetryFrame, TelemetryStatus } from '../lib/telemetry';
 import Svg, { Path, SvgXml } from 'react-native-svg';
@@ -107,6 +108,7 @@ export default function ControlScreen({
   useEffect(() => { if (pedidoTrackpad) setTrackpadOpen(true); }, [pedidoTrackpad]);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [painel, setPainel] = useState<PainelId | null>(null);
+  const basico = useDesign('mesa') === 'basico';
   useEffect(() => {
     if (!pedidoPainel) return;
     if (pedidoPainel.id === 'spotify') setPlayerOpen(true);
@@ -183,6 +185,7 @@ export default function ControlScreen({
           <MedidaDoPc nome="CPU" valor={medida(vivo.telemetria?.cpu_pct, dados.cpu)} />
           <MedidaDoPc nome="RAM" valor={medida(vivo.telemetria?.ram_pct, dados.ram)} />
         </BlocoDoPc>
+        <BlocoDoPc icone="gamepad" cor={basico ? 'grafite' : 'rosa'} titulo="Jogos" onPress={() => irPara('jogos')} />
         <View style={styles.par}>
           <BlocoDoPc icone="hard-drive" cor="azul" titulo={numeros.disco ? 'livres no C:' : 'Armazenamento'} valor={numeros.disco} emPe onPress={() => setPainel('armazenamento')} />
           <BlocoDoPc icone="power" cor="petroleo" titulo="Energia" valor={numeros.ligado} emPe onPress={() => setPainel('energia')} />
