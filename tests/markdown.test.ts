@@ -88,3 +88,10 @@ describe('lista no balão (08/12)', () => {
     expect(fonte).not.toMatch(/style=\{\{ flex: 1 \}\}>\{trechos/);
   });
 });
+
+describe('itálico encostado em parêntese e aspas', () => {
+  it('não mostra o asterisco', () => {
+    expect(textoPuro('um clássico (*Dom Casmurro*) e "*Quincas Borba*".')).toBe('um clássico (Dom Casmurro) e "Quincas Borba".');
+    expect(textoPuro('a conta é 2*3*4 e nome_do_arquivo')).toBe('a conta é 2*3*4 e nome_do_arquivo');
+  });
+});
