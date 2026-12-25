@@ -70,13 +70,13 @@ internal object Tomada {
       runCatching { para.close() }
     }
   }
+}
 
-  private class SoFixados(private val fixados: () -> List<String>) : X509TrustManager {
-    override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String) = throw CertificateException("não é servidor")
-    override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) {
-      val sha = MessageDigest.getInstance("SHA-256").digest(chain[0].encoded).joinToString("") { "%02x".format(it) }
-      if (sha !in fixados()) throw CertificateException("certificado que não é o do PC")
-    }
-    override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+internal class SoFixados(private val fixados: () -> List<String>) : X509TrustManager {
+  override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String) = throw CertificateException("não é servidor")
+  override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) {
+    val sha = MessageDigest.getInstance("SHA-256").digest(chain[0].encoded).joinToString("") { "%02x".format(it) }
+    if (sha !in fixados()) throw CertificateException("certificado que não é o do PC")
   }
+  override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 }

@@ -99,7 +99,7 @@ internal object Config {
 
   fun salvar(c: Context, enderecos: List<String>, token: String, cores: Map<String, String>) {
     p(c).edit()
-      .putString("enderecos", enderecos.filter { it.startsWith("http://") }.take(8).joinToString("\n"))
+      .putString("enderecos", enderecos.filter { it.startsWith("https://") || it.startsWith("http://") }.take(8).joinToString("\n"))
       .putString("token", token)
       .apply { cores.forEach { (k, v) -> putString("cor_$k", v) } }
       .apply()

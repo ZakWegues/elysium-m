@@ -35,10 +35,16 @@ export function useEscuta() {
   return useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; }, () => atual);
 }
 
-/** Os endereços em que o nativo tenta entregar, o que respondeu por último na frente. Pura. */
-export function enderecosDe(p: Pick<Pairing, 'activeIp' | 'endpoints' | 'port' | 'ponte'>): string[] {
-  // A ponte por último: só quando nenhum endereço direto atende.
-  return [...new Set([p.activeIp, ...p.endpoints].filter((ip) => ip !== IP_DA_PONTE))].filter(Boolean).slice(0, 6).concat(p.ponte ? [IP_DA_PONTE] : []).map((ip) => `http://${ip}:${p.port}`);
+/**
+ * Os endereços em que o nativo tenta entregar, o que respondeu por último na frente. Pura.
+ * 25/12: com o certificado do PC fixado, a rede é só https, mesmo que o app esteja "sem https" agora:
+ * com http na lista, bastaria alguém no Wi-Fi bloquear a porta segura para ler tudo.
+ */
+export function enderecosDe(p: Pick<Pairing, 'activeIp' | 'endpoints' | 'port' | 'tls' | 'ponte'>): string[] {
+  const rede = [...new Set([p.activeIp, ...p.endpoints])].filter((ip) => ip && ip !== IP_DA_PONTE).slice(0, 6)
+    .map((ip) => (p.tls ? `https://${ip}:${p.tls.porta}` : `http://${ip}:${p.port}`));
+  // A ponte por último: só quando nenhum endereço direto atende. O túnel dela já é cifrado.
+  return p.ponte ? [...rede, `http://${IP_DA_PONTE}:${p.port}`] : rede;
 }
 
 export async function ligarEscuta(pairing: Pairing): Promise<void> {
