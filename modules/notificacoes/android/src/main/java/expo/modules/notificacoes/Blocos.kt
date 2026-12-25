@@ -38,5 +38,6 @@ class BlocoFalar : BlocoDoElysium() {
 }
 
 class BlocoPc : BlocoDoElysium() {
-  override fun endereco(): String = "elysium://acordar"
+  /** Com a mesma chave: um link de fora não liga o PC. Sem ela ainda, só abre a aba PC. */
+  override fun endereco(): String = Ilha.chave(this)?.let { "elysium://acordar?k=$it" } ?: "elysium://pc"
 }

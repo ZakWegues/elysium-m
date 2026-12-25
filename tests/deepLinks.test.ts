@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('expo-modules-core', () => ({ uuid: { v4: () => 'a1b2c3d4-e5f6-4a7b-8c9d-0123456789ab' } }));
@@ -27,5 +28,13 @@ describe('a chave do widget sai do gerador seguro (25/12)', () => {
     guarda.set('elysium_chave_widget_v1', '0123456789abcdef0123456789abcdef');
     const { chaveDoWidget } = await import('../src/lib/chaveWidget');
     expect(await chaveDoWidget()).toBe('0123456789abcdef0123456789abcdef');
+  });
+});
+
+describe('acordar o PC só com a chave (25/12)', () => {
+  const ler = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+
+  it('o bloco "Abrir no PC" manda a chave dos atalhos', () => {
+    expect(ler('modules/notificacoes/android/src/main/java/expo/modules/notificacoes/Blocos.kt')).toContain('elysium://acordar?k=$it');
   });
 });
