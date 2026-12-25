@@ -35,9 +35,13 @@ describe('acordar o PC só com a chave (25/12)', () => {
   const ler = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
   it('o app confere a chave antes de acordar', () => {
-    const trecho = /destino === 'acordar'\)[\s\S]{0,400}/.exec(ler('App.tsx'))?.[0] ?? '';
-    expect(trecho).toContain('urlDoWidget(url)');
-    expect(trecho.indexOf('urlDoWidget(url)')).toBeLessThan(trecho.indexOf('acordarComIlha('));
+    expect(ler('App.tsx')).toMatch(/destino === 'acordar'\) \{\s*void urlDoWidget\(url\)\.then\(\(nosso\) => \{ if \(nosso\) abrirNoPc\(\); else setScreen\('control'\); \}\)/);
+  });
+
+  it('com o app fechado, o pedido espera o pareamento carregar', () => {
+    const app = ler('App.tsx');
+    expect(app).toMatch(/const abrirNoPc = useCallback\(\(\) => \{\s*const p = pairingRef\.current;\s*if \(!p\) \{ acordarPendente\.current = true; return; \}/);
+    expect(app).toMatch(/if \(!pairing \|\| !acordarPendente\.current\) return;\s*acordarPendente\.current = false;\s*abrirNoPc\(\);/);
   });
 
   it('o bloco "Abrir no PC" manda a chave dos atalhos', () => {
