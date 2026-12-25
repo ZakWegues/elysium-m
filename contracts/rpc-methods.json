@@ -1221,6 +1221,10 @@
       "destructive": false
     },
     {
+      "method": "voz.medir",
+      "destructive": false
+    },
+    {
       "method": "weather.now",
       "destructive": false
     },

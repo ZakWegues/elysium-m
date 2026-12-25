@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import type { Pairing } from './pairing';
+import { guardarJson, lerJson } from './guardar';
 import { chavePorPc } from './pcAtivo';
 import { callRpc, RpcHttpError, type CopiaAcademia, type ResumoDoTreino, type Treino, type TreinoFeito } from './rpc';
 import { limparPreferencias, type PreferenciasAcademia } from './academiaExtras';
@@ -37,8 +38,8 @@ const ouvintes = new Set<() => void>();
 const avisar = () => { vista = { copia, ativo, fila: fila.length, estado }; ouvintes.forEach((f) => f()); };
 
 const k = (n: string) => chavePorPc(`academia-${n}`);
-const gravar = (n: string, v: unknown) => { AsyncStorage.setItem(k(n), JSON.stringify(v)).catch(() => {}); };
-const ler = async <T,>(n: string, padrao: T): Promise<T> => { try { return (JSON.parse((await AsyncStorage.getItem(k(n))) ?? 'null') as T) ?? padrao; } catch { return padrao; } };
+const gravar = (n: string, v: unknown) => { void guardarJson(k(n), v); };
+const ler = <T,>(n: string, padrao: T): Promise<T> => lerJson(k(n), padrao);
 
 /** Lê do aparelho a cópia, o treino em andamento e a fila do PC ativo (uma vez por PC). */
 export async function carregarAcademia(): Promise<void> {

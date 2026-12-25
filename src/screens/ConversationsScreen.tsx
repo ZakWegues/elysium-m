@@ -1,3 +1,4 @@
+import { avisar } from '../lib/aviso';
 import { useFolgaDaBarra } from '../lib/folgaBarra';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
@@ -102,7 +103,7 @@ export default function ConversationsScreen({
   function compartilhar(id: string) {
     const sessao = sessions.find(x => x.id === id);
     if (!sessao) return;
-    emFluxoExterno(() => Share.share({ title: sessao.title, message: conversaEmMarkdown(sessao) })).catch(() => {});
+    emFluxoExterno(() => Share.share({ title: sessao.title, message: conversaEmMarkdown(sessao) })).catch(() => avisar('Não consegui compartilhar.'));
   }
 
   /** Apagar pergunta antes (08/10): não tem volta, some daqui e do PC. */

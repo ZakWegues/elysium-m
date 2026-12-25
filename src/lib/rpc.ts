@@ -319,6 +319,7 @@ export type RpcMethod =
   | 'lume.recado'
   | 'lume.responder'
   | 'lume.provas'
+  | 'voz.medir'
   | 'lume.ajustes'
   | 'lume.dados'
   | 'lume.tarefas'
@@ -1015,6 +1016,7 @@ export type RpcResults = {
   'lume.recado': { ok: boolean };
   'lume.responder': { ok: boolean };
   'lume.provas': { rodando: boolean; feitas: { nome: string; ok: boolean }[] };
+  'voz.medir': { voz: string; letras: number; primeiroMs: number | null; totalMs: number; falaMs: number };
   'chat.search': { achados: AchadoConversa[] };
   'comandos.save': { comando: ComandoIa };
   'comandos.delete': { ok: boolean };

@@ -4,8 +4,12 @@ Como rodar, gerar o APK, atualizar e testar.
 
 ## Rodar em desenvolvimento
 
+Precisa do [Node.js 24](https://nodejs.org) e do Git.
+
 ```
-npm install
+git clone https://github.com/ZakWegues/elysium-m.git
+cd elysium-m
+npm ci
 npm start
 ```
 
@@ -142,13 +146,9 @@ Chega no aparelho em segundos, sem reinstalar. A versão de runtime usa polític
 ## Verificação
 
 ```
-npm run typecheck
+npm run check
 ```
 
-```
-npx vitest run
-```
+Roda os tipos, os testes e o bundle Android; só os testes: `npm test`. Eles (Vitest, em `tests/`) cobrem a lógica pura: conexão, fila e cópia do Hoje sem internet, RPC, planos, notificações, TLS. O CI do GitHub roda `tsc`, os testes e o bundle Android a cada push. Tela, gestos e o que depende do aparelho continuam conferidos à mão, no celular de verdade ligado ao PC.
 
-Os testes (Vitest, em `tests/`) cobrem a lógica pura: conexão, fila e cópia do Hoje sem internet, RPC, planos, notificações, TLS. O CI do GitHub roda `tsc`, os testes e o bundle Android a cada push. Tela, gestos e o que depende do aparelho continuam conferidos à mão, no celular de verdade ligado ao PC.
-
-O contrato com o PC fica em `contracts/rpc-methods.json` (cópia do que o desktop gera).
+O contrato com o PC fica em `contracts/rpc-methods.json`, cópia do que o desktop gera. Para mudar, siga o [passo a passo do ELYSIUM](https://github.com/ZakWegues/elysium/blob/main/CONTRATO_RPC.md) e atualize os dois repositórios.

@@ -4,27 +4,43 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Não inclua chaves, senhas, QR de pareamento nem dados pessoais. Falha de segurança vai pelo SECURITY.md.
+      value: Não inclua chaves, senhas, tokens, QR de pareamento nem dados pessoais. Falha de segurança vai pelo SECURITY.md.
   - type: input
     id: versao
     attributes:
       label: Versão do ELYSIUM-M
+      placeholder: "Ex.: 2.40.0"
     validations:
       required: true
   - type: input
     id: ambiente
     attributes:
-      label: Onde aconteceu
-      placeholder: Pixel 8, Android 16, PC ligado
+      label: Aparelho e contexto
+      placeholder: Modelo do aparelho, versão do Android e se o PC estava ligado
     validations:
       required: true
   - type: textarea
-    id: passos
+    id: observado
     attributes:
-      label: O que você fez, o que esperava e o que aconteceu
+      label: O que aconteceu
+      description: Descreva o comportamento observado.
     validations:
       required: true
   - type: textarea
-    id: extra
+    id: esperado
     attributes:
-      label: Imagem ou mensagem de erro
+      label: O que você esperava que acontecesse
+    validations:
+      required: true
+  - type: textarea
+    id: reproduzir
+    attributes:
+      label: Etapas para reproduzir
+      description: Inclua passos numerados e o estado inicial necessário.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs ou mensagem de erro
+      description: Remova tokens, caminhos pessoais e dados privados antes de enviar.

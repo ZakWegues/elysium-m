@@ -1,3 +1,4 @@
+import { avisar } from '../lib/aviso';
 import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -51,7 +52,7 @@ export const Markdown = memo(function Markdown({ texto, cor }: { texto: string; 
           <View key={i} style={[styles.codigo, { borderRadius: tokens.radii.sm, backgroundColor: palette.background, borderColor: palette.border }]}>
             {/* Copiar só o código com um toque (02/10): o toque longo copia a bolha inteira. */}
             <Pressable
-              onPress={() => { Clipboard.setStringAsync(b.texto).catch(() => {}); haptica.leve(); }}
+              onPress={() => { Clipboard.setStringAsync(b.texto).catch(() => avisar('Não consegui copiar.')); haptica.leve(); }}
               hitSlop={10}
               style={styles.copiarCodigo}
               accessibilityLabel="Copiar o código"
