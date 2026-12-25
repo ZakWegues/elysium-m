@@ -20,7 +20,7 @@ const TECLAS: Record<string, [Arte, CorTecla]> = {
   target: ['alvo', 'azul'], clock: ['cronometro', 'laranja'], maximize: ['telaCheia', 'rosa'], activity: ['grafico', 'grafite'],
   zap: ['raio', 'roxo'], globe: ['globo', 'grafite'], chrome: ['globo', 'laranja'], terminal: ['terminal', 'verde'], code: ['codigo', 'azul'], film: ['claquete', 'laranja'], mail: ['carta', 'azul'],
   command: ['engrenagem', 'petroleo'], moon: ['lua', 'roxo'], sun: ['sol', 'azul'], coffee: ['cafe', 'laranja'], book: ['livro', 'petroleo'], 'shopping-cart': ['sacola', 'roxo'],
-  star: ['estrela', 'azul'], heart: ['coracao', 'grafite'], headphones: ['fone', 'laranja'],
+  star: ['estrela', 'azul'], heart: ['coracao', 'grafite'], headphones: ['fone', 'laranja'], gamepad: ['controle', 'rosa'],
   // Só da Central do PC e da aba PC.
   'volume-x': ['altofalante', 'verde'], power: ['energia', 'grafite'], cpu: ['chip', 'verde'], 'hard-drive': ['disco', 'azul'], 'battery-charging': ['bateria', 'laranja'], grid: ['apps', 'grafite'], bell: ['sino', 'roxo'], send: ['aparelhos', 'petroleo'],
 };
