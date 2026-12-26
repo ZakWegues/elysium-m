@@ -64,7 +64,7 @@ export default function PairingScreen({ onPaired, onCancel }: { onPaired: () => 
 
     if (!resolved) {
       Alert.alert(
-        'Falha ao conectar',
+        'Não consegui conectar',
         'Não consegui falar com o ELYSIUM em nenhum dos endereços do QR.\n\n' +
         'Confira se o app está aberto no PC. Se você não está na rede de casa, ' +
         'o Tailscale precisa estar ligado nos dois aparelhos.'

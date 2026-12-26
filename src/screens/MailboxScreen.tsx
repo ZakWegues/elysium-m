@@ -304,7 +304,7 @@ export default function MailboxScreen({
         return;
       }
       if (enviados) { setDraft(''); void refresh(); }
-      Alert.alert('Falha ao enviar', enviados ? `${enviados} de ${fila.length} foram. ${errMessage(err)}` : errMessage(err));
+      Alert.alert('Não consegui enviar', enviados ? `${enviados} de ${fila.length} foram. ${errMessage(err)}` : errMessage(err));
     } finally {
       setSending(false);
       setProgresso(null);

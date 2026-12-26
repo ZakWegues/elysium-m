@@ -332,7 +332,7 @@ export default function HomeScreen({
       if (op === 'shutdown') await gravarAgendamento(Date.now() + 30_000);
       if (op === 'cancel') await gravarAgendamento(null);
       avisar(res.message);
-    } catch (err) { tratarErro(err, `Falha ao ${label.toLowerCase()}`); }
+    } catch (err) { tratarErro(err, `Não consegui ${label.toLowerCase()}`); }
     finally { setOcupado(false); }
   }
 
@@ -362,7 +362,7 @@ export default function HomeScreen({
       );
       await gravarAgendamento(quando.getTime());
       avisar(res.message);
-    } catch (err) { tratarErro(err, 'Falha ao agendar'); }
+    } catch (err) { tratarErro(err, 'Não consegui agendar'); }
     finally { setOcupado(false); }
   }
 
@@ -372,7 +372,7 @@ export default function HomeScreen({
       const res = await callRpc(pairing, 'power.control', { operation: 'cancel' }, { confirmed: true });
       await gravarAgendamento(null);
       avisar(res.message);
-    } catch (err) { tratarErro(err, 'Falha ao cancelar'); }
+    } catch (err) { tratarErro(err, 'Não consegui cancelar'); }
     finally { setOcupado(false); }
   }
 
