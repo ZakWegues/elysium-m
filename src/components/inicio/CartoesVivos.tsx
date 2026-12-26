@@ -82,7 +82,7 @@ export function UmaRapida({ pairing, tam, onAbrir }: { pairing: Pairing; tam: Ta
 function Convite({ tam, aberta, onAbrir, children }: { tam: Tam; aberta: boolean; onAbrir: () => void; children: ReactNode }) {
   const { copia, pronto } = useEstudo();
   const materia = useMemo(() => { const q = pronto ? perguntaRapida(copia, 0) : null; return q ? temaDe(q.tema)?.nomeMateria : undefined; }, [pronto, aberta]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lado = tam === 'm' ? 118 : 78, { forte, fraco } = usePele();
+  const lado = tam === 'm' ? 118 : 60, { forte, fraco } = usePele();
   return (
     <>
       <Colorido cores={CORES_DA_CENA.estudo} luz={LUZ_DA_CENA.estudo} onPress={onAbrir} rotulo={`Uma pergunta rápida${materia ? ` de ${materia}` : ''}. Responder`} style={{ justifyContent: 'flex-end', gap: 2 }}
