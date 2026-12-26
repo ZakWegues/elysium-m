@@ -14,7 +14,7 @@ import { TrilhaDeTempo } from '../components/TrilhaDeTempo';
 import { Pairing } from '../lib/pairing';
 import { callRpc, NowPlaying } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
-import { useTheme } from '../theme';
+import { getPalette, TemaEscuro, useTheme } from '../theme';
 import { GradienteVivo, Text } from '../components/ui';
 import { FolhaMusica } from '../components/musica/FolhaMusica';
 import { passarPara } from '../lib/musica';
@@ -236,7 +236,7 @@ export default function SpotifyPlayer({
   visible: boolean;
   onClose: () => void;
 }) {
-  const { palette, tokens } = useTheme();
+  const { palette: doTema, tokens, name, familia } = useTheme();
   const insets = useSafeAreaInsets();
   const { connected, now, error, poll, send, setNow } = useSpotify(pairing, visible);
   const [connecting, setConnecting] = useState(false);
@@ -284,8 +284,10 @@ export default function SpotifyPlayer({
   const cores = corDaVez || coresDaVez?.length ? paletaViva(coresDaVez?.length ? coresDaVez : [corDaVez], SPOTIFY_GREEN) : null;
   const tocandoAgora = doCelular ? !!cel?.tocando : !!now?.isPlaying;
   const destaque = cores?.fundo[0] ?? SPOTIFY_GREEN;
+  // Com a cor da capa no fundo, a letra é sempre clara: no tema claro o cinza sumia em cima dela.
+  const palette = cores ? { ...getPalette(name, familia, false), fontes: doTema.fontes } : doTema;
 
-  return (
+  const tela = (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       {/* O Modal é outra janela no Android: sem esta raiz, a barra não sente o dedo. */}
       <GestureHandlerRootView
@@ -309,13 +311,13 @@ export default function SpotifyPlayer({
           </View>
         )}
         <View style={[styles.header, { paddingHorizontal: tokens.spacing.lg }]}>
-          <Icone name="music" size={18} color={cores?.acento ?? SPOTIFY_GREEN} />
+          <Icone name="music" size={18} color={cores ? palette.text : SPOTIFY_GREEN} />
           <Text variant="label" style={{ flex: 1 }}>{doCelular ? cel!.app : 'Spotify'}</Text>
           <Pressable accessibilityLabel="Sugestões e meus gostos" accessibilityRole="button" onPress={() => setFolha(true)} hitSlop={10} style={{ marginRight: 14 }}>
-            <Icone name="compass" size={22} color={palette.textMuted} />
+            <Icone name="compass" size={22} color={palette.text} />
           </Pressable>
           <Pressable accessibilityLabel="Fechar o player" accessibilityRole="button" onPress={onClose} hitSlop={12}>
-            <Icone name="chevron-down" size={26} color={palette.textMuted} />
+            <Icone name="chevron-down" size={26} color={palette.text} />
           </Pressable>
         </View>
 
@@ -405,6 +407,7 @@ export default function SpotifyPlayer({
                   <Pressable
                     key={level}
                     onPress={() => send('spotify.volume', { percent: level })}
+                    accessibilityRole="button" accessibilityLabel={`Volume em ${level}%`} hitSlop={{ top: 20, bottom: 20 }}
                     style={[
                       styles.volStep,
                       {
@@ -435,6 +438,7 @@ export default function SpotifyPlayer({
       </GestureHandlerRootView>
     </Modal>
   );
+  return <TemaEscuro cor={cores?.acento ?? null}>{tela}</TemaEscuro>;
 }
 
 const styles = StyleSheet.create({
