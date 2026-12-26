@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboard } from '../../lib/useKeyboard';
 import type { PeleDoLume } from '../../lib/lumeRegras';
 import type { Pairing } from '../../lib/pairing';
 import { QuadroDaPrevia } from '../pc/QuadroDaPrevia';
@@ -28,6 +29,7 @@ function Dentro({ pairing, c, pele, onRecolher, onFechar }: Props) {
   const insets = useSafeAreaInsets();
   const [ajustes, setAjustes] = useState(false);
   const previa = usePrevia(pairing, !ajustes, () => {});
+  const teclado = useKeyboard().visible;
   const rolo = useRef<ScrollView>(null);
   const passos = c.estado?.trabalhando || c.estado?.fim ? c.estado.passos : [];
   useEffect(() => { rolo.current?.scrollToEnd({ animated: true }); }, [passos.length, c.falas.length]);

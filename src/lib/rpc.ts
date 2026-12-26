@@ -1158,7 +1158,10 @@ export type CapaDoJogo = { mime: string | null; base64: string | null; cores: st
 export type JogoDoLume = 'xadrez' | 'damas' | 'geoguessr' | 'poker' | 'sudoku' | '2048' | 'termo' | 'minado' | 'paciencia';
 export type PlacarDoLume = { partidas: number; vitorias: number; derrotas: number; recorde: number | null; ultima: { em: number; texto: string } };
 
-export type EstadoDoLume = { trabalhando: boolean; pedido: string; agora: string; passos: { texto: string; em: number; voz?: true }[]; pergunta: string; confirma: string; fim: { fim: 'feito' | 'parado' | 'erro'; texto: string } | null };
+/** Os botões e o texto da tela do PC (26/12). */
+export interface BotaoDoPc { nome: string; tipo: 'botao' | 'campo' | 'texto'; x: number; y: number }
+export interface TelaDoPc { titulo: string; botoes: BotaoDoPc[]; texto: string; ocupado?: boolean; bloqueada?: boolean; administrador?: boolean }
+export type EstadoDoLume = { vigias?: { id: string; condicao: string; em: number }[]; trabalhando: boolean; pedido: string; agora: string; passos: { texto: string; em: number; voz?: true }[]; pergunta: string; confirma: string; fim: { fim: 'feito' | 'parado' | 'erro'; texto: string } | null };
 export type EventoAgenda = { id: string; titulo: string; inicio: number; fim: number; diaInteiro: boolean; local?: string };
 /** Um trecho achado na busca das conversas do PC. */
 export type AchadoConversa = { sessaoId: string; titulo: string; trecho: string; em: number; deQuem: 'eu' | 'elysium' };

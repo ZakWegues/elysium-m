@@ -645,6 +645,18 @@
       "destructive": true
     },
     {
+      "method": "lume.tela",
+      "destructive": false
+    },
+    {
+      "method": "lume.tocar",
+      "destructive": true
+    },
+    {
+      "method": "lume.vigia",
+      "destructive": false
+    },
+    {
       "method": "mailbox.messages.delete",
       "destructive": true
     },

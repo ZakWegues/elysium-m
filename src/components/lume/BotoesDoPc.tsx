@@ -8,10 +8,10 @@ import { callRpc, type BotaoDoPc, type TelaDoPc } from '../../lib/rpc';
 import { Icone } from '../Icone';
 import { Text } from '../ui';
 
-type Props = { pairing: Pairing; pele: PeleDoLume; altura?: number };
+type Props = { pairing: Pairing; pele: PeleDoLume; altura?: number; /** Clicou num campo: agora é escrever nele. */ onCampo?: () => void };
 
 /** Os botões que estão na tela do PC, para tocar pelo nome (26/12). Não gasta IA e funciona até em menu de jogo. */
-export function BotoesDoPc({ pairing, pele, altura }: Props) {
+export function BotoesDoPc({ pairing, pele, altura, onCampo }: Props) {
   const [tela, setTela] = useState<TelaDoPc | null>(null);
   const [aviso, setAviso] = useState('');
   const [tocando, setTocando] = useState('');
@@ -30,6 +30,7 @@ export function BotoesDoPc({ pairing, pele, altura }: Props) {
       const r = await callRpc(pairing, 'lume.tocar', { nome: b.nome, x: b.x, y: b.y }, { confirmed: true, timeoutMs: 15000 });
       if (!vivo.current) return;
       setAviso(r.texto); void (r.fim === 'feito' ? haptica.sucesso() : haptica.erro());
+      if (r.fim === 'feito' && b.tipo === 'campo') onCampo?.();
       await ler();
     } catch { if (vivo.current) setAviso('Não consegui falar com o PC agora.'); }
     finally { if (vivo.current) setTocando(''); }

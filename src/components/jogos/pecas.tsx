@@ -38,6 +38,22 @@ export function Grande({ titulo, icone, onPress, desligado = false, neutro = fal
   );
 }
 
+/** Com um jogo aberto no PC, o celular fica do lado: som, botões da tela, aviso de partida e pausa (26/12). */
+export function Companheira({ onSom, onTela, onAvisar, onPausa }: { onSom: () => void; onTela: () => void; onAvisar: () => void; onPausa: () => void }) {
+  const { palette } = useTheme();
+  const l = [['music', 'Som', 'Som e música do PC', onSom], ['mouse-pointer', 'Botões', 'Botões da tela do PC', onTela], ['bell', 'Partida', 'Avisar quando achar a partida', onAvisar], ['clock', 'Pausa 1 h', 'Lembrar de dar uma pausa em 1 hora', onPausa]] as const;
+  return (
+    <View style={styles.quatro}>
+      {l.map(([icone, nome, rotulo, onPress]) => (
+        <Toque key={nome} onPress={onPress} accessibilityRole="button" accessibilityLabel={rotulo} style={[styles.quadro, { backgroundColor: palette.surface }, relevo(palette)]}>
+          <Icone name={icone} size={24} color={palette.text} />
+          <Text variant="caption" color={palette.text} numberOfLines={1} style={{ fontWeight: '600' }}>{nome}</Text>
+        </Toque>
+      ))}
+    </View>
+  );
+}
+
 /** Escolher um de dois ou três: a parte clara desliza até o escolhido. */
 export function Barra<T extends string>({ opcoes, valor, onChange, rotulo }: { opcoes: readonly { id: T; nome: string }[]; valor: T; onChange: (id: T) => void; rotulo: string }) {
   const { palette } = useTheme();
@@ -111,6 +127,8 @@ export function Coracao({ ligado, onPress, nome }: { ligado: boolean; onPress: (
 }
 
 const styles = StyleSheet.create({
+  quatro: { flexDirection: 'row', gap: 10 },
+  quadro: { flex: 1, minHeight: 78, borderRadius: 20, alignItems: 'center', justifyContent: 'center', gap: 7 },
   grande: { minHeight: 54, borderRadius: 17, borderWidth: 1, borderColor: 'transparent', paddingHorizontal: 18, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   grandeTexto: { fontSize: 16, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   barra: { flexDirection: 'row', padding: 4, borderRadius: 17 },
