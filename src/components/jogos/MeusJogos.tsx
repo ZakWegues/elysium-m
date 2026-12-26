@@ -54,7 +54,7 @@ export function MeusJogos({ pairing, e, ligado, topo, onFicha, onAchado }: {
                 <Capa pairing={pairing} id={j.id} nome={j.nome} ligado={ligado} />
                 {j.favorito ? <View style={[styles.estrela, { backgroundColor: palette.surface }]}><Icone name="star" size={15} color={palette.primary} /></View> : null}
                 <Text variant="label" style={{ marginTop: 5 }}>{j.nome}</Text>
-                <Text variant="micro" color={ligado && j.aberto ? palette.success : undefined}>{dadoDoJogo(j, ordem, ligado)}</Text>
+                <Text variant="micro" color={ligado && j.aberto ? palette.text : undefined}>{dadoDoJogo(j, ordem, ligado)}</Text>
               </Toque>
             ))}
           </View>

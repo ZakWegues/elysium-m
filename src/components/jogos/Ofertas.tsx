@@ -107,7 +107,7 @@ function MinhaLista({ e, onAbrir, onDesejo, onAlvo }: Props & { onAlvo: (d: Dese
       )) : nota('Não achei nenhum com esse nome.')) : e.desejos.length ? e.desejos.map((d) => (
         <Cartao key={d.appid} style={{ gap: 12 }}>
           <View style={styles.linha}>
-            <Toque escala={0.985} onPress={() => onAbrir(naSteam(d))} accessibilityRole="link" accessibilityLabel={`${d.nome}, ${d.preco === null ? 'sem preço' : reais(d.preco)}. Ver na Steam`} style={[styles.linha, { flex: 1 }]}>
+            <Toque escala={0.985} onPress={() => onAbrir(naSteam(d))} accessibilityRole="link" accessibilityLabel={`${d.nome}, ${d.preco === null ? 'sem preço' : reais(d.preco)}. Ver na Steam`} style={[styles.linha, { flex: 1, minHeight: 48 }]}>
               <FotoDaLoja url={d.imagem} style={styles.miniatura} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text variant="bodyStrong">{d.nome}</Text>
