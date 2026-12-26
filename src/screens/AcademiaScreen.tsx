@@ -14,11 +14,11 @@ import {
   apagarTreinoFeito, carregarAcademia, definirAtivo, salvarFichaNova, salvarPreferencias, salvarTreinoFeito, sincronizarAcademia, sincronizarAndamento, treinoAtivoAgora, trocarCopia, useAcademia,
 } from '../lib/academiaLocal';
 import {
-  adicionarExercicio, ajustarDescanso, anteriorDoExercicio, ativoDoHistorico, esquecido, fichaComMudancas, marcadas, marcarTodas, montarAtivo,
-  moverExercicio, mudarDescansoDoExercicio, mudarNota, mudouAFicha, naoMarcadas, paraEnviar, relogio, removerExercicio, resumoLocal, totais,
+  adicionarExercicio, ajustarDescanso, anteriorDoExercicio, antesNoHistorico, ativoDoHistorico, compararComAntes, esquecido, feitasDoExercicio, fichaComMudancas, marcadas, marcarTodas, montarAtivo,
+  moverExercicio, mudarDescansoDoExercicio, mudarDupla, mudarNota, parDe, mudouAFicha, naoMarcadas, paraEnviar, relogio, removerExercicio, resumoLocal, totais,
   trocarExercicio, type TreinoAtivo,
 } from '../lib/treinoAtivo';
-import { alvoPadrao, fraseDoQueFalta, guiaDe, problemaDaFicha, resumoDoExercicio, seriesDaFicha, seriesDaSemana, type SeriesDoMusculo } from '../lib/academiaExtras';
+import { alvoPadrao, comecarSemanaLeve, daParaDesfazerLeve, fraseDaSemanaLeve, fraseDoQueFalta, guiaDe, musculoDe, problemaDaFicha, resumoDoExercicio, resumoDoMes, seriesDaFicha, seriesDaSemana, sugerirSemanaLeve, type SeriesDoMusculo } from '../lib/academiaExtras';
 import { lerNumero, mostrarNumero } from '../lib/numeros';
 import { errMessage } from '../lib/errors';
 import { erroDe } from '../lib/textos';
@@ -35,6 +35,7 @@ import { MusicaDoTreino } from '../components/academia/MusicaDoTreino';
 import { FichaNova } from '../components/academia/FichaNova';
 import { EditarFicha } from '../components/academia/EditarFicha';
 import { Biblioteca, Miniatura } from '../components/academia/Biblioteca';
+import { CartaoDoMes } from '../components/academia/CartaoDoMes';
 import { IconeDoCorpo } from '../components/academia/IconeDoCorpo';
 import { parteDoTreino } from '../lib/partesDoCorpo';
 import { Musculos } from '../components/academia/Musculos';
@@ -75,7 +76,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
   const [guia, setGuia] = useState<GuiaExercicio | null>(null);
   const [pedirNome, setPedirNome] = useState<{ titulo: string; ok: (nome: string) => void; inicial?: string } | null>(null);
   const [nome, setNome] = useState('');
-  const [escolher, setEscolher] = useState<{ titulo: string; fora: string[]; ok: (nome: string) => void } | null>(null);
+  const [escolher, setEscolher] = useState<{ titulo: string; fora: string[]; musculo?: string; ok: (nome: string) => void } | null>(null);
   const [musculos, setMusculos] = useState<'semana' | Treino[] | null>(null);
   const [anilhas, setAnilhas] = useState<{ nome: string; kg: number; usar: (kg: number) => void } | null>(null);
   const [foco, setFoco] = useState<Foco>(null);
@@ -120,6 +121,8 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
   const vez = copia?.treinos.find((t) => t.id === copia.vez) ?? null;
   const treinosOrdenados = useMemo(() => (copia ? [...copia.treinos].sort((a, b) => (a.id === copia.vez ? -1 : b.id === copia.vez ? 1 : a.ordem - b.ordem)) : []), [copia]);
   const semana = useMemo(() => seriesDaSemana(copia, Date.now()), [copia]);
+  const mes = useMemo(() => resumoDoMes(copia, Date.now()), [copia]);
+  const sugereLeve = useMemo(() => sugerirSemanaLeve(copia, Date.now()), [copia]), linhaLeve = fraseDaSemanaLeve(copia?.preferencias, Date.now());
   const daFolha: SeriesDoMusculo[] = musculos === 'semana' ? semana : musculos ? seriesDaFicha(musculos, copia) : [];
   const esquecidoAgora = ativo && !esqueceuVisto ? esquecido(ativo, Date.now()) : undefined;
 
@@ -157,10 +160,12 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
 
   function menuDoExercicio(ex: number, a: TreinoAtivo, setA: (f: (a: TreinoAtivo) => TreinoAtivo | null) => void) {
     const e = a.exercicios[ex];
-    const g = guiaDe(copia, e.nome);
+    const g = guiaDe(copia, e.nome), par = parDe(a, ex);
     setMenu({ titulo: e.nome, opcoes: [
       ...(g ? [{ rotulo: 'Como fazer', icone: 'info' as const, onPress: () => setGuia(g) }] : []),
-      { rotulo: 'Trocar exercício', icone: 'repeat', onPress: () => setEscolher({ titulo: 'Trocar por', fora: a.exercicios.map((x) => x.nome), ok: (n) => setA((x) => trocarExercicio(x, ex, n, copia)) }) },
+      { rotulo: 'Trocar exercício', icone: 'repeat', onPress: () => setEscolher({ titulo: 'Trocar por', fora: a.exercicios.map((x) => x.nome), musculo: musculoDe(copia, e.nome), ok: (n) => setA((x) => trocarExercicio(x, ex, n, copia)) }) },
+      ...(par >= 0 ? [{ rotulo: 'Desfazer a dupla', icone: 'link' as const, onPress: () => setA((x) => mudarDupla(x, Math.min(ex, par), false)) }]
+        : ex < a.exercicios.length - 1 ? [{ rotulo: 'Fazer em dupla com o próximo', icone: 'link' as const, detalhe: 'Uma série de cada, descanso só depois das duas', onPress: () => setA((x) => mudarDupla(x, ex, true)) }] : []),
       ...(ex > 0 ? [{ rotulo: 'Mover para cima', icone: 'arrow-up' as const, onPress: () => setA((x) => moverExercicio(x, ex, -1)) }] : []),
       ...(ex < a.exercicios.length - 1 ? [{ rotulo: 'Mover para baixo', icone: 'arrow-down' as const, onPress: () => setA((x) => moverExercicio(x, ex, 1)) }] : []),
       { rotulo: e.nota ? 'Mudar a nota' : 'Nota', icone: 'edit-3', onPress: () => { setNome(e.nota ?? ''); setPedirNome({ titulo: 'Nota', inicial: e.nota, ok: (n) => setA((x) => mudarNota(x, ex, n)) }); } },
@@ -331,6 +336,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
                 <Text variant="bodyStrong" color={palette.primary} style={{ flex: 1 }}>{e.nome}</Text>
               </View>
               {e.nota ? <Text variant="caption">{e.nota}</Text> : null}
+              {((c) => (c ? <Text variant="caption" color={c.sinal > 0 ? palette.success : palette.textMuted}>{c.texto}</Text> : null))(compararComAntes(e.series, antesNoHistorico(copia, h.inicio, e.nome)))}
               {e.series.map((s, i) => (
                 <View key={i} style={styles.linhaHist}>
                   <Text variant="label" style={{ width: 28 }} color={s.tipo && s.tipo !== 'normal' ? palette.warning : palette.textMuted}>{s.tipo === 'aquecimento' ? 'A' : s.tipo === 'falha' ? 'F' : s.tipo === 'drop' ? 'D' : i + 1}</Text>
@@ -388,16 +394,33 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
             <EmptyState icone="clipboard" figura={<Figura nome="haltere" lado={76} />} texto="Ainda não há ficha. Mande a foto ou o texto dela." acao={{ rotulo: 'Mandar a ficha', onPress: () => setTela({ t: 'ficha' }) }} />
           ) : (
             <>
-              <View style={styles.grade}>
-                <StatTile valor={String(copia.treinosNoMes)} rotulo="Este mês" />
-                <StatTile valor={ultimo ? diasAtras(ultimo.inicio) : '—'} rotulo="Último treino" />
-              </View>
+              {mes ? null : (
+                <View style={styles.grade}>
+                  <StatTile valor={String(copia.treinosNoMes)} rotulo="Este mês" />
+                  <StatTile valor={ultimo ? diasAtras(ultimo.inicio) : '—'} rotulo="Último treino" />
+                </View>
+              )}
+              {linhaLeve ? (
+                <View style={[styles.bloco, { backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+                  <Text variant="body" style={{ flex: 1 }}>{linhaLeve}</Text>
+                  {daParaDesfazerLeve(copia) && <Button title="Desfazer" size="p" variant="ghost" onPress={() => void salvarPreferencias(pairing, ({ leve: _l, ...p }) => p)} />}
+                </View>
+              ) : sugereLeve ? (
+                <View style={[styles.bloco, { backgroundColor: palette.surface, gap: 12 }]}>
+                  <Text variant="body">{sugereLeve}</Text>
+                  <View style={styles.linhaDescanso}>
+                    <Button title="Fazer semana leve" style={{ flex: 1 }} onPress={() => { void haptica.sucesso(); void salvarPreferencias(pairing, (p) => ({ ...p, leve: comecarSemanaLeve(copia, Date.now()) })); }} />
+                    <Button title="Agora não" variant="ghost" onPress={() => void salvarPreferencias(pairing, (p) => ({ ...p, leveNao: Date.now() }))} />
+                  </View>
+                </View>
+              ) : null}
               <SectionHeader titulo="Treinos" acao={{ rotulo: 'Editar', onPress: () => editarFicha(copia?.vez ?? null) }} />
               {treinosOrdenados.map((t) => (
                 <ActionCard key={t.id} area="academia" figura={<IconeDoCorpo parte={parteDoTreino(t, copia)} lado={56} />} titulo={t.nome} destaque={t.id === vez?.id} selo={t.id === vez?.id ? 'Hoje' : undefined}
                   detalhe={t.exercicios.map((e) => e.nome).join(' · ')} onPress={() => setPrevia(t)}
                   rodape={ativo ? undefined : <Button title="Começar" size="m" largo variant={t.id === vez?.id ? 'primary' : 'secondary'} onPress={() => comecar(t)} />} />
               ))}
+              {mes ? <View style={{ marginTop: 12 }}><CartaoDoMes r={mes} /></View> : null}
               {semana.length ? (
                 <>
                   <SectionHeader titulo="Séries na semana" acao={{ rotulo: 'Ver tudo', onPress: () => setMusculos('semana') }} />
@@ -456,7 +479,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
         {guia ? <ComoFazer pairing={pairing} g={guia} /> : null}
       </Sheet>
 
-      <Biblioteca pairing={pairing} copia={copia} visivel={!!escolher} titulo={escolher?.titulo ?? ''} fora={escolher?.fora ?? []} onFechar={() => setEscolher(null)}
+      <Biblioteca pairing={pairing} copia={copia} visivel={!!escolher} titulo={escolher?.titulo ?? ''} fora={escolher?.fora ?? []} musculo={escolher?.musculo} onFechar={() => setEscolher(null)}
         onEscolher={(n) => { const e = escolher; setEscolher(null); e?.ok(n); }} />
 
       <Sheet visivel={sinaisAbertos} onFechar={() => setSinaisAbertos(false)} titulo="Som e vibração">
@@ -553,7 +576,7 @@ function Resumo({ a, fimInicial, copia, onVoltar, onSalvar, topo }: {
             <SectionHeader titulo="Melhor série" />
             <ListGroup>
               {melhores.map((m, i) => (
-                <ListRow key={m.exercicio} titulo={m.exercicio} valor={`${m.kg !== null ? `${mostrarNumero(m.kg)} kg × ` : ''}${m.reps}`} divisor={i > 0}
+                <ListRow key={m.exercicio} titulo={m.exercicio} detalhe={compararComAntes(a.exercicios.filter((e) => e.nome === m.exercicio).flatMap(feitasDoExercicio), anteriorDoExercicio(copia, m.exercicio))?.texto} valor={`${m.kg !== null ? `${mostrarNumero(m.kg)} kg × ` : ''}${m.reps}`} divisor={i > 0}
                   direita={recordes.some((r) => r.exercicio === m.exercicio) ? <Icone name="award" size={16} color={palette.primary} /> : undefined} />
               ))}
             </ListGroup>

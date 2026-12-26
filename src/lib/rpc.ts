@@ -683,7 +683,7 @@ export type Revisao = {
 };
 
 /** Treino, nutrição e corrida (fase 18). Dados pessoais: moram no PC. */
-export type Exercicio = { nome: string; tipo: 'composto' | 'isolador'; aquecimento: number; series: number; reps: string; carga?: string; obs?: string; descanso?: number };
+export type Exercicio = { nome: string; tipo: 'composto' | 'isolador'; aquecimento: number; series: number; reps: string; carga?: string; obs?: string; descanso?: number; /** 26/12: em dupla com o seguinte. */ dupla?: boolean };
 export type Treino = { id: string; nome: string; exercicios: Exercicio[]; ordem: number };
 /** 20/12 (Fase 4): uma linha da academia ("supino 4×10 com 40"). */
 export type RegistroAcademia = { id: string; data: string; treinoId?: string; exercicio: string; series: number; reps: number; kg?: number; em: number };

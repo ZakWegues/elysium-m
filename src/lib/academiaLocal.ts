@@ -6,7 +6,7 @@ import { chavePorPc } from './pcAtivo';
 import { callRpc, RpcHttpError, type CopiaAcademia, type ResumoDoTreino, type Treino, type TreinoFeito } from './rpc';
 import { limparPreferencias, type PreferenciasAcademia } from './academiaExtras';
 import { agendarDescanso } from './sinais';
-import { copiaComTreino, subirVersao, versaoDe, type TreinoAtivo, type Versao } from './treinoAtivo';
+import { copiaComTreino, proximaSerie, subirVersao, versaoDe, type TreinoAtivo, type Versao } from './treinoAtivo';
 
 /**
  * 21/12 (Etapa 3) — a Academia do celular funciona sem o PC (o dono: "quero offline no meu celular").
@@ -204,7 +204,7 @@ export function trocarCopia(c: CopiaAcademia): void {
 
 /** O sinal do fim do descanso (sinais.ts): o nativo toca na hora, com o app aberto ou fechado. */
 async function avisoDoDescanso(a: TreinoAtivo | null): Promise<void> {
-  const proximo = a?.exercicios.find((e) => e.series.some((s) => !s.feita));
+  const p = a && proximaSerie(a), proximo = p ? a.exercicios[p.ex] : undefined;
   await agendarDescanso(a?.descansoAte ?? null, proximo ? `Próxima série: ${proximo.nome}` : 'Bora para a próxima.');
 }
 /** Trocou o som ou a vibração no meio de um descanso. */
