@@ -171,7 +171,7 @@ export function descreverEstadoPc(s: EstadoPc, agora = Date.now()): Descricao {
     const antes = s.app ? ` · estava ${rotuloJanela(s.app.janela).toLowerCase()}` : '';
     return { tom: 'erro', titulo: 'PC sem resposta', icone: 'wifi-off', detalhe: s.vistoEm ? `visto ${haQuanto(s.vistoEm, agora)}${antes}` : 'ainda não respondeu' };
   }
-  if (!s.app) return { tom: 'ok', titulo: s.online ? 'PC online' : 'Procurando o PC…', icone: 'monitor', detalhe: '' };
+  if (!s.app) return { tom: s.online ? 'ok' : 'neutro', titulo: s.online ? 'PC online' : 'Procurando o PC…', icone: 'monitor', detalhe: '' };
   if (s.app.bloqueado) return { tom: 'calmo', titulo: 'Tela do PC bloqueada', icone: 'lock', detalhe: `${haQuanto(s.app.bloqueadoDesde ?? s.app.janelaDesde, agora)} · o ELYSIUM segue ouvindo` };
   const j = s.app.janela;
   const ocioso = s.app.ociosoMin >= 5 ? ` · PC parado há ${s.app.ociosoMin >= 60 ? `${Math.floor(s.app.ociosoMin / 60)} h` : `${s.app.ociosoMin} min`}` : '';

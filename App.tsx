@@ -401,7 +401,7 @@ function AppInner() {
     })();
     return () => { vivo = false; };
   }, [abrindo, novidadesFechadas, pairing, estadoConexao]);
-  const avisoFixo = scanning || ota.pendente || estadoConexao === 'offline' || estadoConexao === 'token' || estadoConexao === 'bloqueado';
+  const avisoFixo = scanning || ota.pendente || estadoConexao !== 'conectado';
   const alturaAvisos = avisoFixo ? alturaMedida : 0;
 
   const refreshQueueCount = useCallback(async () => {
@@ -831,6 +831,7 @@ function AppInner() {
         queued={queued}
         scanning={scanning}
         scanProgress={scanProgress}
+        gaveta={sobreposicoes > 0}
         hasTunnel={hasTunnel}
         motivo={status === 'offline' || estadoPc.online === false ? descreverEstadoPc(estadoPc) : null}
         bloqueadoAte={bloqueadoAte}
