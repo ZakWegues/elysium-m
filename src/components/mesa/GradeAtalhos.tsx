@@ -154,8 +154,8 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
               <Text variant="subheading">{atalho ? 'Editar atalho' : 'Novo atalho'}</Text>
               {atalho ? (
                 <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <Pressable disabled={posicao <= 0} onPress={() => aoMover(-1)} accessibilityLabel="Mover para trás" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao <= 0 ? 0.3 : 1 }]}><Icone name="chevron-left" size={18} color={palette.text} /></Pressable>
-                  <Pressable disabled={posicao >= total - 1} onPress={() => aoMover(1)} accessibilityLabel="Mover para a frente" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao >= total - 1 ? 0.3 : 1 }]}><Icone name="chevron-right" size={18} color={palette.text} /></Pressable>
+                  <Pressable accessibilityRole="button" disabled={posicao <= 0} onPress={() => aoMover(-1)} accessibilityLabel="Mover para trás" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao <= 0 ? 0.3 : 1 }]}><Icone name="chevron-left" size={18} color={palette.text} /></Pressable>
+                  <Pressable accessibilityRole="button" disabled={posicao >= total - 1} onPress={() => aoMover(1)} accessibilityLabel="Mover para a frente" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao >= total - 1 ? 0.3 : 1 }]}><Icone name="chevron-right" size={18} color={palette.text} /></Pressable>
                 </View>
               ) : null}
             </View>
@@ -170,7 +170,7 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
             {tipo === 'acao' ? (
               <View style={styles.chips}>
                 {ACOES.map((a) => (
-                  <Pressable key={a.valor} onPress={() => { setValor(a.valor); setIcone(a.icone); if (!rotulo || ACOES.some((x) => x.rotulo === rotulo)) setRotulo(a.rotulo); }}
+                  <Pressable accessibilityRole="button" key={a.valor} onPress={() => { setValor(a.valor); setIcone(a.icone); if (!rotulo || ACOES.some((x) => x.rotulo === rotulo)) setRotulo(a.rotulo); }}
                     style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: valor === a.valor ? palette.primarySoft : comAlfa(palette.text, 0.06) }]}>
                     <SvgXml xml={teclaDe(a.icone).xml} width={20} height={20} />
                     <Text variant="caption">{a.rotulo}</Text>
@@ -184,7 +184,7 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
                 {tipo === 'app' && apps.length ? (
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                     {apps.map((n) => (
-                      <Pressable key={n} onPress={() => { setValor(n); if (!rotulo) setRotulo(n.charAt(0).toUpperCase() + n.slice(1)); }} style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: valor === n ? palette.primarySoft : comAlfa(palette.text, 0.06) }]}>
+                      <Pressable accessibilityRole="button" key={n} onPress={() => { setValor(n); if (!rotulo) setRotulo(n.charAt(0).toUpperCase() + n.slice(1)); }} style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: valor === n ? palette.primarySoft : comAlfa(palette.text, 0.06) }]}>
                         <Text variant="caption">{n}</Text>
                       </Pressable>
                     ))}
@@ -195,7 +195,7 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
             <TextInput value={rotulo} onChangeText={setRotulo} placeholder="Nome no botão" placeholderTextColor={palette.textMuted} maxLength={24} style={campo} />
             <View style={styles.chips}>
               {ICONES.map((n) => (
-                <Pressable key={n} onPress={() => setIcone(n)} accessibilityLabel={`Ícone ${n}`} accessibilityState={{ selected: icone === n }}
+                <Pressable accessibilityRole="button" key={n} onPress={() => setIcone(n)} accessibilityLabel={`Ícone ${n}`} accessibilityState={{ selected: icone === n }}
                   style={[styles.icone, { borderRadius: tokens.radii.sm, backgroundColor: icone === n ? palette.primarySoft : 'transparent' }]}>
                   <SvgXml xml={teclaDe(n).xml} width={28} height={28} />
                 </Pressable>

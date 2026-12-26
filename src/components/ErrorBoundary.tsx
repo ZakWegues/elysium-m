@@ -48,7 +48,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <View style={[styles.container, { backgroundColor: c.background }]}>
           <Text style={[styles.title, { color: c.title }]}>Algo deu errado</Text>
           <Text style={[styles.message, { color: c.message }]}>{errMessage(this.state.error)}</Text>
-          <Pressable style={styles.button} onPress={() => this.setState({ error: null })}>
+          <Pressable accessibilityRole="button" style={styles.button} onPress={() => this.setState({ error: null })}>
             <Text style={styles.buttonText}>Tentar de novo</Text>
           </Pressable>
         </View>

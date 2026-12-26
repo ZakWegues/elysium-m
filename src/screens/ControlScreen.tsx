@@ -602,7 +602,7 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
               <Text variant="body">{f.text}</Text>
               <Text variant="caption" color={palette.textMuted}>aprendi em {new Date(f.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} · toque para corrigir</Text>
             </Pressable>
-            <Pressable onPress={() => remove(f)} hitSlop={12} accessibilityLabel={`Esquecer: ${f.text}`} style={{ minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable accessibilityRole="button" onPress={() => remove(f)} hitSlop={12} accessibilityLabel={`Esquecer: ${f.text}`} style={{ minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
               <Icone name="x-circle" size={20} color={palette.error} />
             </Pressable>
           </View>
@@ -981,7 +981,7 @@ function PainelJanelas({ pairing, onError }: { pairing: Pairing; onError: ErrorH
           </View>
         </Card>
       ))}
-      <Pressable onPress={load} hitSlop={8} style={{ alignSelf: 'center', padding: 6 }}>
+      <Pressable accessibilityRole="button" onPress={load} hitSlop={8} style={{ alignSelf: 'center', padding: 6 }}>
         <Text variant="caption" color={palette.textMuted}>Atualizar a lista</Text>
       </Pressable>
     </View>
@@ -1102,14 +1102,14 @@ function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: 
               </Text>
             </View>
             <Text variant="label">{tamanho(g.bytes)}</Text>
-            <Pressable onPress={() => abrir('arquivo', g.nome)} hitSlop={8} accessibilityLabel="Mostrar no PC">
+            <Pressable accessibilityRole="button" onPress={() => abrir('arquivo', g.nome)} hitSlop={8} accessibilityLabel="Mostrar no PC">
               <Icone name="external-link" size={16} color={palette.primary} />
             </Pressable>
           </Card>
         );
       })}
       <Button title="Limpeza de Disco do Windows" variant="secondary" onPress={() => abrir('limpeza')} />
-      <Pressable onPress={() => { setDado(null); load(true); }} hitSlop={8} style={{ alignSelf: 'center', padding: 6 }}>
+      <Pressable accessibilityRole="button" onPress={() => { setDado(null); load(true); }} hitSlop={8} style={{ alignSelf: 'center', padding: 6 }}>
         <Text variant="caption" color={palette.textMuted}>Medir de novo</Text>
       </Pressable>
     </View>

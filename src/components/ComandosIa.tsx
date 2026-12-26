@@ -47,7 +47,7 @@ export function ComandosIa({ texto, pairing }: { texto: string; pairing: Pairing
   }
 
   const botao = (id: string, nome: string, icone: NomeDeIcone) => (
-    <Pressable key={id} disabled={!!rodando} onPress={() => rodar(id, nome)}
+    <Pressable accessibilityRole="button" key={id} disabled={!!rodando} onPress={() => rodar(id, nome)}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: tokens.radii.md, borderWidth: 1, borderColor: palette.border, opacity: rodando && rodando !== id ? 0.5 : 1 }}>
       <Icone name={icone} size={16} color={palette.primary} />
       <Text variant="body" style={{ flex: 1 }}>{nome}</Text>
@@ -65,11 +65,11 @@ export function ComandosIa({ texto, pairing }: { texto: string; pairing: Pairing
             <Markdown texto={resultado.texto} cor={palette.text} />
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Pressable onPress={() => { Clipboard.setStringAsync(textoPuro(resultado.texto)).catch(() => avisar('Não consegui copiar.')); haptica.leve(); }}
+            <Pressable accessibilityRole="button" onPress={() => { Clipboard.setStringAsync(textoPuro(resultado.texto)).catch(() => avisar('Não consegui copiar.')); haptica.leve(); }}
               style={{ flex: 1, alignItems: 'center', padding: 11, borderRadius: tokens.radii.md, backgroundColor: palette.primary }}>
               <Text variant="label" color={palette.onPrimary}>Copiar</Text>
             </Pressable>
-            <Pressable onPress={() => { Share.share({ message: textoPuro(resultado.texto) }).catch(() => avisar('Não consegui compartilhar.')); }}
+            <Pressable accessibilityRole="button" onPress={() => { Share.share({ message: textoPuro(resultado.texto) }).catch(() => avisar('Não consegui compartilhar.')); }}
               style={{ flex: 1, alignItems: 'center', padding: 11, borderRadius: tokens.radii.md, borderWidth: 1, borderColor: palette.border }}>
               <Text variant="label">Compartilhar</Text>
             </Pressable>

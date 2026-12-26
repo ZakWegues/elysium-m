@@ -292,11 +292,11 @@ function LinhaTarefa({ t, aoTocarCirculo, aoEditar, aoConcluirRapido, aoAdiar, a
       )}
       renderRightActions={() => (
         <View style={styles.acoesDir}>
-          <Pressable onPress={() => { fechar(); aoAdiar(); }} accessibilityLabel="Adiar" style={[styles.acaoDir, { backgroundColor: palette.accent }]}>
+          <Pressable accessibilityRole="button" onPress={() => { fechar(); aoAdiar(); }} accessibilityLabel="Adiar" style={[styles.acaoDir, { backgroundColor: palette.accent }]}>
             <Icone name="clock" size={18} color={palette.background} />
             <Text variant="caption" color={palette.background}>Adiar</Text>
           </Pressable>
-          <Pressable onPress={() => { fechar(); aoApagar(); }} accessibilityLabel="Apagar" style={[styles.acaoDir, { backgroundColor: palette.error }]}>
+          <Pressable accessibilityRole="button" onPress={() => { fechar(); aoApagar(); }} accessibilityLabel="Apagar" style={[styles.acaoDir, { backgroundColor: palette.error }]}>
             <Icone name="trash-2" size={18} color={palette.background} />
             <Text variant="caption" color={palette.background}>Apagar</Text>
           </Pressable>

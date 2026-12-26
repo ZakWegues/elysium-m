@@ -52,6 +52,7 @@ export const Markdown = memo(function Markdown({ texto, cor }: { texto: string; 
           <View key={i} style={[styles.codigo, { borderRadius: tokens.radii.sm, backgroundColor: palette.background, borderColor: palette.border }]}>
             {/* Copiar só o código com um toque (02/10): o toque longo copia a bolha inteira. */}
             <Pressable
+              accessibilityRole="button"
               onPress={() => { Clipboard.setStringAsync(b.texto).catch(() => avisar('Não consegui copiar.')); haptica.leve(); }}
               hitSlop={10}
               style={styles.copiarCodigo}

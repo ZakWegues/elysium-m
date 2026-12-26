@@ -75,7 +75,7 @@ export function LumeDoApp({ pairing, visivel }: { pairing: Pairing; visivel: boo
   const livre = !c.trabalhando && !c.aoVivo && c.fase === 'parada';
   return (
     <>
-      <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={styles.veu}><Pressable style={{ flex: 1 }} onPress={fechar} accessibilityLabel="Fechar o Lume" /></Animated.View>
+      <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)} style={styles.veu}><Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={fechar} accessibilityLabel="Fechar o Lume" /></Animated.View>
       <Animated.View entering={SlideInDown.duration(240).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(120)}
         style={[styles.painel, { bottom: teclado ? teclado + 10 : insets.bottom + 92, borderColor: pele.borda }]}>
         <Ceu pele={pele} />

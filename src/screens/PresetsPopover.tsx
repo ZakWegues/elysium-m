@@ -84,6 +84,7 @@ export default function PresetsPopover({
       {presets?.map(p => (
         <Animated.View key={p.name} layout={LAYOUT} entering={ENTRA} exiting={SAI} style={styles.linha}>
           <Pressable
+            accessibilityRole="button"
             onPress={() => rodar(p.name)}
             disabled={ocupado}
             style={[styles.rodar, { borderRadius: tokens.radii.md, backgroundColor: palette.primarySoft, opacity: ocupado ? 0.5 : 1 }]}
@@ -108,6 +109,7 @@ export default function PresetsPopover({
       ))}
 
       <Pressable
+        accessibilityRole="button"
         onPress={() => setCriando(true)}
         style={[styles.novo, { borderRadius: tokens.radii.md, borderColor: palette.glassBorder }]}
       >
@@ -194,10 +196,10 @@ function CriarPreset({
       })}
 
       <View style={styles.acoes}>
-        <Pressable onPress={onCancelar} style={[styles.botao, { borderRadius: tokens.radii.md, borderColor: palette.glassBorder }]}>
+        <Pressable accessibilityRole="button" onPress={onCancelar} style={[styles.botao, { borderRadius: tokens.radii.md, borderColor: palette.glassBorder }]}>
           <Text variant="caption" color={palette.textMuted}>Cancelar</Text>
         </Pressable>
-        <Pressable onPress={salvar} style={[styles.botao, { borderRadius: tokens.radii.md, borderColor: palette.glassBorder, backgroundColor: palette.primarySoft }]}>
+        <Pressable accessibilityRole="button" onPress={salvar} style={[styles.botao, { borderRadius: tokens.radii.md, borderColor: palette.glassBorder, backgroundColor: palette.primarySoft }]}>
           <Text variant="caption" color={palette.primary}>Salvar</Text>
         </Pressable>
       </View>

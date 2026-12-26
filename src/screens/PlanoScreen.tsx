@@ -160,7 +160,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
     return (
       <Animated.View key={i.id} layout={LinearTransition} entering={FadeIn.delay(Math.min(n, 10) * 20)} style={[styles.linha, styles.linhaSimples, { opacity: i.feito ? 0.6 : 1 }]}>
         {caixa(i, 26)}
-        <Pressable onPress={() => (i.link ? void Linking.openURL(i.link) : void marcar(i))} onLongPress={() => { void haptica.medio(); setMenu(i); }} hitSlop={{ top: 11, bottom: 11 }} style={{ flex: 1 }} accessibilityHint="Segure para mais opções">
+        <Pressable accessibilityRole="button" onPress={() => (i.link ? void Linking.openURL(i.link) : void marcar(i))} onLongPress={() => { void haptica.medio(); setMenu(i); }} hitSlop={{ top: 11, bottom: 11 }} style={{ flex: 1 }} accessibilityHint="Segure para mais opções">
           <Text variant="body" style={i.feito ? { textDecorationLine: 'line-through' } : undefined}>{i.titulo}{i.link ? ' ↗' : ''}</Text>
         </Pressable>
         {preco ? <Text variant="label" color={i.precoEstimado && typeof i.preco !== 'number' ? palette.textMuted : palette.text}>{preco}</Text> : null}

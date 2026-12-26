@@ -450,6 +450,7 @@ export default function MailboxScreen({
           const isImage = item.attachment?.mimeType.startsWith('image/') ?? false;
           return (
             <Pressable
+              accessibilityRole="button"
               style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%' }}
               onPress={() => {
                 if (item.attachment) handleOpenAttachment(item);

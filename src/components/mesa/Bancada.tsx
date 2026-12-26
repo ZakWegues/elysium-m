@@ -147,7 +147,7 @@ function Teclado({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unknown) =
         <TextInput value={texto} onChangeText={setTexto} onSubmitEditing={mandar} placeholder="Digite e mande para o PC" placeholderTextColor={palette.textMuted}
           returnKeyType="send" blurOnSubmit={false}
           style={[styles.campo, { flex: 1, borderColor: palette.glassBorder, borderRadius: tokens.radii.md, color: palette.text }]} />
-        <Pressable onPress={mandar} accessibilityLabel="Mandar o texto" style={[styles.enviar, { backgroundColor: palette.primary, borderRadius: tokens.radii.md }]}>
+        <Pressable accessibilityRole="button" onPress={mandar} accessibilityLabel="Mandar o texto" style={[styles.enviar, { backgroundColor: palette.primary, borderRadius: tokens.radii.md }]}>
           <Icone name="send" size={18} color={palette.onPrimary} />
         </Pressable>
       </View>
@@ -184,8 +184,8 @@ function Janelas({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unknown) =
             <Text variant="body" numberOfLines={1}>{j.titulo}</Text>
             <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{j.processo}{j.minimizada ? ' · minimizada' : ''}</Text>
           </Pressable>
-          <Pressable onPress={() => agir(j, 'minimizar')} hitSlop={6} accessibilityLabel="Minimizar" style={styles.mini}><Icone name="minus" size={16} color={palette.textMuted} /></Pressable>
-          <Pressable onPress={() => agir(j, 'fechar')} hitSlop={6} accessibilityLabel="Fechar a janela" style={styles.mini}><Icone name="x" size={16} color={palette.error} /></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => agir(j, 'minimizar')} hitSlop={6} accessibilityLabel="Minimizar" style={styles.mini}><Icone name="minus" size={16} color={palette.textMuted} /></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => agir(j, 'fechar')} hitSlop={6} accessibilityLabel="Fechar a janela" style={styles.mini}><Icone name="x" size={16} color={palette.error} /></Pressable>
         </Animated.View>
       ))}
     </ScrollView>
@@ -229,7 +229,7 @@ export function PorNoPc({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unk
     <View style={{ zIndex: focado || resposta ? 20 : 0 }}>
       <View style={[styles.campoPor, { borderColor: palette.glassBorder, borderRadius: tokens.radii.lg, backgroundColor: comAlfa(palette.text, 0.04) }]}>
         {destinos.map((d) => (
-          <Pressable key={d.id} onPress={() => { void haptica.tique(); setDestino(d.id); }} accessibilityLabel={d.dica} accessibilityState={{ selected: destino === d.id }} hitSlop={4}
+          <Pressable accessibilityRole="button" key={d.id} onPress={() => { void haptica.tique(); setDestino(d.id); }} accessibilityLabel={d.dica} accessibilityState={{ selected: destino === d.id }} hitSlop={4}
             style={[styles.destino, { backgroundColor: destino === d.id ? palette.primarySoft : 'transparent' }]}>
             <Icone name={d.icone} size={16} color={destino === d.id ? palette.primary : palette.textMuted} aceso={destino === d.id} />
           </Pressable>
@@ -238,7 +238,7 @@ export function PorNoPc({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unk
           onFocus={() => setFocado(true)} onBlur={() => setFocado(false)}
           placeholder={destino === 'ely' ? 'Pedir para a Ely…' : destino === 'youtube' ? 'Pôr um vídeo…' : 'Pôr uma música…'}
           placeholderTextColor={palette.textMuted} style={[styles.campoTexto, { color: palette.text }]} />
-        <Pressable onPress={() => mandar()} disabled={!texto.trim() || ocupado} accessibilityLabel="Mandar" hitSlop={6}
+        <Pressable accessibilityRole="button" onPress={() => mandar()} disabled={!texto.trim() || ocupado} accessibilityLabel="Mandar" hitSlop={6}
           style={[styles.destino, { backgroundColor: texto.trim() ? palette.primary : 'transparent' }]}>
           {ocupado ? <ActivityIndicator size="small" color={palette.onPrimary} /> : <Icone name="arrow-up" size={18} color={texto.trim() ? palette.onPrimary : palette.textMuted} />}
         </Pressable>
@@ -246,13 +246,13 @@ export function PorNoPc({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unk
       {resposta ? (
         <Animated.View entering={FadeIn.duration(180)} style={[styles.flutua, styles.resposta, { borderRadius: tokens.radii.md, backgroundColor: palette.surfaceRaised, borderColor: palette.glassBorder }]}>
           <Text variant="body" style={{ flex: 1 }}>{resposta}</Text>
-          <Pressable onPress={() => setResposta(null)} hitSlop={8} accessibilityLabel="Fechar a resposta"><Icone name="x" size={16} color={palette.textMuted} /></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setResposta(null)} hitSlop={8} accessibilityLabel="Fechar a resposta"><Icone name="x" size={16} color={palette.textMuted} /></Pressable>
         </Animated.View>
       ) : null}
       {focado && !resposta && recentes.length && destino !== 'ely' ? (
         <ScrollView horizontal style={[styles.flutua, { backgroundColor: palette.surfaceRaised, borderColor: palette.glassBorder, borderRadius: tokens.radii.lg }]} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, padding: 8 }} keyboardShouldPersistTaps="handled">
           {recentes.map((r) => (
-            <Pressable key={r} onPress={() => mandar(r)} accessibilityLabel={`Pôr ${r} de novo`}
+            <Pressable accessibilityRole="button" key={r} onPress={() => mandar(r)} accessibilityLabel={`Pôr ${r} de novo`}
               style={[styles.recente, { borderRadius: tokens.radii.full, backgroundColor: comAlfa(palette.text, 0.06) }]}>
               <Icone name="rotate-ccw" size={11} color={palette.textMuted} />
               <Text variant="caption" numberOfLines={1} style={{ maxWidth: 160 }}>{r}</Text>

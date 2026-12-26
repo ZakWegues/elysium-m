@@ -153,12 +153,12 @@ export default function ConversationsScreen({
           <Text variant="caption" color={palette.textMuted}>Nada com isso nas conversas guardadas neste celular.</Text>
         )}
         {achados?.map((a) => (
-          <Pressable key={a.sessaoId} onPress={() => onSelect(a.sessaoId)}>
+          <Pressable accessibilityRole="button" key={a.sessaoId} onPress={() => onSelect(a.sessaoId)}>
             <Card glass style={{ gap: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text variant="caption" color={palette.textMuted} numberOfLines={1} style={{ flex: 1 }}>{a.titulo} · {relativeTime(a.em)}</Text>
                 {/* Compartilhar também daqui: achar pela busca e mandar adiante é o caminho comum. */}
-                <Pressable onPress={() => compartilhar(a.sessaoId)} hitSlop={12} accessibilityLabel="Compartilhar a conversa">
+                <Pressable accessibilityRole="button" onPress={() => compartilhar(a.sessaoId)} hitSlop={12} accessibilityLabel="Compartilhar a conversa">
                   <Icone name="share-2" size={16} color={palette.textMuted} />
                 </Pressable>
               </View>
@@ -198,7 +198,7 @@ export default function ConversationsScreen({
                   style={{ flex: 1, color: palette.text, fontSize: 14, paddingVertical: 0 }}
                 />
               ) : (
-                <Pressable style={{ flex: 1 }} onPress={() => onSelect(session.id)}>
+                <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => onSelect(session.id)}>
                   <Text variant="subheading" numberOfLines={1}>
                     {session.title}
                   </Text>

@@ -203,6 +203,7 @@ export function SpotifyBar({
 
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onOpen}
       style={[styles.bar, semCard
         ? { paddingHorizontal: 0, paddingVertical: 0 }
@@ -337,6 +338,7 @@ export default function SpotifyPlayer({
               A autorização acontece no navegador do PC.
             </Text>
             <Pressable
+              accessibilityRole="button"
               onPress={connect}
               style={[styles.connectBtn, { backgroundColor: SPOTIFY_GREEN, borderRadius: tokens.radii.full }]}
             >
