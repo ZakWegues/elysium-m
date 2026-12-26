@@ -22,7 +22,9 @@ function preparar() {
   fs.writeFileSync(em("package.json"), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(RAIZ, "package.json"), "utf8")), main: "entrada.ts" }, null, 2));
   fs.writeFileSync(em("entrada.ts"), "import './index';\nimport { irPara } from './src/lib/irPara';\n(globalThis as any).ir = irPara;\n");
   if (!fs.existsSync(em("node_modules")) || !fs.existsSync(em("package-lock.json")) || fs.readFileSync(em("package-lock.json"), "utf8") !== trava) {
-    fs.writeFileSync(em("package-lock.json"), trava); roda("npm ci --no-audit --no-fund");
+    fs.writeFileSync(em("package-lock.json"), trava); roda("npm ci --ignore-scripts --no-audit --no-fund");
+    // O que só a web usa não entra no app: fica na pasta da prévia, na versão que este Expo pede.
+    const v = JSON.parse(fs.readFileSync(em("node_modules/expo/bundledNativeModules.json"), "utf8")); roda(`npm install --no-save --ignore-scripts --no-audit --no-fund ${["react-dom", "react-native-web", "@expo/metro-runtime"].map((n) => `"${n}@${v[n]}"`).join(" ")}`);
   }
   // O que a web não tem: o cofre, os módulos nativos, a letra grande do Android e a folga do toque.
   const troca = (f, pares) => { let t = fs.readFileSync(em("node_modules", f), "utf8"); for (const [a, b] of pares) if (!t.includes(b)) { if (!t.includes(a)) throw new Error("mudou por dentro: " + f); t = t.replace(a, () => b); } fs.writeFileSync(em("node_modules", f), t); };
@@ -34,7 +36,7 @@ export default { getValueWithKeyAsync: async (x) => localStorage.getItem(k(x)), 
   troca("react-native-web/dist/exports/Text/index.js", [["var Text = /*#__PURE__*/", letra + "var Text = /*#__PURE__*/"], ["onPress && styles.pressable];", "onPress && styles.pressable, comLetra(props, hasTextAncestor ? props.style : [{ fontSize: 14 }, props.style])];"]]);
   troca("react-native-web/dist/exports/TextInput/index.js", [["var forwardPropsList =", letra + "var forwardPropsList ="], ["caretHidden && styles.caretHidden];", "caretHidden && styles.caretHidden, comLetra(props, [{ fontSize: 14 }, props.style])];"]]);
   troca("react-native-web/dist/exports/View/index.js", [["  supportedProps.dir = componentDirection;", "  if (props.hitSlop) supportedProps.dataSet = { ...props.dataSet, folga: JSON.stringify(props.hitSlop) };\n  supportedProps.dir = componentDirection;"]]);
-  roda("npx expo export -p web --no-minify --output-dir web --max-workers 2");
+  roda("npx expo export -p web --no-minify --output-dir web --max-workers 1");
 }
 if (!process.versions.electron && process.argv.includes("--preparar")) { preparar(); process.exit(0); }
 
@@ -46,12 +48,13 @@ const COMECO = ({ pele, modo, estado, letra }) => `(() => {
   if (location.port !== "${PORTA}") return;
   const nada = () => {}, L = { temAcesso: () => false, pedirAcesso: nada, abrirInfoDoApp: nada, onde: () => false, mudarOnde: nada, noCelular: async () => "ok", estado: () => ({ ligada: false, ativa: false, permissao: false }), temPermissao: () => false, pedirPermissao: () => true, configurar: nada, ligar: () => true, desligar: () => true };
   globalThis.NATIVO_FALSO = { Lume: L }; globalThis.ESCALA_DA_LETRA = ${letra ?? 1};
-  const extra = JSON.parse(sessionStorage.extra || "{}"), g = (k, v) => localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
   localStorage.clear();
+  const extra = JSON.parse(sessionStorage.extra || "{}"), g = (k, v) => localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
   const p = { id: "t1", nome: "PC-TESTE", endpoints: ["127.0.0.1"], port: ${estado === "semPc" ? SEM_PC : PC_CHEIO + ["cheio", "vazio", "carregando", "erro"].indexOf(estado)}, token: "codigo-de-mentira-1234567890", activeIp: "127.0.0.1", hostname: "PC-TESTE" };
   if (!extra.semPar) for (const q of ["", "ss_"]) { g(q + "elysium_pairing", p); g(q + "elysium_pairings_v1", { ativo: "t1", principal: "t1", pcs: [p] }); }
   g("elysium_onboarding_v1", "1"); g("elysium_aparencia", "${modo}"); g("elysium_color_scheme", "${modo}"); g("inicio.layoutV2Aplicado", "1");
   g("elysium.designs", { inicio: "${pele}", mesa: "${pele}", icones: "${pele}", lume: "${pele}" });
+  g("elysium.jogos.lojas", ${JSON.stringify(["erro", "semPc", "vazio"].includes(estado) ? { gratis: { em: AGORA, itens: [] }, promocoes: { em: AGORA, itens: [] } } : OFERTAS)});
   for (const [k, v] of Object.entries(extra.guarda || {})) g(k, v);
 })();`;
 /** O que as telas usam para chegar ao lugar: tocar num botão pelo nome e andar no Estudo. */
@@ -87,6 +90,19 @@ const MAOS = `const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const T = (id, js, mais) => ({ id, js, ...mais }), D = { comDado: true };
 const CARTOES = ["computador", "musica", "ouvir", "dia", "academia", "rapida", "clima", "sugestoes", "lembretes", "processos", "listas", "timers", "hoje", "aprendi", "foco", "saude", "discos", "transferencia", "atalhos", "energia", "conversas", "rotinas", "agenda", "notas", "memoria", "programas", "recados", "avisos"];
 const TRABALHANDO = { "lume.estado": { trabalhando: true, pedido: "Abrir o boletim da escola", agora: "Clicando em Notas", parte: { de: 1, total: 2 }, passos: ["Abrir o navegador", "Entrar no site da escola", "Clicar em Notas"].map((texto) => ({ texto })), pergunta: "", confirma: "", fim: null } };
+// Os jogos do PC de verdade não entram na foto: a lista, as capas e as ofertas são inventadas.
+const capa = (a, b, l) => ({ mime: "image/svg+xml", base64: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 90"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="60" height="90" fill="url(#g)"/><text x="30" y="58" font-size="34" font-weight="800" fill="#fff" text-anchor="middle" font-family="sans-serif">${l}</text></svg>`).toString("base64"), cores: [a, b] });
+const HORA = 3600e3, AGORA = new Date().setHours(14, 20, 0, 0), jogo = (id, nome, loja, dias, horas, mais) => ({ id, nome, loja, bytes: 24e9, ultimaVez: AGORA - dias * 24 * HORA, total: horas * HORA, semana: horas * HORA / 4, maior: 3 * HORA, favorito: false, escondido: false, aberto: false, ...mais });
+const MEUS = { jogando: null, destaque: { tipo: "ultimo", id: "j1" }, contaDesde: AGORA - 40 * 24 * HORA, achados: [{ id: "a1", nome: "Corrida de Exemplo", pasta: "D:\\Jogos\\Corrida" }],
+  jogos: [jogo("j1", "Aventura de Exemplo", "steam", 1, 22, { favorito: true }), jogo("j2", "Um jogo de nome bem comprido: a edição completa", "epic", 3, 8), jogo("j3", "Treino de Mira", "xbox", 6, 3), jogo("j4", "Fazenda", "pasta", 20, 41)],
+  desejos: [{ appid: 11, nome: "Nave de Exemplo: a volta para casa", imagem: null, alvo: 40, preco: 59.9, de: 119.9, desconto: 50, em: AGORA }], ofertas: { gratis: [], emBreve: [], promocoes: [], em: null, velha: false } };
+const OFERTAS = { gratis: { em: AGORA, itens: [{ nome: "Castelo de Exemplo", de: 89.9, inicio: AGORA - 24 * HORA, fim: AGORA + 4 * 24 * HORA, imagem: null, url: "https://exemplo.com/", surpresa: false }, { nome: "Outro jogo de graça", de: 45, inicio: AGORA + 4 * 24 * HORA, fim: AGORA + 11 * 24 * HORA, imagem: null, url: "https://exemplo.com/", surpresa: false }] },
+  promocoes: { em: AGORA, itens: [["Ilha de Exemplo", 75, 24.9, 99.9], ["Um jogo de nome bem comprido: a edição completa", 50, 74.9, 149.9], ["Trilhos", 30, 20.9, 29.9]].map(([nome, desconto, preco, de], i) => ({ nome, desconto, preco, de, appid: 20 + i })) } };
+const JOGOS = {
+  cheio: { "jogos.estado": MEUS, "jogos.capa": capa("#2f7ad6", "#5b2fb0", "A"), "jogos.ofertas": MEUS.ofertas, "jogos.placarDoLume": { placares: { xadrez: { partidas: 6, vitorias: 4, derrotas: 2, recorde: null, ultima: { em: AGORA - 26 * HORA, texto: "Ganhou em 31 lances" } }, 2048: { partidas: 3, vitorias: 1, derrotas: 2, recorde: 18432, ultima: { em: AGORA - 50 * HORA, texto: "Fez 18.432 pontos" } } } } },
+  vazio: { "jogos.estado": { ...MEUS, destaque: null, jogos: [], achados: [], desejos: [], contaDesde: null }, "jogos.capa": null, "jogos.ofertas": MEUS.ofertas, "jogos.placarDoLume": { placares: {} } },
+};
+const JOGANDO = { "jogos.estado": { ...MEUS, jogando: { id: "j1", nome: "Aventura de Exemplo", desde: AGORA - HORA, ms: HORA }, destaque: { tipo: "jogando", id: "j1" }, jogos: MEUS.jogos.map((j) => ({ ...j, aberto: j.id === "j1" })) } };
 const TELAS = [
   T("inicio", `ir("inicio");`),
   ...["p", "m", "l", "g", "a"].map((t) => T("inicio-widgets-" + t, `ir("inicio");`, { guarda: { elysium_home_cards_coloridos: { versao: 4, ordem: CARTOES, ocultos: [], tam: Object.fromEntries(CARTOES.map((c) => [c, t])) } } })),
@@ -104,6 +120,7 @@ const TELAS = [
   T("academia-editar-ficha", `ir("academia"); await tocar(/^Mais opções da Academia/); await tocar(/^Editar a ficha/);`, D), T("academia-musculos", `ir("academia"); await tocar(/^Séries na semana/);`, D), T("academia-treino", `await treino();`, D), T("academia-exercicio-novo", `await treino(); await tocar(/^Exercício$/);`, D), T("academia-sons", `await treino(); await tocar(/^Som e vibração/);`, D),
   T("pc", `ir("pc");`), ...["monitor", "programas", "janelas", "processos", "armazenamento", "transferencia", "energia", "lembretes", "memoria"].map((p) => T("pc-" + p, `ir("pc/${p}");`)), T("pc-trackpad", `ir("pc/trackpad");`), T("pc-mesa", `ir("pc"); await tocar(/^Modo Mesa/);`), T("musica", `ir("musica");`),
   T("lume", `ir("inicio"); await tocar(/^Lume/);`), T("lume-tela", `ir("inicio"); await tocar(/^Lume/); await tocar(/^Ver a tela do PC/);`, { ...D, troca: TRABALHANDO }), T("lume-ajustes", `ir("inicio"); await tocar(/^Lume/); await tocar(/^Ver a tela do PC/); await tocar(/^Ajustes do Lume/);`, { ...D, troca: TRABALHANDO }),
+  T("jogos", `ir("jogos");`), T("jogos-jogando", `ir("jogos");`, { ...D, troca: JOGANDO }), T("jogos-ficha", `ir("jogos"); await tocar(/^Um jogo de nome bem comprido/);`, D), T("jogos-lume", `ir("jogos"); await tocar(/^Xadrez/);`, D), T("jogos-alvo", `ir("jogos"); await tocar(/^Avis/);`, D),
   T("ajustes", `ir("ajustes");`), ...["voce", "ely", "lume", "aparencia", "avisos", "pc", "conexao", "sobre", "perigo"].map((s) => T("ajustes-" + s, `ir("ajustes/${s}");`)),
   T("conheca", `ir("tour");`), T("parear", ``, { semPar: true }), T("primeira-abertura", ``, { guarda: { elysium_onboarding_v1: "" } }),
 ];
@@ -130,19 +147,26 @@ async function rodar() {
       for (const estado of ["vazio", "carregando", "erro", "semPc"]) combos.push({ pele, modo: "escuro", estado, tamanhos: [TAMANHOS[0]] });
     }
     for (const combo of combos) {
-      const telas = TELAS.filter((t) => f.quer("tela", t.id)).map((t) => ({ raiz: "[data-gaveta]", ...t })), tamanhos = combo.tamanhos.filter((t) => f.quer("tam", t.id));
-      if (!telas.length || !tamanhos.length || !f.quer("pele", combo.pele) || !f.quer("modo", combo.modo) || !f.quer("estado", combo.estado)) continue;
-      const jan = await M.abrirJanela({ relogio: pc.RELOGIO + "\n" + COMECO(combo), largura: tamanhos[0].w, altura: tamanhos[0].h }), endereco = `http://localhost:${PORTA}/`;
-      await jan.cdp.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }); await jan.cdp.sendCommand("Emulation.setScrollbarsHidden", { hidden: true });
-      await jan.j.loadURL(endereco);
-      const parte = [combo.parte, f.tela?.join("_").replace(/\*/g, "")].filter(Boolean).join("-");
-      await M.passada({ jan, pasta, combo: { ...combo, parte }, telas, tamanhos, alvoMinimo: 44, paginasEm: "360x780", irPara: async (t) => {
-        pc.trocas.todos = t.troca;
-        await jan.js(`void (sessionStorage.extra = ${JSON.stringify(JSON.stringify({ semPar: t.semPar, guarda: t.guarda }))})`);
-        await jan.j.loadURL(endereco); await jan.js(`new Promise((ok) => { const v = () => (globalThis.ir && document.body.innerText.length > 20 ? ok() : setTimeout(v, 50)); v(); })`); await jan.assentar(500);
-        await jan.js(`(async () => { ${MAOS} ${t.js} })()`); await jan.assentar(500); await jan.js(`(() => { ${MAOS} marcarGaveta(); })()`);
-      } });
-      jan.fechar();
+      const pedidas = TELAS.filter((t) => f.quer("tela", t.id)).map((t) => ({ raiz: "[data-gaveta]", ...t })), tamanhos = combo.tamanhos.filter((t) => f.quer("tam", t.id));
+      if (!pedidas.length || !tamanhos.length || !f.quer("pele", combo.pele) || !f.quer("modo", combo.modo) || !f.quer("estado", combo.estado)) continue;
+      // Cada parte leva perto de um minuto e grava o resultado dela: dá para parar e seguir depois.
+      const LOTE = tamanhos.length > 1 ? 14 : 28;
+      for (let n = 0; n < pedidas.length; n += LOTE) {
+        const telas = pedidas.slice(n, n + LOTE);
+        const jan = await M.abrirJanela({ relogio: pc.RELOGIO + "\n" + COMECO(combo), largura: tamanhos[0].w, altura: tamanhos[0].h }), endereco = `http://localhost:${PORTA}/`;
+        await jan.cdp.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }); await jan.cdp.sendCommand("Emulation.setScrollbarsHidden", { hidden: true });
+        // Nada de internet: só a prévia e o PC de mentira.
+        jan.j.webContents.session.webRequest.onBeforeRequest((q, ok) => ok({ cancel: /^(https?|wss?):/.test(q.url) && !/^\w+:\/\/(localhost|127\.0\.0\.1)[:/]/.test(q.url) }));
+        await jan.j.loadURL(endereco);
+        const parte = [combo.parte, f.tela?.join("_").replace(/\*/g, ""), pedidas.length > LOTE && String(n / LOTE + 1).padStart(2, "0")].filter(Boolean).join("-");
+        await M.passada({ jan, pasta, combo: { ...combo, parte }, telas, tamanhos, alvoMinimo: 44, paginasEm: "360x780", irPara: async (t) => {
+          pc.trocas.todos = { ...JOGOS[combo.estado], ...t.troca };
+          await jan.js(`void (sessionStorage.extra = ${JSON.stringify(JSON.stringify({ semPar: t.semPar, guarda: t.guarda }))})`);
+          await jan.j.loadURL(endereco); await jan.js(`new Promise((ok) => { const v = () => (globalThis.ir && document.body.innerText.length > 20 ? ok() : setTimeout(v, 50)); v(); })`); await jan.assentar(500);
+          await jan.js(`(async () => { ${MAOS} ${t.js} })()`); await jan.assentar(500); await jan.js(`(() => { ${MAOS} marcarGaveta(); })()`);
+        } });
+        jan.fechar();
+      }
     }
   }
   // De que arquivo é cada componente, para o relatório dizer onde mexer.
