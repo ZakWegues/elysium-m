@@ -78,7 +78,11 @@
   "overrides": {
     "expo-quick-actions": {
       "@expo/require-utils": "57.0.6"
-    }
+    },
+    "css-what@6": "^8.1.0",
+    "domutils@3": "^4.1.2",
+    "image-size@1": "^2.0.3",
+    "minimatch@10": "^11.0.8"
   },
   "allowScripts": {
     "@shopify/react-native-skia@2.6.2": true
