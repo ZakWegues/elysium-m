@@ -1,6 +1,8 @@
 # ELYSIUM-M
 
-[English version](README.en.md)
+Português · [English](README.en.md)
+
+> **In English:** ELYSIUM-M is the open-source Android companion of [ELYSIUM](https://github.com/ZakWegues/elysium), a Portuguese-first personal assistant. It works offline for tasks, study and workouts, and controls the PC at home or away. [Read more](README.en.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.en.md)
 
 O [ELYSIUM](https://github.com/ZakWegues/elysium) no Android. Converse com a Ely, organize o dia, treine, estude e controle o PC, em casa ou fora dela.
 
