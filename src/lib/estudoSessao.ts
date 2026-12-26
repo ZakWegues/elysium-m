@@ -1,3 +1,4 @@
+import { errosDeHoje, noCaderno, somarResposta } from './cadernoDeErros';
 import bruto from './conteudoEstudo.json';
 import { paraHoje, responder, type Nota } from './fsrs';
 import { gerarSerie, TIPOS_MAT, type NivelMat, type QuestaoPronta } from './geradorMatematica';
@@ -70,7 +71,7 @@ export function temaDoDia(c: CopiaEstudo, agora = Date.now()): TemaCompleto {
 export type PedidoSessao =
   | { tipo: 'tema'; tema: string }
   | { tipo: 'materia'; materia?: string }
-  | { tipo: 'mini' | 'simulado' | 'erros' }
+  | { tipo: 'erros' | 'rapida' }
   | { tipo: 'leitura'; obra: string }
   | { tipo: 'matematica'; tipos: string[]; nivel: NivelMat; quantidade: number };
 
@@ -80,43 +81,43 @@ function doTema(tema: string, n: number, c: CopiaEstudo, extras: QuestaoPronta[]
   return embaralhar(todas, sorteio).sort((a, b) => (c.vistas[a.id] ?? 0) - (c.vistas[b.id] ?? 0)).slice(0, n);
 }
 
-/** Quantas de cada matéria, proporcional ao peso, com pelo menos uma. */
-export function distribuicao(n: number): Record<string, number> {
-  const total = MATERIAS.reduce((s, m) => s + m.peso, 0);
-  const d: Record<string, number> = Object.fromEntries(MATERIAS.map((m) => [m.id, Math.max(1, Math.floor((n * m.peso) / total))]));
-  let sobra = n - Object.values(d).reduce((a, b) => a + b, 0);
-  const pesadas = MATERIAS.filter((m) => m.peso >= 2);
-  for (let i = 0; sobra > 0; i++, sobra--) d[pesadas[i % pesadas.length]!.id]!++;
-  while (sobra < 0) { const maior = Object.keys(d).reduce((a, b) => (d[b]! > d[a]! ? b : a)); d[maior]!--; sobra++; }
-  return d;
+/** `n` questões destes temas: uma de cada por rodada, até completar. */
+export function espalhar(temas: string[], n: number, c: CopiaEstudo, extras: QuestaoPronta[] = [], sorteio: () => number = Math.random): QuestaoPronta[] {
+  const filas = embaralhar(temas, sorteio).map((t) => doTema(t, n, c, extras, sorteio));
+  const saida: QuestaoPronta[] = [];
+  for (let r = 0; saida.length < n && filas.some((f) => f[r]); r++) for (const f of filas) if (f[r] && saida.length < n) saida.push(f[r]!);
+  return saida;
 }
 
-/** Monta a sessão só com o que está no aparelho. */
-export function montar(p: PedidoSessao, c: CopiaEstudo, extras: QuestaoPronta[] = [], sorteio: () => number = Math.random): QuestaoPronta[] {
-  const espalhar = (temas: string[], n: number): QuestaoPronta[] => {
-    // Uma de cada tema por rodada, até completar.
-    const filas = embaralhar(temas, sorteio).map((t) => doTema(t, n, c, extras, sorteio));
-    const saida: QuestaoPronta[] = [];
-    for (let r = 0; saida.length < n && filas.some((f) => f[r]); r++) for (const f of filas) if (f[r] && saida.length < n) saida.push(f[r]!);
-    return saida;
-  };
+/** Quanto uma questão leva, em segundos: ler tudo com a explicação e pensar. */
+export const segundosDa = (q: QuestaoPronta): number => 45 + (q.e.length + q.a.join('').length + q.x.length) / 16;
+const DEZ_MIN = 600;
+
+/** Monta a sessão só com o que está no aparelho. O simulado tem montagem própria (`simulado.ts`). */
+export function montar(p: PedidoSessao, c: CopiaEstudo, extras: QuestaoPronta[] = [], sorteio: () => number = Math.random, agora = Date.now()): QuestaoPronta[] {
+  const dos = (temas: string[], n: number) => espalhar(temas, n, c, extras, sorteio);
   switch (p.tipo) {
     case 'tema': return embaralhar(completarMat(p.tema, doTema(p.tema, p.tema.startsWith('mat-') ? 5 : 8, c, extras, sorteio), 8, sorteio), sorteio);
     case 'materia': {
-      if (p.materia) return embaralhar(espalhar(TEMAS.filter((t) => t.materia === p.materia).map((t) => t.id), 10), sorteio);
+      if (p.materia) return embaralhar(dos(TEMAS.filter((t) => t.materia === p.materia).map((t) => t.id), 10), sorteio);
       // "Questões" do dia: metade dos temas mais fracos, metade das matérias que mais pesam.
       const fracos = temasFracos(c.temas).slice(0, 4).map((t) => t.id);
-      const a = fracos.length ? espalhar(fracos, 5) : [];
-      const b = espalhar(TEMAS.filter((t) => t.peso === 3 && !fracos.includes(t.id)).map((t) => t.id), 10 - a.length);
+      const a = fracos.length ? dos(fracos, 5) : [];
+      const b = dos(TEMAS.filter((t) => t.peso === 3 && !fracos.includes(t.id)).map((t) => t.id), 10 - a.length);
       return embaralhar([...a, ...b], sorteio);
     }
-    case 'mini':
-    case 'simulado': {
-      // Na ordem da prova: por matéria.
-      const d = distribuicao(p.tipo === 'mini' ? 15 : 45);
-      return MATERIAS.flatMap((m) => espalhar(m.temas.map((t) => t.id), d[m.id] ?? 0));
+    case 'erros': return embaralhar(errosDeHoje(c.erros, agora), sorteio).slice(0, 10).map(({ r: _r, ...q }) => q);
+    case 'rapida': {
+      // Dia corrido: primeiro o que ele errou, depois os temas fracos e o tema do dia, até dar 10 minutos.
+      const fila = [
+        ...montar({ tipo: 'erros' }, c, extras, sorteio, agora).slice(0, 4),
+        ...dos(temasFracos(c.temas).slice(0, 3).map((t) => t.id), 3),
+        ...dos([temaDoDia(c, agora).id], 8), ...dos(TEMAS.filter((t) => t.peso === 3).map((t) => t.id), 8),
+      ];
+      const saida: QuestaoPronta[] = []; let s = 0;
+      for (const q of fila) { if (saida.some((x) => x.id === q.id) || s + segundosDa(q) > DEZ_MIN) continue; saida.push(q); s += segundosDa(q); }
+      return saida;
     }
-    case 'erros': return embaralhar(c.erros, sorteio).slice(0, 10);
     case 'leitura': return (PACOTE.obras.find((o) => o.id === p.obra)?.q ?? []).map((q) => ({ ...q, tema: TEMA_DAS_LEITURAS }));
     case 'matematica': return gerarSerie({ tipos: p.tipos, nivel: p.nivel, quantidade: p.quantidade, semente: Math.floor(sorteio() * 1e9) });
   }
@@ -168,9 +169,10 @@ export function copiaComSessao(c: CopiaEstudo, s: SessaoFeita): CopiaEstudo {
     const t = temas[r.tema] ?? { ok: 0, n: 0, em: 0 };
     temas[r.tema] = { ok: t.ok + (r.acertou ? 1 : 0), n: t.n + 1, em: s.em };
     vistas[r.id] = (vistas[r.id] ?? 0) + 1;
-    if (r.acertou) erros = erros.filter((e) => e.id !== r.id);
-    else if (r.questao && !erros.some((e) => e.id === r.id)) erros.push({ id: r.id, tema: r.tema, ...r.questao });
+    if (erros.some((e) => e.id === r.id)) erros = erros.map((e) => (e.id === r.id ? { ...e, r: somarResposta(e.r, s.em, r.acertou) } : e));
+    else if (!r.acertou && r.questao) erros.push({ id: r.id, tema: r.tema, ...r.questao, r: [[s.em, 0]] });
   }
+  erros = noCaderno(erros);
   const ok = s.respostas.filter((r) => r.acertou).length;
   const tema = s.respostas[0]?.tema;
   const plano = c.dia !== diaDe(s.em) ? c.plano : c.plano.map((b) => ((s.tipo === 'tema' && b.tema === tema) || ((s.tipo === 'mini' || s.tipo === 'simulado') && b.tipo === 'simulado') || (s.tipo === 'erros' && b.tipo === 'erros') ? { ...b, feito: true } : b));
@@ -203,6 +205,36 @@ export function porMateria(temas: Record<string, Placar>): { id: string; nome: s
     return { id: m.id, nome: m.nome, ok: d.reduce((s, x) => s + x.ok, 0), n: d.reduce((s, x) => s + x.n, 0), vistos: d.length, total: m.temas.length };
   });
 }
+
+// ---------- mapa do que falta ----------
+
+/** Firme: 5 respostas ou mais, com 70% de acerto. */
+const firme = (d?: Placar): boolean => !!d && d.n >= 5 && d.ok / d.n >= 0.7;
+export type SituacaoDoTema = 'novo' | 'firmar' | 'firme';
+export interface Passo { tema: TemaCompleto; situacao: SituacaoDoTema; porque: string }
+export interface MapaDaMateria { id: string; nome: string; total: number; firmes: number; faltam: number; temas: Record<SituacaoDoTema, TemaCompleto[]>; passo: Passo }
+
+export function passoDoTema(t: TemaCompleto, c: CopiaEstudo): Passo {
+  const d = c.temas[t.id];
+  if (!d?.n) return { tema: t, situacao: 'novo', porque: 'Você ainda não começou este.' };
+  if (firme(d)) return { tema: t, situacao: 'firme', porque: `Já está firme, com ${pct(d.ok, d.n)}. É só manter.` };
+  return { tema: t, situacao: 'firmar', porque: d.ok / d.n < 0.7 ? `Você acerta ${pct(d.ok, d.n)} aqui.` : `Vai bem. ${5 - d.n === 1 ? 'Falta 1 resposta' : `Faltam ${5 - d.n} respostas`} para firmar.` };
+}
+
+/** O que falta em cada matéria e o próximo passo dela: firmar o pior, começar o próximo ou, com tudo firme, rever o mais antigo. */
+export function mapaDoEstudo(c: CopiaEstudo): MapaDaMateria[] {
+  const acc = (t: TemaCompleto) => { const d = c.temas[t.id]!; return d.ok / d.n; };
+  return MATERIAS.map((m) => {
+    const temas: MapaDaMateria['temas'] = { novo: [], firmar: [], firme: [] };
+    for (const t of m.temas) { const x = temaDe(t.id)!; temas[passoDoTema(x, c).situacao].push(x); }
+    temas.firmar.sort((a, b) => acc(a) - acc(b));
+    const alvo = temas.firmar[0] ?? temas.novo[0] ?? [...temas.firme].sort((a, b) => c.temas[a.id]!.em - c.temas[b.id]!.em)[0]!;
+    return { id: m.id, nome: m.nome, total: m.temas.length, firmes: temas.firme.length, faltam: m.temas.length - temas.firme.length, temas, passo: passoDoTema(alvo, c) };
+  });
+}
+
+/** Fez hoje a sessão de 10 minutos? ("Uma rápida", da Início, é do mesmo tipo, com uma questão só.) */
+export const fezOsDezMinutos = (c: CopiaEstudo, agora = Date.now()): boolean => c.historico.some((h) => h.tipo === 'rapida' && h.n > 1 && diaDe(h.em) === diaDe(agora));
 
 /** Já fez hoje uma sessão deste tipo? (o ✓ dos cartões do Início) */
 export const feitoHoje = (c: CopiaEstudo, tipo: TipoSessaoEstudo, agora = Date.now()): boolean => c.historico.some((h) => h.tipo === tipo && diaDe(h.em) === diaDe(agora));

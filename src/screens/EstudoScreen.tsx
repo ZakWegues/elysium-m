@@ -12,11 +12,13 @@ import type { QuestaoPronta } from '../lib/geradorMatematica';
 import { haptica } from '../lib/haptica';
 import type { Pairing } from '../lib/pairing';
 import { callRpc } from '../lib/rpc';
+import { andando, comecarSimulado, pausar, parado } from '../lib/simulado';
 import { erroDe } from '../lib/textos';
 import { useTheme } from '../theme';
 import { Cartoes } from './estudo/Cartoes';
 import { Desempenho } from './estudo/Desempenho';
-import { Inicio } from './estudo/Inicio';
+import { Erros } from './estudo/Erros';
+import { Inicio, PROVAS } from './estudo/Inicio';
 import { Leituras, TelaDaObra } from './estudo/Leituras';
 import { Matematica } from './estudo/Matematica';
 import { Materias, TelaDaMateria, TelaDoTema } from './estudo/Materias';
@@ -24,6 +26,7 @@ import type { Nav, Rota } from './estudo/nav';
 import { Provas } from './estudo/Provas';
 import { Quiz, Resultado } from './estudo/Quiz';
 import { ComoCorrigem, Correcao, Escrever, Redacao } from './estudo/Redacao';
+import { Intervalo, Simulado } from './estudo/Simulado';
 
 /**
  * Aba Estudo (21/12, Etapa 4): Fuvest, Enem e Provão Paulista. O conteúdo já vem dentro do app, então
@@ -33,7 +36,7 @@ import { ComoCorrigem, Correcao, Escrever, Redacao } from './estudo/Redacao';
  * Aqui fica o esqueleto: a pilha de telas, o voltar, a sessão em andamento e a sincronia. Cada tela
  * mora em `screens/estudo/`.
  */
-const MIN_POR_QUESTAO = 3;
+const idDeSessao = () => `c-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export default function EstudoScreen({ pairing, onPedir, pedido }: {
   pairing: Pairing; onPedir: (texto: string) => void;
@@ -67,7 +70,7 @@ export default function EstudoScreen({ pairing, onPedir, pedido }: {
   const voltar = useCallback(() => { setPilha((p) => (p.length > 1 ? p.slice(0, -1) : p)); subir(); }, [subir]);
 
   /** No meio das questões, voltar pergunta; fora delas, só volta. */
-  const aoVoltar = () => { if (rota.nome === 'quiz' && sessao) setSaindo(true); else voltar(); };
+  const aoVoltar = () => { if (rota.nome === 'quiz' && sessao && !parado(sessao)) setSaindo(true); else voltar(); };
   useEffect(() => {
     if (!ativa) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (pilha.length === 1) return false; aoVoltar(); return true; });
@@ -75,9 +78,7 @@ export default function EstudoScreen({ pairing, onPedir, pedido }: {
   });
 
   const abrirSessao = useCallback((tipo: SessaoAtiva['tipo'], titulo: string, questoes: QuestaoPronta[]) => {
-    const agora = Date.now();
-    const comTempo = tipo === 'mini' || tipo === 'simulado';
-    definirSessao({ id: `c-${agora.toString(36)}${Math.random().toString(36).slice(2, 6)}`, tipo, titulo, prova, questoes, i: 0, resp: {}, inicio: agora, fimEm: comTempo ? agora + questoes.length * MIN_POR_QUESTAO * 60_000 : null });
+    definirSessao({ id: idDeSessao(), tipo, titulo, prova, questoes, i: 0, resp: {}, inicio: Date.now(), fimEm: null });
     ir({ nome: 'quiz' });
   }, [ir, prova]);
 
@@ -99,8 +100,16 @@ export default function EstudoScreen({ pairing, onPedir, pedido }: {
         void haptica.leve();
         const v = estudoAgora();
         const questoes = montar(pedido, v.copia, v.extras);
-        if (!questoes.length) { avisar(pedido.tipo === 'erros' ? 'O caderno de erros está vazio.' : 'Ainda não há questões aqui.'); return; }
+        if (!questoes.length) { avisar('Ainda não há questões aqui.'); return; }
         semPerder(() => abrirSessao(pedido.tipo, titulo, questoes));
+      },
+      simular: (m) => {
+        void haptica.leve();
+        semPerder(() => {
+          const v = estudoAgora();
+          definirSessao(comecarSimulado(m, idDeSessao(), `Simulado ${PROVAS.find((p) => p.id === m.prova)!.rotulo} · ${m.nome}`, v.copia, v.extras));
+          trocarPor({ nome: 'quiz' });
+        });
       },
       maisQuestoes: async (tema: string, titulo: string) => {
         try {
@@ -110,13 +119,14 @@ export default function EstudoScreen({ pairing, onPedir, pedido }: {
           semPerder(() => abrirSessao('tema', titulo, novas));
         } catch (e) { avisar(erroDe('pedir mais questões', errMessage(e))); }
       },
-      terminar: () => {
+      terminar: (em) => {
         const s = estudoAgora().sessao;
         if (!s) return;
+        const feita = corrigir(s, s.resp, em);
+        // Guarda o resultado antes de apagar a sessão: fechar o app bem aqui não perde nada.
+        if (feita.respostas.length) void registrarSessao(pairing, feita);
         definirSessao(null);
-        const feita = corrigir(s, s.resp);
         if (!feita.respostas.length) { voltar(); return; }
-        void registrarSessao(pairing, feita);
         trocarPor({ nome: 'resultado', sessao: s, fim: feita.em });
       },
     };
@@ -129,7 +139,9 @@ export default function EstudoScreen({ pairing, onPedir, pedido }: {
       case 'materia': return <TelaDaMateria nav={nav} id={rota.id} />;
       case 'tema': return <TelaDoTema key={rota.id} nav={nav} id={rota.id} />;
       case 'matematica': return <Matematica nav={nav} />;
-      case 'quiz': return sessao ? <Quiz key={sessao.id} nav={nav} sessao={sessao} aoMudar={subir} aoCorrigir={descer} /> : null;
+      case 'simulado': return <Simulado nav={nav} />;
+      case 'erros': return <Erros nav={nav} />;
+      case 'quiz': return !sessao ? null : parado(sessao) ? <Intervalo nav={nav} sessao={sessao} /> : <Quiz key={sessao.id} nav={nav} sessao={sessao} aoMudar={subir} aoCorrigir={descer} />;
       case 'resultado': return <Resultado nav={nav} sessao={rota.sessao} fim={rota.fim} />;
       case 'cartoes': return <Cartoes nav={nav} />;
       case 'desempenho': return <Desempenho nav={nav} />;
@@ -159,8 +171,8 @@ export default function EstudoScreen({ pairing, onPedir, pedido }: {
         {corpo}
       </ScrollView>
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: folgaDaBarra }}><Snackbar estado={aviso} /></View>
-      <ConfirmDialog visivel={saindo} perigo={false} titulo="Parar por aqui?" texto={sessao?.fimEm ? 'As respostas ficam guardadas, mas o relógio do simulado continua correndo.' : 'As respostas ficam guardadas. Continue quando quiser pelo início do Estudo.'}
-        confirmar="Guardar e sair" cancelar="Continuar respondendo" onConfirmar={voltar} onCancelar={() => setSaindo(false)} />
+      <ConfirmDialog visivel={saindo} perigo={false} titulo="Parar por aqui?" texto={`${sessao && andando(sessao) ? 'O relógio para e as' : 'As'} respostas ficam guardadas. Continue quando quiser pelo início do Estudo.`}
+        confirmar={sessao && andando(sessao) ? 'Pausar e sair' : 'Guardar e sair'} cancelar="Continuar respondendo" onConfirmar={() => { if (sessao) definirSessao(pausar(sessao)); voltar(); }} onCancelar={() => setSaindo(false)} />
       <ConfirmDialog visivel={!!trocar} titulo="Descartar as questões de antes?" texto={`"${sessao?.titulo ?? ''}" está pela metade. Começar outra apaga as respostas dela.`}
         confirmar="Descartar e começar" onConfirmar={() => trocar?.()} onCancelar={() => setTrocar(null)} />
     </View>

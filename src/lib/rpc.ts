@@ -1241,7 +1241,7 @@ export interface EstudoStatus {
   erros: number;
   ultimo: { tipo: TipoSessaoEstudo; prova: ProvaEstudo; ok: number; n: number; em: number } | null;
   historico: { tipo: TipoSessaoEstudo; prova: ProvaEstudo; ok: number; n: number; em: number }[];
-  redacoes: { em: number; prova: ProvaEstudo; nota: number; max: number; resumo: string }[];
+  redacoes: import('./redacaoNota').RedacaoCorrigida[];
   leituras: { ano: string; fontes: string[]; lista: { id: string; titulo: string; autor: string; lida: boolean }[] } | null;
   cartoesVencidos: number;
 }
@@ -1251,7 +1251,8 @@ export interface CopiaEstudo {
   plano: BlocoEstudo[];
   temas: Record<string, { ok: number; n: number; em: number }>;
   vistas: Record<string, number>;
-  erros: { id: string; tema: string; e: string; a: string[]; c: number; x: string }[];
+  /** `r` (PC 2.119+): as respostas de cada uma, para ela só sair com acerto em dias diferentes. */
+  erros: { id: string; tema: string; e: string; a: string[]; c: number; x: string; r?: import('./cadernoDeErros').RespostaNoCaderno[] }[];
   cartoes: ({ id: string; frente: string; verso: string } & import('./fsrs').CartaoRever)[];
   historico: EstudoStatus['historico'];
   redacoes: EstudoStatus['redacoes'];
@@ -1259,7 +1260,8 @@ export interface CopiaEstudo {
   datas: { prova: string; fase: string; data: string; previsao?: boolean }[];
   outras: Record<string, string>;
 }
-export interface CorrecaoRedacao { nota: number; max: number; criterios: { nome: string; nota: number; max: number; comentario: string }[]; melhorar: string[]; resumo: string }
+/** `id`, `em` e `trechos` faltam no PC antigo. */
+export type CorrecaoRedacao = Omit<import('./redacaoNota').Correcao, 'trechos'> & { trechos?: import('./redacaoNota').TrechoAMelhorar[]; id?: string; em?: number }
 
 export async function callRpc<M extends RpcMethod>(
   pairing: Pairing,

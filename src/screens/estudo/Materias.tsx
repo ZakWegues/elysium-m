@@ -6,7 +6,7 @@ import { Button, Card, EmptyState, ListGroup, ListRow, ProgressBar, SectionHeade
 import { abrirLinkSeguro } from '../../lib/abrirLink';
 import { errMessage } from '../../lib/errors';
 import { guardarOutraExplicacao, useEstudo } from '../../lib/estudoLocal';
-import { MATERIAS, PACOTE, pct, porMateria, temaDe } from '../../lib/estudoSessao';
+import { mapaDoEstudo, PACOTE, passoDoTema, pct, temaDe, temaDoDia, type Passo, type SituacaoDoTema } from '../../lib/estudoSessao';
 import { callRpc } from '../../lib/rpc';
 import { erroDe } from '../../lib/textos';
 import { useTheme } from '../../theme';
@@ -15,47 +15,71 @@ import { Texto } from './Texto';
 
 const ICONE: Record<string, NomeDeIcone> = { port: 'type', lit: 'feather', hist: 'archive', geo: 'globe', filo: 'users', mat: 'percent', fis: 'zap', qui: 'droplet', bio: 'heart', ing: 'message-square' };
 
+/** O próximo passo num botão: tema novo abre o resumo, tema começado vai direto às questões. */
+function ProximoPasso({ nav, passo: p, comMateria }: { nav: Nav; passo: Passo; comMateria?: boolean }) {
+  const { tema: t } = p;
+  return (
+    <Card style={{ gap: 14 }}>
+      <View style={{ gap: 2 }}>
+        <Text variant="overline">Próximo passo{comMateria ? ` · ${t.nomeMateria}` : ''}</Text>
+        <Text variant="subheading">{t.nome}</Text>
+        <Text variant="caption">{p.porque}</Text>
+      </View>
+      {p.situacao === 'novo' ? <Button size="g" largo title="Começar este tema" onPress={() => nav.ir({ nome: 'tema', id: t.id })} />
+        : <Button size="g" largo title="Treinar 8 questões" onPress={() => nav.comecar({ tipo: 'tema', tema: t.id }, t.nome)} />}
+    </Card>
+  );
+}
+
 export function Materias({ nav }: { nav: Nav }) {
   const { palette } = useTheme();
   const { copia } = useEstudo();
   return (
     <>
-      <Text variant="heading" accessibilityRole="header">Matérias</Text>
+      <Text variant="heading" accessibilityRole="header">O que falta</Text>
+      <ProximoPasso nav={nav} passo={passoDoTema(temaDoDia(copia), copia)} comMateria />
       <ListGroup>
-        {porMateria(copia.temas).map((m, i) => (
-          <Toque key={m.id} escala={0.985} onPress={() => nav.ir({ nome: 'materia', id: m.id })} accessibilityRole="button" accessibilityLabel={`${m.nome}: ${m.vistos} de ${m.total} temas`}
+        {mapaDoEstudo(copia).map((m, i) => (
+          <Toque key={m.id} escala={0.985} onPress={() => nav.ir({ nome: 'materia', id: m.id })} accessibilityRole="button" accessibilityLabel={`${m.nome}: ${m.faltam ? `faltam ${m.faltam} de ${m.total} temas` : 'tudo firme'}`}
             style={{ paddingVertical: 12, gap: 8, borderTopWidth: i ? 1 : 0, borderTopColor: palette.divisor }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Icone name={ICONE[m.id] ?? 'book'} size={18} color={palette.textMuted} />
               <Text variant="body" style={{ flex: 1 }}>{m.nome}</Text>
-              <Text variant="caption" style={{ fontVariant: ['tabular-nums'] }}>{m.n ? `${pct(m.ok, m.n)} · ` : ''}{m.vistos}/{m.total}</Text>
+              <Text variant="caption" style={{ fontVariant: ['tabular-nums'] }}>{m.faltam ? `${m.faltam === 1 ? 'falta' : 'faltam'} ${m.faltam} de ${m.total}` : 'tudo firme'}</Text>
               <Icone name="chevron-right" size={18} color={palette.textFaint} />
             </View>
-            <ProgressBar area="estudo" altura={4} valor={m.vistos / m.total} />
+            <ProgressBar area="estudo" altura={4} valor={m.firmes / m.total} />
           </Toque>
         ))}
       </ListGroup>
-      <Text variant="micro">A barra mostra quantos temas você já treinou.</Text>
+      <Text variant="micro">Um tema fica firme com 5 respostas ou mais e 70% de acerto.</Text>
     </>
   );
 }
 
 export function TelaDaMateria({ nav, id }: { nav: Nav; id: string }) {
   const { copia } = useEstudo();
-  const m = MATERIAS.find((x) => x.id === id)!;
+  const m = mapaDoEstudo(copia).find((x) => x.id === id)!;
   return (
     <>
-      <Text variant="heading" accessibilityRole="header">{m.nome}</Text>
-      <Button size="g" largo title="10 questões da matéria" onPress={() => nav.comecar({ tipo: 'materia', materia: id }, m.nome)} />
-      <View style={{ gap: 10 }}>
-        <SectionHeader titulo="Temas" />
-        <ListGroup>
-          {m.temas.map((t, i) => { const d = copia.temas[t.id]; return <ListRow key={t.id} divisor={i > 0} titulo={t.nome} valor={d?.n ? pct(d.ok, d.n) : 'novo'} acessorio="seta" onPress={() => nav.ir({ nome: 'tema', id: t.id })} />; })}
-        </ListGroup>
+      <View style={{ gap: 2 }}>
+        <Text variant="heading" accessibilityRole="header">{m.nome}</Text>
+        <Text variant="caption">{m.faltam ? `${m.faltam === 1 ? 'Falta 1 tema' : `Faltam ${m.faltam} temas`} de ${m.total}` : 'Tudo firme'}</Text>
       </View>
+      <ProximoPasso nav={nav} passo={m.passo} />
+      {GRUPOS_DO_MAPA.map(([s, nome]) => m.temas[s].length > 0 && (
+        <View key={s} style={{ gap: 10 }}>
+          <SectionHeader titulo={`${nome} (${m.temas[s].length})`} />
+          <ListGroup>
+            {m.temas[s].map((t, i) => { const d = copia.temas[t.id]; return <ListRow key={t.id} divisor={i > 0} titulo={t.nome} valor={d?.n ? pct(d.ok, d.n) : undefined} acessorio="seta" onPress={() => nav.ir({ nome: 'tema', id: t.id })} />; })}
+          </ListGroup>
+        </View>
+      ))}
+      <Button largo variant="secondary" title="10 questões misturadas da matéria" onPress={() => nav.comecar({ tipo: 'materia', materia: id }, m.nome)} />
     </>
   );
 }
+const GRUPOS_DO_MAPA: [SituacaoDoTema, string][] = [['firmar', 'Falta firmar'], ['novo', 'Falta começar'], ['firme', 'Firmes']];
 
 const ABAS = [{ id: 'resumo', rotulo: 'Resumo' }, { id: 'videos', rotulo: 'Vídeos' }, { id: 'questoes', rotulo: 'Questões' }] as const;
 

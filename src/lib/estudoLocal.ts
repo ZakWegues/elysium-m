@@ -3,10 +3,12 @@ import { useSyncExternalStore } from 'react';
 import type { Pairing } from './pairing';
 import { guardarJson, lerJson } from './guardar';
 import { chavePorPc } from './pcAtivo';
-import { callRpc, RpcHttpError, type CopiaEstudo, type ProvaEstudo, type TipoSessaoEstudo } from './rpc';
+import { callRpc, RpcHttpError, type CopiaEstudo, type CorrecaoRedacao, type ProvaEstudo } from './rpc';
 import type { QuestaoPronta } from './geradorMatematica';
 import { COPIA_VAZIA, copiaComCartao, copiaComSessao, diaDe, type SessaoFeita } from './estudoSessao';
 import type { Nota } from './fsrs';
+import { correcaoValida, jsonDaResposta, pedidoDeCorrecao, type ProvaDeRedacao, type RedacaoCorrigida } from './redacaoNota';
+import type { SessaoAtiva } from './simulado';
 
 /**
  * 21/12 (Etapa 4) — o Estudo do celular funciona sem o PC, no mesmo desenho da Academia:
@@ -18,13 +20,8 @@ import type { Nota } from './fsrs';
  *   somar duas vezes.
  */
 
-export interface SessaoAtiva {
-  id: string; tipo: TipoSessaoEstudo; titulo: string; prova: ProvaEstudo; questoes: QuestaoPronta[];
-  i: number; resp: Record<string, number | null>; inicio: number;
-  /** Só no simulado: a hora em que o tempo acaba. Sem ele, corrige na hora. */
-  fimEm: number | null;
-}
-type MetodoEstudo = 'estudo.registrar' | 'estudo.marcarLeitura' | 'cartoes.responder';
+export type { SessaoAtiva } from './simulado';
+type MetodoEstudo = 'estudo.registrar' | 'estudo.marcarLeitura' | 'cartoes.responder' | 'estudo.redacao';
 export type OpEstudo = { id: string; metodo: MetodoEstudo; params: Record<string, unknown>; em: number };
 
 let copia: CopiaEstudo = COPIA_VAZIA;
@@ -50,7 +47,8 @@ export async function carregarEstudo(): Promise<void> {
   const [c, s, e, r, p, f] = await Promise.all([ler('copia', COPIA_VAZIA), ler<SessaoAtiva | null>('sessao', null), ler<QuestaoPronta[]>('extras', []), ler<Record<string, string>>('rascunhos', {}), ler<ProvaEstudo>('prova', 'fuvest'), ler<OpEstudo[]>('fila', [])]);
   if (k('copia') !== chave) return; // trocou de PC no meio
   chaveCarregada = chave;
-  copia = { ...COPIA_VAZIA, ...c }; sessao = s; extras = e; rascunhos = r; prova = p; fila = f;
+  // O app fechou entre guardar o resultado e apagar a sessão: ela já foi, não corrige de novo.
+  copia = { ...COPIA_VAZIA, ...c }; sessao = s && f.some((o) => o.metodo === 'estudo.registrar' && o.params.id === s.id) ? null : s; extras = e; rascunhos = r; prova = p; fila = f;
   avisar();
 }
 
@@ -84,7 +82,7 @@ export function sincronizarEstudo(pairing: Pairing): Promise<boolean> {
     await carregarEstudo();
     while (fila.length) {
       const op = fila[0]!;
-      try { await callRpc(pairing, op.metodo, op.params, { timeoutMs: 20000 }); } catch (e) {
+      try { await callRpc(pairing, op.metodo, op.params, { timeoutMs: op.metodo === 'estudo.redacao' ? 150000 : 20000 }); } catch (e) {
         if (!recusado(e, op.metodo)) { semPc = true; avisar(); return false; }
       }
       fila = fila.filter((o) => o.id !== op.id);
@@ -102,8 +100,11 @@ export function sincronizarEstudo(pairing: Pairing): Promise<boolean> {
   return rodando;
 }
 
+const novoId = (p: string) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 async function enfileirar(pairing: Pairing, metodo: MetodoEstudo, params: Record<string, unknown>): Promise<void> {
-  const id = `op-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const id = novoId('op');
+  // O PC lembra do `op`: se a resposta dele se perdeu no caminho, mandar de novo não responde o cartão duas vezes.
+  if (metodo === 'cartoes.responder') params = { ...params, op: id };
   fila = [...fila, { id, metodo, params, em: Date.now() }];
   gravar('fila', fila); gravar('copia', copia);
   avisar();
@@ -112,6 +113,7 @@ async function enfileirar(pairing: Pairing, metodo: MetodoEstudo, params: Record
 
 /** Terminou: soma aqui na hora e manda para o PC. */
 export async function registrarSessao(pairing: Pairing, s: SessaoFeita): Promise<void> {
+  if (fila.some((o) => o.metodo === 'estudo.registrar' && o.params.id === s.id)) return;
   copia = copiaComSessao(copia, s);
   await enfileirar(pairing, 'estudo.registrar', { ...s });
 }
@@ -124,6 +126,32 @@ export async function responderCartao(pairing: Pairing, id: string, nota: Nota):
 export async function marcarLeitura(pairing: Pairing, id: string, lida: boolean): Promise<void> {
   copia = { ...copia, lidas: lida ? [...copia.lidas.filter((x) => x !== id), id] : copia.lidas.filter((x) => x !== id) };
   await enfileirar(pairing, 'estudo.marcarLeitura', { id, lida });
+}
+
+/**
+ * 26/12 — a nota da redação. Quem corrige é o PC; sem ele ao alcance, o celular pede direto à IA (só o
+ * texto, sem foto) e a nota sobe depois. O `id` evita guardar a mesma redação duas vezes.
+ */
+export async function corrigirRedacao(pairing: Pairing, p: { prova: ProvaDeRedacao; texto?: string; tema?: string; imagem?: { mime: string; base64: string } }): Promise<CorrecaoRedacao> {
+  const id = novoId('red');
+  try {
+    const c = await callRpc(pairing, 'estudo.redacao', { ...p, id }, { timeoutMs: 150000 });
+    void sincronizarEstudo(pairing);
+    return c;
+  } catch (e) {
+    // O PC respondeu que não deu: o motivo é dele. Só assume quando não houve resposta.
+    if (e instanceof RpcHttpError || p.imagem || !p.texto) throw e;
+    const { fraseDoErro, gerarSozinha, temChaves } = await import('./elySozinha');
+    if (!(await temChaves())) throw e;
+    const bruto = await gerarSozinha(`${pedidoDeCorrecao(p.prova)}\n\n${p.tema ? `Tema proposto: ${p.tema}\n\n` : ''}Redação:\n${p.texto}`, undefined, 3000).catch((x) => { throw new Error(fraseDoErro(x)); });
+    const c = correcaoValida(jsonDaResposta(bruto), p.prova, p.texto);
+    if (!c) throw new Error('não consegui ler a correção; tente de novo');
+    const em = Date.now();
+    const feita: RedacaoCorrigida = { ...c, id, em, prova: p.prova, ...(p.tema ? { tema: p.tema } : {}) };
+    copia = { ...copia, redacoes: [...copia.redacoes, feita] };
+    void enfileirar(pairing, 'estudo.redacao', { ...p, id, em, pronta: c });
+    return { ...c, id, em };
+  }
 }
 
 /** Só para testes. */

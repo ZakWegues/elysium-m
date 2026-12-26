@@ -6,6 +6,7 @@ import { Button, Card, ConfirmDialog, IconButton, ListGroup, ProgressBar, Sectio
 import { definirSessao, type SessaoAtiva } from '../../lib/estudoLocal';
 import { corrigir, MATERIAS, pct, temaDe } from '../../lib/estudoSessao';
 import { haptica } from '../../lib/haptica';
+import { blocoAtual, blocosDe, fecharBloco, pausar, relogio, restaMs, usadoMs, venceuEm } from '../../lib/simulado';
 import { useTheme } from '../../theme';
 import { raioDe } from '../../theme/tokens';
 import type { Nav } from './nav';
@@ -13,8 +14,8 @@ import type { Nav } from './nav';
 const LETRAS = 'ABCDE';
 
 /**
- * As questões. Treino: escolhe, responde, vê a explicação na hora. Simulado: um relógio só para a prova
- * inteira, dá para pular e voltar, e a correção vem no fim, como no dia.
+ * As questões. Treino: escolhe, responde, vê a explicação na hora. Simulado: um relógio por bloco, dá
+ * para pular, voltar e pausar, e a correção vem no fim, como no dia.
  */
 export function Quiz({ nav, sessao: s, aoMudar, aoCorrigir }: { nav: Nav; sessao: SessaoAtiva; aoMudar: () => void; aoCorrigir: () => void }) {
   const { palette } = useTheme();
@@ -27,13 +28,21 @@ export function Quiz({ nav, sessao: s, aoMudar, aoCorrigir }: { nav: Nav; sessao
   useEffect(() => { setSel(s.resp[q.id] ?? null); }, [q.id]);
   useEffect(() => { if (s.fimEm === null) return; const t = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(t); }, [s.fimEm]);
 
-  const emBranco = s.questoes.filter((x) => s.resp[x.id] == null).length;
+  const bloco = blocoAtual(s), blocos = blocosDe(s), fim = bloco.de + bloco.n;
+  const emBranco = s.questoes.slice(bloco.de, fim).filter((x) => s.resp[x.id] == null).length;
   /** No simulado, o que ficou em branco conta como erro. */
-  const fechar = () => { if (!corrige) definirSessao({ ...s, resp: Object.fromEntries(s.questoes.map((x) => [x.id, s.resp[x.id] ?? null])) }); nav.terminar(); };
-  const resta = s.fimEm === null ? 0 : Math.max(0, Math.ceil((s.fimEm - agora) / 1000));
-  useEffect(() => { if (s.fimEm !== null && resta === 0) { nav.avisar('O tempo acabou.'); fechar(); } }, [resta === 0]);
+  const fechar = (em = Date.now()) => {
+    if (corrige) { nav.terminar(); return; }
+    const r = fecharBloco(s, em);
+    definirSessao(r.sessao);
+    if (r.acabou) nav.terminar(em); else aoMudar();
+  };
+  const resta = corrige ? 0 : Math.ceil(restaMs(s, agora) / 1000);
+  // Se o app ficou fechado, vale a hora em que o tempo acabou, não a de agora.
+  const venceu = venceuEm(s, agora);
+  useEffect(() => { if (venceu !== null) { nav.avisar(blocos.length > 1 ? `O tempo de ${bloco.nome} acabou.` : 'O tempo acabou.'); fechar(venceu); } }, [venceu]);
 
-  const ultima = s.i + 1 >= s.questoes.length;
+  const ultima = s.i + 1 >= fim;
   const mover = (i: number) => { definirSessao({ ...s, i }); aoMudar(); };
   const marcar = (j: number) => {
     if (corrige) { void haptica.tique(); setSel(j); return; }
@@ -46,10 +55,11 @@ export function Quiz({ nav, sessao: s, aoMudar, aoCorrigir }: { nav: Nav; sessao
     <>
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text variant="caption" style={{ flex: 1 }} numberOfLines={1}>{temaDe(q.tema)?.nomeMateria} · {s.i + 1} de {s.questoes.length}</Text>
-          {!corrige && <Text variant="numero" color={resta <= 300 ? palette.error : palette.text} style={{ fontSize: 17 }} accessibilityLabel={`Faltam ${Math.ceil(resta / 60)} minutos`}>{resta >= 3600 ? `${Math.floor(resta / 3600)}:` : ''}{String(Math.floor((resta % 3600) / 60)).padStart(2, '0')}:{String(resta % 60).padStart(2, '0')}</Text>}
+          <Text variant="caption" style={{ flex: 1 }} numberOfLines={1}>{temaDe(q.tema)?.nomeMateria} · {s.i - bloco.de + 1} de {bloco.n}</Text>
+          {!corrige && <Text variant="numero" color={resta <= 300 ? palette.error : palette.text} style={{ fontSize: 17 }} accessibilityLabel={`Faltam ${Math.ceil(resta / 60)} minutos`}>{relogio(resta * 1000)}</Text>}
+          {!corrige && <IconButton icone="pause" rotulo="Pausar o relógio" onPress={() => { definirSessao(pausar(s)); aoMudar(); }} />}
         </View>
-        <ProgressBar area="estudo" valor={(s.i + (mostrou ? 1 : 0)) / s.questoes.length} rotulo="Progresso" />
+        <ProgressBar area="estudo" valor={(s.i - bloco.de + (mostrou ? 1 : 0)) / bloco.n} rotulo="Progresso" />
       </View>
 
       <Markdown texto={q.e} cor={palette.text} />
@@ -83,12 +93,12 @@ export function Quiz({ nav, sessao: s, aoMudar, aoCorrigir }: { nav: Nav; sessao
           : <Button size="g" largo title="Responder" disabled={sel === null} onPress={() => { void (sel === q.c ? haptica.sucesso() : haptica.erro()); definirSessao({ ...s, resp: { ...s.resp, [q.id]: sel } }); aoCorrigir(); }} />
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <IconButton icone="chevron-left" rotulo="Questão anterior" fundo desligado={s.i === 0} onPress={() => mover(s.i - 1)} />
+          <IconButton icone="chevron-left" rotulo="Questão anterior" fundo desligado={s.i === bloco.de} onPress={() => mover(s.i - 1)} />
           <View style={{ flex: 1 }}><Button size="g" largo title={ultima ? 'Entregar' : respondida ? 'Próxima' : 'Pular'} variant={ultima || respondida ? 'primary' : 'secondary'} onPress={() => (ultima ? setEntregar(true) : mover(s.i + 1))} /></View>
           {!ultima && <Button title="Entregar" variant="ghost" size="p" onPress={() => setEntregar(true)} />}
         </View>
       )}
-      <ConfirmDialog visivel={entregar} perigo={false} titulo="Entregar o simulado?" confirmar="Entregar" cancelar="Continuar respondendo" onCancelar={() => setEntregar(false)} onConfirmar={fechar}
+      <ConfirmDialog visivel={entregar} perigo={false} titulo={blocos.length > 1 ? `Entregar ${bloco.nome}?` : 'Entregar o simulado?'} confirmar="Entregar" cancelar="Continuar respondendo" onCancelar={() => setEntregar(false)} onConfirmar={() => fechar()}
         texto={emBranco ? `${emBranco === 1 ? 'Falta 1 questão' : `Faltam ${emBranco} questões`}. Em branco conta como erro.` : 'Você respondeu todas.'} />
     </>
   );
@@ -99,7 +109,7 @@ export function Resultado({ nav, sessao: s, fim }: { nav: Nav; sessao: SessaoAti
   const { palette } = useTheme();
   const feita = corrigir(s, s.resp, fim);
   const n = feita.respostas.length; const ok = feita.respostas.filter((r) => r.acertou).length;
-  const min = Math.max(1, Math.round((Math.min(fim, s.fimEm ?? fim) - s.inicio) / 60_000));
+  const min = Math.max(1, Math.round((s.fimEm === null ? fim - s.inicio : usadoMs(s, fim)) / 60_000));
   const erradas = s.questoes.filter((q) => q.id in s.resp && s.resp[q.id] !== q.c);
   const mats = MATERIAS.map((m) => { const r = feita.respostas.filter((x) => temaDe(x.tema)?.materia === m.id); return { nome: m.nome, n: r.length, ok: r.filter((x) => x.acertou).length }; }).filter((m) => m.n);
   const tema = s.tipo === 'tema' ? temaDe(s.questoes[0]!.tema) : undefined;
