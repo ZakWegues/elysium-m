@@ -3,7 +3,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput,
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Icone } from '../Icone';
 import { comAlfa, useTheme } from '../../theme';
-import { Text } from '../ui';
+import { EmptyState, Text } from '../ui';
 import { haptica } from '../../lib/haptica';
 import { callRpc } from '../../lib/rpc';
 import type { Pairing } from '../../lib/pairing';
@@ -48,9 +48,10 @@ export function GradeAtalhos({ pairing, som, midia, pc, aoUsar, pedirNovo, aoAbr
   const [caixa, setCaixa] = useState({ w: 0, h: 0 });
   const [pagina, setPagina] = useState(0);
 
-  useEffect(() => {
-    callRpc(pairing, 'mesa.atalhos', {}, { timeoutMs: 8000 }).then((r) => setLista(r.atalhos)).catch(() => { if (!ultimaLista) setLista([]); });
-  }, [pairing]);
+  // Sem resposta a lista fica por ler, nunca vazia: um atalho novo por cima de uma lista vazia apagaria os do PC.
+  const [falhou, setFalhou] = useState(false);
+  const ler = () => { setFalhou(false); callRpc(pairing, 'mesa.atalhos', {}, { timeoutMs: 8000 }).then((r) => setLista(r.atalhos)).catch(() => setFalhou(true)); };
+  useEffect(ler, [pairing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (pedirNovo > 0 && lista && lista.length < 24) setEditando('novo'); }, [pedirNovo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function salvar(nova: Atalho[]) {
@@ -90,7 +91,9 @@ export function GradeAtalhos({ pairing, som, midia, pc, aoUsar, pedirNovo, aoAbr
 
   return (
     <View style={{ flex: 1 }} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setCaixa((c) => (c.w === w && c.h === h ? c : { w, h })); }}>
-      {lista === null ? <ActivityIndicator color={palette.primary} style={{ marginTop: 24 }} /> : null}
+      {lista !== null ? null : falhou
+        ? <EmptyState icone="wifi-off" texto="O PC não respondeu." acao={{ rotulo: 'Tentar de novo', onPress: ler }} />
+        : <ActivityIndicator color={palette.primary} style={{ marginTop: 24 }} />}
       {lado > 0 && lista ? (
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEnabled={paginas > 1}
           onMomentumScrollEnd={(e) => setPagina(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, caixa.w)))}>
