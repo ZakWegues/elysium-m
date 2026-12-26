@@ -12,7 +12,7 @@ import { VidroSwitch } from './VidroSwitch';
  * título, detalhe embaixo, valor à direita e o acessório (seta, switch, check ou nada).
  * `perigo` pinta de vermelho (zona de perigo). `divisor` põe a linha fina em cima.
  */
-export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenhum', ligado, onPress, onToggle, perigo, divisor, esquerda, direita, linhas = 1 }: {
+export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenhum', ligado, onPress, onToggle, perigo, divisor, esquerda, direita, linhas = 2 }: {
   icone?: NomeDeIcone;
   area?: Area;
   titulo: string;
@@ -26,7 +26,7 @@ export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenh
   divisor?: boolean;
   esquerda?: ReactNode;
   direita?: ReactNode;
-  /** Quantas linhas o título pode ter (2 para título de vídeo ou de obra). */
+  /** Quantas linhas o título pode ter. */
   linhas?: number;
 }) {
   const { palette } = useTheme();
@@ -34,11 +34,12 @@ export function ListRow({ icone, area, titulo, detalhe, valor, acessorio = 'nenh
     <>
       {esquerda}
       {icone && !esquerda && <Ladrilho name={icone} area={area} perigo={perigo} />}
-      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+      {/* Sem detalhe, quem encolhe primeiro é o valor: o título é o que diz para onde a linha leva. */}
+      <View style={[{ minWidth: 0, gap: 1 }, detalhe || !valor ? { flex: 1 } : { flexGrow: 1, flexShrink: 1 }]}>
         <Text variant="body" color={perigo ? palette.error : palette.text} numberOfLines={linhas}>{titulo}</Text>
         {detalhe ? <Text variant="caption" numberOfLines={2}>{detalhe}</Text> : null}
       </View>
-      {valor ? <Text variant="caption" numberOfLines={1} style={{ maxWidth: '45%', textAlign: 'right' }}>{valor}</Text> : null}
+      {valor ? <Text variant="caption" numberOfLines={1} style={[{ textAlign: 'right' }, detalhe ? { maxWidth: '45%' } : { flexShrink: 100, minWidth: 48 }]}>{valor}</Text> : null}
       {direita}
       {acessorio === 'seta' && <Icone name="chevron-right" size={18} color={palette.textFaint} />}
       {acessorio === 'check' && ligado && <Icone name="check" size={19} color={palette.primary} />}

@@ -99,7 +99,7 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
   const resumo: Record<SecaoAjustes, string> = {
     voce: resumoDaMemoria(nFatos),
     ely: [resumoDaEly(ajustesPc, estilo), modo ? `modo ${modo.nome}` : null].filter(Boolean).join(' · '),
-    aparencia: cor.rotulo.startsWith(ROTULO_FAMILIA[familiaResolvida]) ? cor.rotulo : `${ROTULO_FAMILIA[familiaResolvida]} · ${cor.rotulo}`,
+    aparencia: cor.rotulo.startsWith(ROTULO_FAMILIA[familiaResolvida]) ? cor.rotulo.replace(' — ', ' · ') : `${ROTULO_FAMILIA[familiaResolvida]} · ${cor.rotulo}`,
     avisos: resumoDosAvisos(avisos, modoDaIlha() !== 'desligado'),
     lume: lume.ligado || (TEM_LUME_FORA && fora.ligada) ? 'Mexe no PC para você' : 'Botão desligado',
     pc: resumoDoPc(ajustesPc),
@@ -280,7 +280,7 @@ function CerebroHermes({ pairing }: { pairing: Pairing }) {
   const [mexendo, setMexendo] = useState(false);
   useEffect(() => { callRpc(pairing, 'hermes.status').then(setH).catch(() => setH(null)); }, [pairing]);
   if (!h) return null;
-  const rotulo = { pronto: 'No ar', subindo: 'Subindo…', 'sem-hermes': 'Não instalado no PC', erro: 'Fora do ar — a reserva responde', desligado: 'Desligado' }[h.estado];
+  const rotulo = { pronto: 'No ar', subindo: 'Subindo…', 'sem-hermes': 'Não instalado no PC', erro: 'Fora do ar, a reserva responde', desligado: 'Desligado' }[h.estado];
   async function alternar(ligar: boolean) {
     if (mexendo) return;
     setMexendo(true);
@@ -290,7 +290,7 @@ function CerebroHermes({ pairing }: { pairing: Pairing }) {
   }
   return (
     <ListGroup>
-      <ListRow icone="cpu" area="pc" titulo="Cérebro Hermes" detalhe={`${h.ligado ? rotulo : 'Desligado — Groq e modelo local'}${h.ligado && h.modelo ? ` · ${h.modelo.split('/').pop()}` : ''}`}
+      <ListRow icone="cpu" area="pc" titulo="Cérebro Hermes" detalhe={`${h.ligado ? rotulo : 'Desligado: Groq e modelo local'}${h.ligado && h.modelo ? ` · ${h.modelo.split('/').pop()}` : ''}`}
         acessorio="switch" ligado={h.ligado} onToggle={alternar} />
     </ListGroup>
   );
@@ -579,7 +579,7 @@ const CATEGORY_LABEL: Record<PushCategory, { rotulo: string; icone: NomeDeIcone 
   reminder: { rotulo: 'Lembretes', icone: 'clock' },
   anomaly: { rotulo: 'Saúde do PC', icone: 'activity' },
   mailbox: { rotulo: 'Caixa de recados', icone: 'inbox' },
-  pc: { rotulo: 'PC desligou ou o ELYSIUM fechou', icone: 'power' },
+  pc: { rotulo: 'PC desligou', icone: 'power' },
 };
 
 function PushSection({ pairing }: { pairing: Pairing }) {
@@ -674,7 +674,7 @@ function SecaoSobre({ pairing, toast }: { pairing: Pairing; toast: EstadoDesfaze
   const [pc, setPc] = useState<string>('…');
   useEffect(() => {
     callRpc(pairing, 'pairing.endpoints', {}, { timeoutMs: 5000 })
-      .then((r) => setPc(`${r.hostname ?? 'PC'} · ${r.endpoints.length} endereço(s)${r.hasTunnel ? ' · túnel' : ''}`))
+      .then((r) => setPc(`${r.hostname ?? 'PC'} · ${r.endpoints.length} ${r.endpoints.length === 1 ? 'endereço' : 'endereços'}${r.hasTunnel ? ' · túnel' : ''}`))
       .catch(() => setPc('fora de alcance'));
   }, [pairing]);
   const linhas: [string, string][] = [
