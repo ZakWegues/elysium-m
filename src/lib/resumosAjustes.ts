@@ -50,7 +50,7 @@ export function resumoDoPareamento(online: boolean | null, pelaPonte: boolean, n
   const extra = nPcs > 1 ? ` · ${nPcs} PCs` : '';
   if (online === null) return `Procurando o PC…${extra}`;
   if (!online) return `PC fora do ar${extra}`;
-  return `${pelaPonte ? 'Conectado pela ponte' : 'Conectado em casa'}${extra}`;
+  return `${pelaPonte ? 'Pela ponte' : 'Em casa'}${extra}`;
 }
 
 export function resumoDaMemoria(n: number | null): string {
