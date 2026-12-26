@@ -4,7 +4,8 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Icone } from '../Icone';
-import { useTheme } from '../../theme';
+import { comAlfa, useTheme } from '../../theme';
+import { semVidro } from '../../theme/palettes';
 import { useAbaAtiva } from '../AbaViva';
 import { GlassCircle } from './GlassSurface';
 
@@ -85,12 +86,13 @@ export function TopoFlutuante({ lume }: { lume?: ReactNode }) {
   const abrirAjustes = useContext(AjustesContext);
   const t = useSyncExternalStore(assinar, () => atual);
   if (!t) return null;
-  const { left, center, right, semAjustes } = t.topo;
+  const { left, center, right, semAjustes } = t.topo, liso = semVidro(palette.familia);
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      {/* Só um véu sob o relógio do sistema, para o conteúdo que rola não brigar com ele. */}
-      <LinearGradient pointerEvents="none" colors={[palette.background, 'transparent']}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 12, opacity: 0.85 }} />
+      {/* Só um véu, para o conteúdo que rola não brigar com o relógio do sistema. No fundo liso ele
+          desce, sem borda, até o pé dos botões: o título que passa por baixo se apaga em vez de embolar. */}
+      <LinearGradient pointerEvents="none" colors={liso ? [palette.background, comAlfa(palette.background, 0.9), comAlfa(palette.background, 0)] : [palette.background, 'transparent']}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + (liso ? 60 : 12), opacity: liso ? 1 : 0.85 }} />
       <Animated.View key={t.id} entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)}
         pointerEvents="box-none" style={[styles.linha, { top: insets.top + 8 }]}>
         <View pointerEvents="box-none" style={[styles.lado, { alignItems: 'flex-start' }]}>{left}</View>
