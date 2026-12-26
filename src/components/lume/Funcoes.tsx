@@ -11,10 +11,10 @@ import { Text } from '../ui';
 import { IconeDoJogo } from './IconeDoJogo';
 
 type Icone = NomeDeIcone;
-type Props = { pairing: Pairing; pele: PeleDoLume; pedir: (texto: string) => void; onVerPc: () => void; onMostrar: () => void };
+type Props = { pairing: Pairing; pele: PeleDoLume; pedir: (texto: string) => void; onVerPc: () => void; onMostrar: () => void; onJogos: () => void };
 
 /** O que dá para pedir ao Lume com um toque: ver o PC, jogar, repetir uma tarefa ensinada e só mostrar. */
-export function Funcoes({ pairing, pele, pedir, onVerPc, onMostrar }: Props) {
+export function Funcoes({ pairing, pele, pedir, onVerPc, onMostrar, onJogos }: Props) {
   const [lista, setLista] = useState<'' | 'jogos' | 'tarefas'>('');
   const [ensina, setEnsina] = useState(false);
   const [tarefas, setTarefas] = useState<{ id: string; nome: string }[] | null>(null);
@@ -46,7 +46,8 @@ export function Funcoes({ pairing, pele, pedir, onVerPc, onMostrar }: Props) {
     <View style={{ gap: 10 }}>
       <View style={styles.titulo}>
         <Pressable onPress={() => setLista('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Voltar" style={[styles.volta, { backgroundColor: pele.campo }]}><Icone name="chevron-left" size={20} color={pele.texto} /></Pressable>
-        <Text color={pele.texto} style={{ fontWeight: '700', fontSize: 16 }}>{lista === 'jogos' ? 'Jogar no PC' : 'Repetir tarefa'}</Text>
+        <Text color={pele.texto} style={{ flex: 1, fontWeight: '700', fontSize: 16 }}>{lista === 'jogos' ? 'Jogar no PC' : 'Repetir tarefa'}</Text>
+        {lista === 'jogos' ? <Pressable onPress={onJogos} hitSlop={8} accessibilityRole="button" style={[styles.todos, { backgroundColor: pele.campo }]}><Text color={pele.texto} style={{ fontWeight: '700', fontSize: 14 }}>Abrir Jogos</Text></Pressable> : null}
       </View>
       {lista === 'jogos' ? (
         <>
@@ -112,6 +113,7 @@ const styles = StyleSheet.create({
   brilho: { position: 'absolute', top: 0, left: 0, right: 0, height: 17, backgroundColor: '#FFFFFF38' },
   titulo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   volta: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  todos: { minHeight: 36, borderRadius: 18, paddingHorizontal: 14, justifyContent: 'center' },
   jogos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   jogo: { flexBasis: '31%', flexGrow: 1, height: 74, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 4 },
   tarefa: { minHeight: 52, borderRadius: 18, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },

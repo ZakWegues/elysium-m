@@ -16,6 +16,7 @@ import HomeScreen from './src/screens/HomeScreen';
 import SpotifyPlayer from './src/screens/SpotifyPlayer';
 import ClimaScreen from './src/screens/ClimaScreen';
 import AcademiaScreen from './src/screens/AcademiaScreen';
+import { JogosScreen } from './src/screens/JogosScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import ConversationsScreen from './src/screens/ConversationsScreen';
 import { ConhecaElysium } from './src/components/ConhecaElysium';
@@ -237,6 +238,7 @@ function AppInner() {
   // 02/12: a página de clima (Hoje e o widget de clima abrem).
   const [climaAberto, setClimaAberto] = useState(false);
   const [academiaAberta, setAcademiaAberta] = useState(false);
+  const [jogos, setJogos] = useState<'' | 'topo' | 'lume'>('');
   /** 12/11: a tela que o PC mandou, aberta por cima de qualquer aba. */
   const [telaMandada, setTelaMandada] = useState<string | null>(null);
   useEffect(() => aoAbrirTelaMandada(setTelaMandada), []);
@@ -656,6 +658,7 @@ function AppInner() {
     else if (base === 'conversas') setScreen('conversations');
     else if (base === 'clima') setClimaAberto(true);
     else if (base === 'academia') { setScreen('hoje'); setAcademiaAberta(true); }
+    else if (base === 'jogos') setJogos(sub === 'lume' ? 'lume' : 'topo');
     else if (base === 'musica') setPlayerOpen(true);
     else if (base === 'tour') setTourAberto(true);
   }), []);
@@ -859,6 +862,7 @@ function AppInner() {
       <SpotifyPlayer pairing={pairing} visible={playerOpen} onClose={() => setPlayerOpen(false)} />
       <ClimaScreen pairing={pairing} visible={climaAberto} onClose={() => setClimaAberto(false)} />
       <AcademiaScreen pairing={pairing} visible={academiaAberta} onClose={() => { setAcademiaAberta(false); void import('./src/lib/hojeOffline').then((m) => m.sincronizarHoje(pairing)).catch(() => {}); }} />
+      {pairing ? <JogosScreen pairing={pairing} visible={!!jogos} noLume={jogos === 'lume'} onClose={() => setJogos('')} /> : null}
       {telaMandada && pairing ? <TelaMandada pairing={pairing} id={telaMandada} onFechar={() => setTelaMandada(null)} /> : null}
 
       {/* O tour: uma vez, depois do primeiro pareamento, e sempre no fim dos Ajustes. Por cima de tudo. */}

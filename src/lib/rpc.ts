@@ -312,6 +312,19 @@ export type RpcMethod =
   | 'agenda.status'
   | 'agenda.dia'
   | 'system.avisos'
+  // 25/12: Jogos.
+  | 'jogos.abrir'
+  | 'jogos.abrirPasta'
+  | 'jogos.buscar'
+  | 'jogos.capa'
+  | 'jogos.confirmarAchado'
+  | 'jogos.desejar'
+  | 'jogos.estado'
+  | 'jogos.jogarComLume'
+  | 'jogos.marcar'
+  | 'jogos.ofertas'
+  | 'jogos.placarDoLume'
+  | 'jogos.tirarDesejo'
   | 'lume.pedir'
   | 'lume.estado'
   | 'lume.ouvir'
@@ -1004,6 +1017,18 @@ export type RpcResults = {
   'agenda.status': { configurado: boolean; conectado: boolean; conta: string };
   'agenda.dia': { eventos: EventoAgenda[]; frase: string };
   'system.avisos': { avisos: string[] };
+  'jogos.estado': RetratoJogos;
+  'jogos.marcar': RetratoJogos;
+  'jogos.confirmarAchado': RetratoJogos;
+  'jogos.capa': CapaDoJogo | null;
+  'jogos.abrir': { nome: string };
+  'jogos.abrirPasta': { nome: string };
+  'jogos.ofertas': OfertasDeJogos;
+  'jogos.buscar': { jogos: JogoAchado[] };
+  'jogos.desejar': { desejos: Desejo[] };
+  'jogos.tirarDesejo': { desejos: Desejo[] };
+  'jogos.jogarComLume': { pedido: string };
+  'jogos.placarDoLume': { placares: Partial<Record<JogoDoLume, PlacarDoLume>> };
   'lume.pedir': { ok: true; lume?: boolean };
   'lume.ajustes': AjustesDoLume;
   'lume.dados': DadosDoLume;
@@ -1111,6 +1136,27 @@ export type SyncedChatSession = {
 export type AjustesDoLume = { lumeVelocidade: number; lumeFalaNoJogo?: boolean; lumeCor: string; lumeBloqueados: string[] };
 export type FichaDoLume = { conferida: boolean; campos: Record<string, string>; outros: { nome: string; valor: string }[] };
 export type DadosDoLume = { ficha: FichaDoLume; campos: [string, string][]; sugestoes: Record<string, string> };
+/** Jogos (25/12): o retrato que o PC manda, igual para a aba dele e para a tela daqui. */
+export type JogoNaTela = {
+  id: string; nome: string; loja: 'steam' | 'epic' | 'xbox' | 'riot' | 'pasta'; bytes: number | null; ultimaVez: number | null;
+  /** Tempo jogado em ms, contado pelo PC desde `contaDesde`. */
+  total: number; semana: number; maior: number; favorito: boolean; escondido: boolean; aberto: boolean;
+};
+export type JogoGratis = { nome: string; de: number | null; inicio: number; fim: number; imagem: string | null; url: string; /** Presente surpresa: o nome só sai no dia. */ surpresa: boolean };
+export type JogoDaLoja = { nome: string; desconto: number; preco: number; appid?: number; de?: number; ate?: number; imagem?: string };
+export type OfertasDeJogos = { gratis: JogoGratis[]; emBreve: JogoGratis[]; promocoes: JogoDaLoja[]; /** null = nunca chegou nada. */ em: number | null; /** A última tentativa falhou. */ velha: boolean };
+export type JogoAchado = { appid: number; nome: string; imagem: string | null; preco: number | null; de: number | null };
+export type Desejo = { appid: number; nome: string; imagem: string | null; /** Avisar a partir deste preço; null = em qualquer desconto. */ alvo: number | null; preco: number | null; de: number | null; desconto: number; /** Quando o preço foi visto. */ em: number; sabe: number | null };
+export type RetratoJogos = {
+  jogando: { id: string; nome: string; desde: number; ms: number } | null;
+  destaque: { tipo: 'jogando' | 'ultimo'; id: string } | { tipo: 'gratis'; jogo: JogoGratis } | null;
+  jogos: JogoNaTela[]; achados: { id: string; nome: string; pasta: string }[]; desejos: Desejo[]; ofertas: OfertasDeJogos; contaDesde: number | null;
+};
+/** Sem capa oficial, `base64` vem null e as cores são as do ícone. */
+export type CapaDoJogo = { mime: string | null; base64: string | null; cores: string[] };
+export type JogoDoLume = 'xadrez' | 'damas' | 'geoguessr' | 'poker' | 'sudoku' | '2048' | 'termo' | 'minado' | 'paciencia';
+export type PlacarDoLume = { partidas: number; vitorias: number; derrotas: number; recorde: number | null; ultima: { em: number; texto: string } };
+
 export type EstadoDoLume = { trabalhando: boolean; pedido: string; agora: string; passos: { texto: string; em: number; voz?: true }[]; pergunta: string; confirma: string; fim: { fim: 'feito' | 'parado' | 'erro'; texto: string } | null };
 export type EventoAgenda = { id: string; titulo: string; inicio: number; fim: number; diaInteiro: boolean; local?: string };
 /** Um trecho achado na busca das conversas do PC. */
