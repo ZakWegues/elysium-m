@@ -491,7 +491,7 @@ export default function HomeScreen({
         ref={rolagem}
         onScroll={aoRolar}
         scrollEventThrottle={32}
-        contentContainerStyle={{ padding: tokens.spacing.lg, paddingTop: folgaTopo, gap: tokens.spacing.md, paddingBottom: tokens.spacing.lg + folgaDaBarra }}
+        contentContainerStyle={{ padding: tokens.spacing.lg, paddingTop: folgaTopo, gap: tokens.spacing.md, paddingBottom: tokens.spacing.lg + folgaDaBarra + (editando ? 72 : 0) }}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={puxando} onRefresh={async () => { setPuxando(true); try { await carregar(); } finally { setPuxando(false); } }} tintColor={palette.primary} colors={[palette.primary]} />}
         // Só para de rolar enquanto um arrasto está REALMENTE em curso. Antes isto era

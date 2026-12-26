@@ -169,7 +169,7 @@ export function Computador({ frame, online, tam, onAbrir, onAcordar }: { frame: 
       </Vivo>
     );
   }
-  const lado = tam === 'p' ? 62 : tam === 'm' ? 70 : 72;
+  const lado = tam === 'p' || tam === 'm' ? 60 : 72;
   const aneis = <><Anel nome="CPU" v={cpu ?? 0} lado={lado} /><Anel nome="RAM" v={ram ?? 0} lado={lado} /></>;
   return (
     <Vivo cheio onPress={onAbrir} rotulo={`Processador ${cpu ?? 0}%, memória ${ram ?? 0}%${temp === null ? '' : `, ${temp} graus`}. Abrir a aba PC`}

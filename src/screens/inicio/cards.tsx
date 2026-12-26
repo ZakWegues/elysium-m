@@ -36,6 +36,7 @@ const AZUL = ['#4C8DF0', '#2F5BC4', '#1C2F78'] as const, VERDE = ['#36B37E', '#1
 const LARANJA = ['#F2994A', '#C9592F', '#6E2B2A'] as const, ROSA = ['#EC6C9A', '#B03A72', '#5A1E48'] as const, AGUA = ['#35B3C0', '#1B7488', '#0F3D50'] as const, CINZA = ['#7D8AA5', '#4F5A75', '#2A3145'] as const;
 const horaDe = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const quando = (ms: number) => (new Date(ms).toDateString() === new Date().toDateString() ? horaDe(ms) : new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
+const faltam = (n: number) => (n === 0 ? 'tudo feito' : n === 1 ? 'falta 1' : `faltam ${n}`);
 const proximasRotinas = (l: Dados['rotinas']) => (l ?? []).filter((r) => r.ativa && r.proxima).sort((a, b) => a.proxima! - b.proxima!);
 
 export const CARDS: Record<string, DefCard> = {
@@ -391,14 +392,14 @@ function Listas({ listas: doPc, pairing, recarregar }: { listas: ListaPc[] | nul
       {!listas.length && <Text variant="caption" color={palette.textMuted}>Nenhuma lista ainda. Diga “põe leite na lista do mercado” ou escreva abaixo.</Text>}
       {listas.slice(0, 2).map(l => (
         <View key={l.id} style={{ gap: 4 }}>
-          <Text variant="label">{l.nome} <Text variant="caption" color={palette.textMuted}>· {l.itens.filter(i => !i.feito).length} pendente(s)</Text></Text>
+          <Text variant="label">{l.nome} <Text variant="caption" color={palette.textMuted}>· {faltam(l.itens.filter(i => !i.feito).length)}</Text></Text>
           {[...l.itens].sort((a, b) => Number(a.feito) - Number(b.feito)).slice(0, 10).map(i => (
             <View key={i.id} style={styles.linhaSaude}>
               <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.feito }} accessibilityLabel={i.texto} hitSlop={6} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.toggle', { listaId: l.id, itemId: i.id, feito: !i.feito }))}>
                 <Icone name={i.feito ? 'check-square' : 'square'} size={18} color={i.feito ? palette.success : palette.textMuted} />
               </Pressable>
               <Text variant="body" style={{ flex: 1, textDecorationLine: i.feito ? 'line-through' : 'none', opacity: i.feito ? 0.55 : 1 }}>{i.texto}</Text>
-              <Pressable accessibilityLabel="Tirar o item da lista" accessibilityRole="button" hitSlop={6} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.remove', { listaId: l.id, itemId: i.id }))}>
+              <Pressable accessibilityLabel="Tirar o item da lista" accessibilityRole="button" hitSlop={{ top: 9, bottom: 9, left: 12, right: 12 }} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.remove', { listaId: l.id, itemId: i.id }))}>
                 <Icone name="x" size={15} color={palette.textMuted} />
               </Pressable>
             </View>
@@ -607,7 +608,7 @@ function Saude({ itens, pairing, navegar, recarregar }: {
 
   return (
     <View style={{ gap: tokens.spacing.sm }}>
-      <Text variant="label" color={ruins.length ? '#d99a2b' : palette.text}>
+      <Text variant="label" color={ruins.length ? palette.warning : palette.text}>
         {ruins.length ? (ruins.length === 1 ? '1 ponto de atenção' : `${ruins.length} pontos de atenção`) : 'Tudo certo.'}
       </Text>
       {(ruins.length ? ruins : itens).map(i => (
