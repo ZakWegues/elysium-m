@@ -176,7 +176,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
           <Icone name="arrow-left" size={22} color={palette.text} />
         </Pressable>
         <Desenho emoji={p.emoji} lado={32} />
-        <Text variant="heading" numberOfLines={1} style={{ flex: 1 }}>{p.titulo}</Text>
+        <Text variant="heading" numberOfLines={2} style={{ flex: 1, fontSize: 20, lineHeight: 25 }}>{p.titulo}</Text>
         <Pressable onPress={() => void apagar()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Apagar o plano" style={styles.icone}>
           <Icone name="trash-2" size={19} color={palette.textMuted} />
         </Pressable>
@@ -203,7 +203,7 @@ export default function PlanoScreen({ pairing, plano: inicial, onClose, onMudou,
           </View>
         </View>
         {total$ ? <Text variant="label" color={palette.primary}>{total$}</Text> : null}
-        {p.local ? <Text variant="caption" color={palette.textMuted}>☁︎ Feito sem o PC — sobe quando ele voltar.</Text> : null}
+        {p.local ? <Text variant="caption" color={palette.textMuted}>☁︎ Feito sem o PC. Sobe quando ele voltar.</Text> : null}
         {erro && <Text variant="caption" color={palette.error}>{erro}</Text>}
 
         {modelo === 'checklist' && <View style={[styles.cartao, { borderColor: palette.border, backgroundColor: palette.surface, borderRadius: tokens.radii.lg, paddingVertical: 4 }]}>{p.itens.map(linhaSimples)}</View>}

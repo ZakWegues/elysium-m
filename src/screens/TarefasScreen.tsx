@@ -64,7 +64,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
 
   const carregar = useCallback(async () => {
     const ok = await sincronizarHoje(pairing);
-    setErro(ok ? null : 'Sem conexão com o PC — mostrando a cópia guardada; o que mudar aqui sobe quando ele voltar.');
+    setErro(ok ? null : 'Sem o PC agora. O que mudar aqui sobe quando ele voltar.');
   }, [pairing]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -195,7 +195,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
           contentContainerStyle={{ paddingHorizontal: tokens.spacing.lg, paddingBottom: insets.bottom + 96 }}
           ListEmptyComponent={
             <Text variant="caption" color={palette.textMuted} style={{ marginTop: 16 }}>
-              {busca ? 'Nada com esse texto.' : filtro === 'feitas' ? 'Nada concluído nos últimos 30 dias.' : 'Lista limpa. Escreva acima — "prova de física sexta 14h" já vira lembrete.'}
+              {busca ? 'Nada com esse texto.' : filtro === 'feitas' ? 'Nada concluído nos últimos 30 dias.' : 'Lista limpa. Escreva acima: "prova de física sexta 14h" já vira lembrete.'}
             </Text>
           }
           renderSectionHeader={({ section }) => (
@@ -230,7 +230,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
         {concluindo && (
           <View style={{ gap: tokens.spacing.md }}>
             <Text variant="subheading">{concluindo.texto}</Text>
-            <Text variant="caption" color={palette.textMuted}>Ressalva (opcional) — o que ficou de fora, uma observação.</Text>
+            <Text variant="caption" color={palette.textMuted}>Ressalva (opcional): o que ficou de fora, uma observação.</Text>
             <TextInput value={ressalva} onChangeText={setRessalva} multiline maxLength={300} placeholder="Ex.: fiz, mas faltou revisar o capítulo 3" placeholderTextColor={palette.textMuted}
               style={[styles.campo, { minHeight: 80, textAlignVertical: 'top', borderColor: palette.border, color: palette.text, borderRadius: tokens.radii.md }]} />
             <Button title="Concluir" onPress={() => void concluirComRessalva()} />
@@ -372,7 +372,7 @@ function QuickAdd({ pairing, aoCriar, aoAbrir }: { pairing: Pairing; aoCriar: (d
         <TextInput
           value={texto}
           onChangeText={setTexto}
-          placeholder='Nova tarefa — "prova sexta 14h"'
+          placeholder='Prova sexta 14h'
           placeholderTextColor={palette.textMuted}
           maxLength={200}
           onSubmitEditing={() => void criar()}

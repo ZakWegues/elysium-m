@@ -297,7 +297,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                   style={[styles.check, { borderColor: b.feito ? palette.primary : palette.textMuted, backgroundColor: b.feito ? palette.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }]}>
                   {b.feito && <Icone name="check" size={14} color={palette.onPrimary} />}
                 </Pressable>
-                <Pressable onPress={() => onAbrirEstudo?.()} style={{ flex: 1 }} accessibilityRole="button" accessibilityHint="Abre a aba Estudo">
+                <Pressable onPress={() => onAbrirEstudo?.()} hitSlop={{ top: 11, bottom: 11 }} style={{ flex: 1 }} accessibilityRole="button" accessibilityHint="Abre a aba Estudo">
                   <Text variant="body" color={b.feito ? palette.textMuted : palette.text} style={b.feito ? { textDecorationLine: 'line-through' } : undefined}>{b.titulo}</Text>
                 </Pressable>
               </Animated.View>
@@ -322,7 +322,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
           <View style={{ gap: 8 }}>
             <SectionHeader titulo="Planos" acao={{ rotulo: '+ Novo plano', onPress: () => setCriando(true) }} />
             {listaPlanos.length === 0 && (
-              <Text variant="body" color={palette.textMuted}>Diga à Ely o que você quer fazer — "quero ver os filmes do Tim Burton", "comprar o material de matemática" — e ela monta aqui, com tudo.</Text>
+              <Text variant="body" color={palette.textMuted}>Diga à Ely o que você quer fazer, como "comprar o material de matemática", e ela monta aqui.</Text>
             )}
             {listaPlanos.map((p) => {
               const feitos = p.itens.filter((i) => i.feito).length;
@@ -335,7 +335,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                   <Desenho emoji={p.emoji} lado={42} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <View style={styles.linha}>
-                      <Text variant="subheading" numberOfLines={1} style={{ flex: 1 }}>{p.titulo}</Text>
+                      <Text variant="subheading" numberOfLines={2} style={{ flex: 1 }}>{p.titulo}</Text>
                       <Text variant="caption" color={palette.textMuted}>{p.itens.length ? `${feitos}/${p.itens.length}` : ''}</Text>
                     </View>
                     <View style={[styles.trilho, { backgroundColor: palette.border }]}>

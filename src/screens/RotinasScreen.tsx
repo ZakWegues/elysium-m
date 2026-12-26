@@ -384,7 +384,7 @@ function FormRotina({ base, eventos, onSalvar, onCancelar, onApagar }: {
         <TextInput value={texto} onChangeText={setTexto} placeholder="Ex.: como está o tempo hoje?" placeholderTextColor={palette.textMuted} multiline style={[styles.campo, campo, { minHeight: 72, textAlignVertical: 'top' }]} />
         <View style={[styles.chips, { marginTop: 8 }]}>
           {EXEMPLOS.map((ex, i) => (
-            <Toque key={i} onPress={() => setTexto(ex.texto ?? '')} style={[styles.chip, { backgroundColor: palette.primarySoft }]}>
+            <Toque key={i} onPress={() => setTexto(ex.texto ?? '')} hitSlop={4} style={[styles.chip, { backgroundColor: palette.primarySoft }]}>
                 <FundoVidro cor={palette.primarySoft} />
               <Text variant="caption" color={palette.primary}>{ex.texto}</Text>
             </Toque>
@@ -395,7 +395,7 @@ function FormRotina({ base, eventos, onSalvar, onCancelar, onApagar }: {
         <Text variant="label">Quando</Text>
         <View style={[styles.chips, { marginTop: 8 }]}>
           {[['hora', 'Numa hora'], ['evento', 'Num evento']].map(([id, rotulo]) => (
-            <Toque key={id} onPress={() => setPorEvento(id === 'evento')} style={[styles.chip, { backgroundColor: (id === 'evento') === porEvento ? palette.primarySoft : palette.surface }]}>
+            <Toque key={id} onPress={() => setPorEvento(id === 'evento')} hitSlop={4} style={[styles.chip, { backgroundColor: (id === 'evento') === porEvento ? palette.primarySoft : palette.surface }]}>
                 <FundoVidro cor={(id === 'evento') === porEvento ? palette.primarySoft : undefined} />
               <Text variant="caption" color={(id === 'evento') === porEvento ? palette.primary : palette.textMuted}>{rotulo}</Text>
             </Toque>
@@ -407,7 +407,7 @@ function FormRotina({ base, eventos, onSalvar, onCancelar, onApagar }: {
           <Text variant="label">Evento</Text>
           <View style={styles.chips}>
             {eventos.map(e => (
-              <Toque key={e.id} onPress={() => setEvento(e.id)} style={[styles.chip, { backgroundColor: evento === e.id ? palette.primarySoft : palette.surface }]}>
+              <Toque key={e.id} onPress={() => setEvento(e.id)} hitSlop={4} style={[styles.chip, { backgroundColor: evento === e.id ? palette.primarySoft : palette.surface }]}>
                 <FundoVidro cor={evento === e.id ? palette.primarySoft : undefined} />
                 <Text variant="caption" color={evento === e.id ? palette.primary : palette.textMuted}>{e.rotulo}</Text>
               </Toque>
