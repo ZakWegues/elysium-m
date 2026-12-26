@@ -307,7 +307,7 @@ function basico(name: ThemeName, claro: boolean): Palette {
   if (claro) {
     return {
       ...comum,
-      primarySoft: comAlfa(primary, 0.12),
+      primarySoft: comAlfa(primary, 0.1),
       background: '#faf9f7', surface: '#ffffff', surfaceRaised: '#f4f3ef', surface3: '#eeece7',
       border: 'rgba(0,0,0,0.08)',
       text: '#1f1e1d', textMuted: '#6b6a66', textFaint: '#9a9893',

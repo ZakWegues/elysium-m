@@ -11,7 +11,7 @@ import { semVidro } from '../../theme/palettes';
  */
 export function FundoVidro({ cor }: { cor?: string }) {
   const { familiaResolvida } = useTheme();
-  if (!VIDRO_NATIVO || familiaResolvida === 'stark' || semVidro(familiaResolvida)) return cor ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: cor, borderRadius: 999 }]} /> : null;
+  if (!VIDRO_NATIVO || familiaResolvida === 'stark' || semVidro(familiaResolvida)) return null;
   return (
     <>
       <VidroNativo alvo={null} lente={7} brilho={0.35} segueAparelho={false} reserva={null} />
