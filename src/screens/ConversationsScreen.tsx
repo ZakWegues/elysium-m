@@ -142,7 +142,7 @@ export default function ConversationsScreen({
             onChangeText={setConsulta}
             placeholder="Buscar dentro das conversas"
             placeholderTextColor={palette.textMuted}
-            style={{ flex: 1, color: palette.text, fontSize: 14, paddingVertical: 0 }}
+            style={{ flex: 1, color: palette.text, fontSize: 14, paddingVertical: 12 }}
           />
           {consulta ? (
             <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={() => setConsulta('')} hitSlop={8}><Icone name="x" size={16} color={palette.textMuted} /></Pressable>
@@ -229,5 +229,5 @@ export default function ConversationsScreen({
 const styles = StyleSheet.create({
   center: { alignItems: 'center', paddingVertical: 32 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingRight: 4 },
-  busca: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderWidth: StyleSheet.hairlineWidth },
+  busca: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderWidth: StyleSheet.hairlineWidth },
 });

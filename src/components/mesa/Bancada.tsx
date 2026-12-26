@@ -236,7 +236,7 @@ export function PorNoPc({ pairing, aoErro }: { pairing: Pairing; aoErro: (e: unk
         ))}
         <TextInput value={texto} onChangeText={setTexto} onSubmitEditing={() => mandar()} returnKeyType="send"
           onFocus={() => setFocado(true)} onBlur={() => setFocado(false)}
-          placeholder={destino === 'ely' ? 'Pedir para a Ely…' : destino === 'youtube' ? 'Pôr um vídeo no PC…' : 'Pôr uma música no PC…'}
+          placeholder={destino === 'ely' ? 'Pedir para a Ely…' : destino === 'youtube' ? 'Pôr um vídeo…' : 'Pôr uma música…'}
           placeholderTextColor={palette.textMuted} style={[styles.campoTexto, { color: palette.text }]} />
         <Pressable onPress={() => mandar()} disabled={!texto.trim() || ocupado} accessibilityLabel="Mandar" hitSlop={6}
           style={[styles.destino, { backgroundColor: texto.trim() ? palette.primary : 'transparent' }]}>

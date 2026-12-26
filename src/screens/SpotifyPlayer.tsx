@@ -285,7 +285,7 @@ export default function SpotifyPlayer({
   const tocandoAgora = doCelular ? !!cel?.tocando : !!now?.isPlaying;
   const destaque = cores?.fundo[0] ?? SPOTIFY_GREEN;
   // Com a cor da capa no fundo, a letra é sempre clara: no tema claro o cinza sumia em cima dela.
-  const palette = cores ? { ...getPalette(name, familia, false), fontes: doTema.fontes } : doTema;
+  const palette = cores ? { ...getPalette(name, familia, false), fontes: doTema.fontes, textMuted: '#FFFFFFC7' } : doTema;
 
   const tela = (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>

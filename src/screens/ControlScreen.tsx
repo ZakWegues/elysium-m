@@ -869,7 +869,7 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
             onChangeText={setBusca}
             placeholder="Filtrar por nome…"
             placeholderTextColor={palette.textMuted}
-            style={{ flex: 1, color: palette.text, paddingVertical: 0 }}
+            style={{ flex: 1, color: palette.text, paddingVertical: 12 }}
           />
         </View>
         <Pressable accessibilityLabel="Atualizar" accessibilityRole="button" onPress={load} hitSlop={8}>
@@ -1218,7 +1218,7 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
             onChangeText={setBusca}
             placeholder="Buscar programa…"
             placeholderTextColor={palette.textMuted}
-            style={{ flex: 1, color: palette.text, paddingVertical: 0 }}
+            style={{ flex: 1, color: palette.text, paddingVertical: 12 }}
           />
         </View>
         <Pressable accessibilityLabel="Atualizar a lista" accessibilityRole="button" onPress={() => load(true)} hitSlop={8}>
@@ -1459,7 +1459,7 @@ const styles = StyleSheet.create({
   chipAberto: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, paddingLeft: 12, paddingRight: 10 },
   campoBusca: {
     flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8,
-    borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 9,
+    borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12,
   },
   linhaAoVivo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   blocoMonitor: { width: '48%', flexGrow: 1, gap: 2, padding: 12, borderWidth: StyleSheet.hairlineWidth },
