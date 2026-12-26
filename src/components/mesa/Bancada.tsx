@@ -40,7 +40,7 @@ export function Bancada({ pairing, aba, setAba, aoErro, atalhos, aoNovoAtalho, e
           {abas.map((a) => {
             const sel = aba === a.id;
             return (
-              <Pressable key={a.id} onPress={() => { void haptica.tique(); setAba(a.id); }} accessibilityRole="tab" accessibilityLabel={a.rotulo} accessibilityState={{ selected: sel }}
+              <Pressable key={a.id} onPress={() => { void haptica.tique(); setAba(a.id); }} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="tab" accessibilityLabel={a.rotulo} accessibilityState={{ selected: sel }}
                 style={[styles.aba, { flex: 1, borderRadius: tokens.radii.full, backgroundColor: sel ? palette.primarySoft : 'transparent' }]}>
                 <Icone name={a.icone} size={14} color={sel ? palette.primary : palette.textMuted} aceso={!!sel} />
                 {!estreito ? <Text variant="caption" numberOfLines={1} color={sel ? palette.primary : palette.textMuted}>{a.rotulo}</Text> : null}

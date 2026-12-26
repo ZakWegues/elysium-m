@@ -96,7 +96,7 @@ function MeusDados({ pairing, pele }: { pairing: Pairing; pele: PeleDoLume }) {
   };
   return (
     <View style={{ gap: 12 }}>
-      <Pressable onPress={() => setAberta(!aberta)} accessibilityRole="button" accessibilityState={{ expanded: aberta }} style={styles.linha}>
+      <Pressable onPress={() => setAberta(!aberta)} accessibilityRole="button" accessibilityState={{ expanded: aberta }} style={[styles.linha, { minHeight: 44 }]}>
         <Titulo pele={pele}>Meus dados</Titulo><Icone name={aberta ? 'chevron-up' : 'chevron-down'} size={20} color={pele.fraco} />
       </Pressable>
       <Text variant="caption" color={pele.fraco}>Para preencher formulários. Ficam cifrados no PC e a IA não vê os valores. As senhas ficam só no PC, em Ajustes › Lume.</Text>

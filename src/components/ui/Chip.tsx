@@ -21,7 +21,7 @@ export function Chip({ rotulo, tipo = 'etiqueta', ligado, onPress, area, tom, ic
   const { palette } = useTheme();
   if (tipo === 'filtro') {
     return (
-      <Toque onPress={onPress} haptico="tique" accessibilityRole="checkbox" accessibilityState={{ checked: !!ligado }}
+      <Toque onPress={onPress} hitSlop={4} haptico="tique" accessibilityRole="checkbox" accessibilityState={{ checked: !!ligado }}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: ligado ? palette.selecaoBorda : palette.border, backgroundColor: ligado ? palette.selecao : 'transparent' }}>
         {ligado && <Icone name="check" size={14} color={palette.text} />}
         <Text variant="label" color={ligado ? palette.text : palette.textMuted}>{rotulo}</Text>

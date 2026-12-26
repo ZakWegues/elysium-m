@@ -119,7 +119,7 @@ export default function PairingScreen({ onPaired, onCancel }: { onPaired: () => 
           Pra escanear o QR de pareamento do ELYSIUM.
         </Text>
         <Button title="Permitir câmera" onPress={requestPermission} />
-        <Text variant="body" color={palette.text} onPress={() => setTour(true)} accessibilityRole="button" style={{ textAlign: 'center', marginTop: 14, textDecorationLine: 'underline' }}>
+        <Text variant="body" color={palette.text} onPress={() => setTour(true)} accessibilityRole="button" style={{ textAlign: 'center', marginTop: 4, paddingVertical: 12, textDecorationLine: 'underline' }}>
           Conhecer o ELYSIUM antes
         </Text>
       </View>
@@ -145,13 +145,13 @@ export default function PairingScreen({ onPaired, onCancel }: { onPaired: () => 
         </Text>
         {busy && <ActivityIndicator color="#fff" style={{ marginTop: 12 }} />}
         {!onCancel && !busy && (
-          <Text variant="body" color="#fff" onPress={() => setTour(true)} accessibilityRole="button" style={{ textAlign: 'center', marginTop: 14, textDecorationLine: 'underline' }}>
+          <Text variant="body" color="#fff" onPress={() => setTour(true)} accessibilityRole="button" style={{ textAlign: 'center', marginTop: 4, paddingVertical: 12, textDecorationLine: 'underline' }}>
             Conhecer o ELYSIUM antes
           </Text>
         )}
         {/* Parear um SEGUNDO PC (bloco 121): dá para voltar sem ler QR nenhum. */}
         {onCancel && !busy && (
-          <Text variant="body" color="#fff" onPress={onCancel} style={{ textAlign: 'center', marginTop: 14, textDecorationLine: 'underline' }}>
+          <Text variant="body" color="#fff" onPress={onCancel} style={{ textAlign: 'center', marginTop: 4, paddingVertical: 12, textDecorationLine: 'underline' }}>
             Cancelar
           </Text>
         )}
