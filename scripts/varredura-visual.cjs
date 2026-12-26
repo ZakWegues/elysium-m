@@ -106,7 +106,7 @@ const JOGANDO = { "jogos.estado": { ...MEUS, jogando: { id: "j1", nome: "Aventur
 const TELAS = [
   T("inicio", `ir("inicio");`),
   ...["p", "m", "l", "g", "a"].map((t) => T("inicio-widgets-" + t, `ir("inicio");`, { guarda: { elysium_home_cards_coloridos: { versao: 4, ordem: CARTOES, ocultos: [], tam: Object.fromEntries(CARTOES.map((c) => [c, t])) } } })),
-  T("inicio-busca", `ir("inicio"); await tocar(/^Buscar/);`), T("inicio-personalizar", `ir("inicio"); await tocar(/^(Personalizar|Editar|Mudar a Início)/);`),
+  ...["inicio", "chat", "hoje", "pc"].map((t) => T(t + "-fora", `ir("${t}"); await espera(16000);`, { so: "semPc" })), T("inicio-busca", `ir("inicio"); await tocar(/^Buscar/);`), T("inicio-personalizar", `ir("inicio"); await tocar(/^(Personalizar|Editar|Mudar a Início)/);`),
   T("chat", `ir("chat");`), T("chat-conversa", `ir("conversas"); await espera(500); await tocar(/^Dúvida de física/);`, D), T("chat-opcoes", `ir("chat"); await tocar(/^Mais opções$/);`), T("chat-modos", `ir("chat"); await tocar(/^Mais opções$/); await tocar(/^Modos/);`),
   T("conversas", `ir("conversas");`), T("recados", `ir("chat"); await tocar(/^(Recados|Conversar com o PC|Falar com o PC)/);`),
   T("hoje", `ir("hoje");`), T("hoje-tarefas", `ir("hoje"); await tocar(/^Todas as tarefas/);`), T("hoje-tarefa-nova", `ir("hoje"); await tocar(/^Todas as tarefas/); await tocar(/^Nova tarefa/);`),
@@ -147,7 +147,7 @@ async function rodar() {
       for (const estado of ["vazio", "carregando", "erro", "semPc"]) combos.push({ pele, modo: "escuro", estado, tamanhos: [TAMANHOS[0]] });
     }
     for (const combo of combos) {
-      const pedidas = TELAS.filter((t) => f.quer("tela", t.id)).map((t) => ({ raiz: "[data-gaveta]", ...t })), tamanhos = combo.tamanhos.filter((t) => f.quer("tam", t.id));
+      const pedidas = TELAS.filter((t) => f.quer("tela", t.id) && (!t.so || t.so === combo.estado)).map((t) => ({ raiz: "[data-gaveta]", ...t })), tamanhos = combo.tamanhos.filter((t) => f.quer("tam", t.id));
       if (!pedidas.length || !tamanhos.length || !f.quer("pele", combo.pele) || !f.quer("modo", combo.modo) || !f.quer("estado", combo.estado)) continue;
       // Cada parte leva perto de um minuto e grava o resultado dela: dá para parar e seguir depois.
       const LOTE = tamanhos.length > 1 ? 14 : 28;
