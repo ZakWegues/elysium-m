@@ -58,6 +58,7 @@ import { pedirSobreImagem } from './src/lib/imagemParaEly';
 import { MOV, mexeuNaTela, pausarFundoPor, tempo } from './src/lib/motion';
 import { ligarSincronizacaoEmPrimeiroPlano, ouvirAvisosDoPc, pedidoDaResposta, pedirPermissao } from './src/lib/notificacoes';
 import { carregarEstadoPc, descreverEstadoPc, useEstadoPc } from './src/lib/estadoPc';
+import { useTemaJunto } from './src/lib/temaJunto';
 import { registrarTarefa } from './src/lib/tarefaSegundoPlano';
 import { useDeepLinks } from './src/lib/deepLinks';
 import { urlDoWidget } from './src/lib/chaveWidget';
@@ -469,6 +470,7 @@ function AppInner() {
     return ouvirAvisosDoPc();
   }, [idPc]);
   const estadoPc = useEstadoPc();
+  useTemaJunto(pairing, estadoPc.online === true);
 
   const refreshMailboxBadge = useCallback(async () => {
     if (!pairing) return;

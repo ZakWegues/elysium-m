@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { spacing, radii, RAIOS_SOFT_GLASS, fontSize, fontWeight, shadow } from './tokens';
 import { useFontes } from './fontes';
 import { FUNDO_PADRAO, lerFundo, type Fundo } from './fundo';
+import { marcarVisual } from '../lib/visualMudou';
 
 const STORAGE_KEY = 'elysium_theme';
 /**
@@ -86,6 +87,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   function setTheme(next: ThemeName) {
     setName(next);
+    marcarVisual();
     AsyncStorage.setItem(STORAGE_KEY, next).catch((err) =>
       console.error('[theme] falha salvando tema', err)
     );
@@ -93,6 +95,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   function setFamilia(next: FamiliaEscolha) {
     setFamiliaState(next);
+    marcarVisual();
     AsyncStorage.setItem(FAMILIA_KEY, next).catch((err) =>
       console.error('[theme] falha salvando a família', err)
     );
@@ -100,6 +103,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   function setAparencia(next: Aparencia) {
     setAparenciaState(next);
+    marcarVisual();
     AsyncStorage.setItem(APARENCIA_KEY, next).catch(() => { /* best-effort */ });
   }
 

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { marcarVisual } from './visualMudou';
 
 /**
  * 24/12: o design de cada lugar. Muda só a aparência: as funções são as mesmas em qualquer um.
@@ -43,7 +44,10 @@ function guardar(novo: Designs): void {
   atual = novo;
   avisar();
   AsyncStorage.setItem(CHAVE_DESIGNS, JSON.stringify(novo)).catch(() => {});
+  marcarVisual();
 }
+export const designsAtuais = (): Designs => atual;
+export const trocarDesigns = (d: Partial<Designs>): void => guardar({ ...atual, ...d });
 export const escolherDesign = (lugar: Lugar, d: Design): void => guardar({ ...atual, [lugar]: d });
 export const usarEmTodos = (d: Design): void => guardar(emTodos(atual, d));
 export function useDesign(lugar: Lugar): Design {

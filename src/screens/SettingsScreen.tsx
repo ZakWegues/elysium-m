@@ -15,6 +15,7 @@ import { MOV } from '../lib/motion';
 import { haptica } from '../lib/haptica';
 import { definirNotificacoesAtivas, notificacoesAtivas, pedirPermissao } from '../lib/notificacoes';
 import { listarPcs, Pairing } from '../lib/pairing';
+import { ligarJunto, useJunto } from '../lib/temaJunto';
 import { IP_DA_PONTE } from '../lib/ponte';
 import { useEstadoPc } from '../lib/estadoPc';
 import { buscarChavesDoPc, definirModoEly, esquecerChaves, ROTULO_MODO, temChaves, useModoEly, type ModoEly } from '../lib/elySozinha';
@@ -153,7 +154,7 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
       {secao === 'voce' && <SecaoVoce pairing={pairing} toast={toast} />}
       {secao === 'ely' && <SecaoEly pairing={pairing} toast={toast} />}
       {secao === 'lume' && <SecaoLume pairing={pairing} />}
-      {secao === 'aparencia' && <SecaoAparencia />}
+      {secao === 'aparencia' && <SecaoAparencia pairing={pairing} />}
       {secao === 'avisos' && <SecaoAvisos pairing={pairing} />}
       {secao === 'pc' && (<><CerebroHermes pairing={pairing} /><SecaoAjustesPc pairing={pairing} /></>)}
       {secao === 'conexao' && <SecaoConexao pairing={pairing} onTrocarPc={onTrocarPc} onAdicionarPc={onAdicionarPc} />}
@@ -442,7 +443,7 @@ function ElySemOPc({ pairing }: { pairing: Pairing }) {
   );
 }
 
-function SecaoAparencia() {
+function SecaoAparencia({ pairing }: { pairing: Pairing }) {
   const { name, palette, tokens, familia, familiaResolvida, setTheme, setFamilia, aparencia, setAparencia, claro } = useTheme();
   const segue = useBrilhoSegueAparelho();
   const barraDeVidro = useBarraVidro();
@@ -480,6 +481,7 @@ function SecaoAparencia() {
         })}
       </View>
       <DesignsDosLugares />
+      <MesmoVisual pairing={pairing} />
       <SecaoFundo />
       <SectionHeader titulo="Movimento e bateria" />
       <ListGroup>
@@ -489,6 +491,13 @@ function SecaoAparencia() {
       </ListGroup>
     </View>
   );
+}
+
+/** A chave mora no PC: com PC antigo ou fora do ar, nem aparece. */
+function MesmoVisual({ pairing }: { pairing: Pairing }) {
+  const junto = useJunto();
+  if (junto === null) return null;
+  return <ListGroup><ListRow icone="monitor" titulo="Mesmo visual no PC" detalhe="Trocou de um lado, troca do outro" acessorio="switch" ligado={junto} onToggle={(v) => { ligarJunto(pairing, v).catch((e) => Alert.alert('Não consegui mudar', errMessage(e))); }} /></ListGroup>;
 }
 
 /** O fundo do app — o animado do tema, um papel de parede colorido ou uma imagem da galeria. */

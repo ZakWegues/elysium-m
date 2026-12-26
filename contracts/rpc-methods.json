@@ -1213,6 +1213,14 @@
       "destructive": false
     },
     {
+      "method": "tema.junto",
+      "destructive": false
+    },
+    {
+      "method": "tema.junto.set",
+      "destructive": false
+    },
+    {
       "method": "timers.cancel",
       "destructive": false
     },

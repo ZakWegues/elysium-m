@@ -348,6 +348,8 @@ export type RpcMethod =
   // Fase 20: modos da Ely e cartões de revisão.
   | 'modos.list'
   | 'modos.get'
+  | 'tema.junto'
+  | 'tema.junto.set'
   | 'modos.set'
   | 'modos.save'
   | 'modos.delete'
@@ -1055,6 +1057,9 @@ export type RpcResults = {
   'listas.delete': { ok: boolean };
   'modos.list': { modos: ModoDaLista[]; ativo: ModoAtivo | null };
   'modos.get': { ativo: ModoAtivo | null };
+  /** PC 2.119+: o mesmo visual nos dois; conferido por `lerTemaDoPc`. */
+  'tema.junto': unknown;
+  'tema.junto.set': unknown;
   'modos.set': { ativo: ModoAtivo | null };
   'modos.save': { modo: ModoDaLista };
   'modos.delete': { ok: boolean };
