@@ -34,15 +34,15 @@ npm start
 npm run check
 ```
 
-See the [development, build, and signing guide](docs/DESENVOLVER.md), the [architecture](docs/ARCHITECTURE.md), and the [testing guide](docs/TESTING.md) (in Portuguese). Keep signing keys and service configuration files outside the repository.
+See the [development, build, and signing guide](docs/DESENVOLVER.md), and the [testing guide](docs/TESTING.md), both in Portuguese, plus the [architecture](docs/ARCHITECTURE.md) and the [roadmap](docs/ROADMAP.md). Keep signing keys and service configuration files outside the repository.
 
 ## Privacy and security
 
-See [PRIVACY.md](PRIVACY.md) for data and permissions, and [SECURITY.md](SECURITY.md) for private vulnerability reports. Do not include pairing QR codes, tokens, or personal information in an issue or pull request.
+See [PRIVACY.md](PRIVACY.md) for data and permissions, and [SECURITY.en.md](SECURITY.en.md) for private vulnerability reports. Do not include pairing QR codes, tokens, or personal information in an issue or pull request.
 
 ## Contribute
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Use the [issue forms](https://github.com/ZakWegues/elysium-m/issues/new/choose) for bugs or feature proposals.
+Read [CONTRIBUTING.en.md](CONTRIBUTING.en.md) before opening a pull request. Use the [issue forms](https://github.com/ZakWegues/elysium-m/issues/new/choose) for bugs or feature proposals.
 
 ## License
 

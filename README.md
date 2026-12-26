@@ -38,7 +38,7 @@ npm start
 npm run check
 ```
 
-Gerar o APK, assinar, atualizar e testar: [docs/DESENVOLVER.md](docs/DESENVOLVER.md). Veja também a [arquitetura](docs/ARCHITECTURE.md) e os [testes](docs/TESTING.md).
+Gerar o APK, assinar, atualizar e testar: [docs/DESENVOLVER.md](docs/DESENVOLVER.md). Veja também a [arquitetura](docs/ARCHITECTURE.md), os [testes](docs/TESTING.md) e o [rumo do projeto](docs/ROADMAP.md).
 
 ## Contribuir e relatar problemas
 

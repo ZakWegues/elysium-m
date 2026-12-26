@@ -1,5 +1,7 @@
 # Contribuir com o ELYSIUM-M
 
+Português · [English](CONTRIBUTING.en.md)
+
 Obrigado por considerar uma contribuição. O ELYSIUM-M é um projeto pessoal mantido por uma pessoa; abrir um pull request não garante que a mudança será aceita ou lançada.
 
 ## Preparar o ambiente
@@ -19,6 +21,12 @@ O Expo Go atende a maior parte do desenvolvimento de interface. Notificações p
 ## Reportar problemas e propor mudanças
 
 Use os formulários do GitHub para [relatar um problema ou propor uma ideia](https://github.com/ZakWegues/elysium-m/issues/new/choose). Remova tokens, QR codes de pareamento, dados pessoais e arquivos de configuração de qualquer log ou captura. Vulnerabilidades devem ser reportadas de forma privada conforme [SECURITY.md](SECURITY.md).
+
+## Por onde começar
+
+As tarefas marcadas com [`good first issue`](https://github.com/ZakWegues/elysium-m/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) são pequenas e dizem os arquivos e como saber que ficou pronto. O rumo do projeto está em [docs/ROADMAP.md](docs/ROADMAP.md). Issues e pull requests podem ser em português ou inglês.
+
+Os comandos `build:apk`, `build:aab`, `update` e `release` usam as contas do mantenedor; não os rode.
 
 ## Enviar um pull request
 

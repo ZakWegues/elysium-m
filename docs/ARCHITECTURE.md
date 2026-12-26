@@ -1,25 +1,75 @@
-# Arquitetura
+# Architecture
 
-Este documento descreve a estrutura que aparece no código atual do ELYSIUM-M. O aplicativo é o companion Android do [ELYSIUM para Windows](https://github.com/ZakWegues/elysium).
+**Resumo em português.** O ELYSIUM-M é um app Expo com módulos Kotlin próprios. Ele fala com o PC por métodos RPC, em casa por conexão cifrada direta e fora de casa por uma ponte opcional. Boa parte funciona sem o PC: conversa com chave própria, tarefas, treino e estudo. O texto completo está em inglês; a [arquitetura do PC](https://github.com/ZakWegues/elysium/blob/main/docs/ARCHITECTURE.md) tem um glossário.
 
-## Visão geral
+ELYSIUM-M is the Android companion of [ELYSIUM for Windows](https://github.com/ZakWegues/elysium). This document describes how it works today, checked against the code.
 
-O app usa Expo, React Native e TypeScript. `App.tsx` é a entrada do aplicativo. A experiência inclui telas móveis, widgets Android e módulos nativos locais.
+## The big picture
 
-- `src/screens` organiza telas e fluxos, incluindo conversa, início, estudo, academia, pareamento e controle do PC.
-- `src/components` contém componentes de interface reutilizados.
-- `src/lib` reúne lógica de apoio, comunicação, estado local e utilitários.
-- `src/theme` contém tokens, paletas e contexto visual.
-- `src/widgets` contém suporte aos widgets Android.
-- `modules` contém módulos Expo nativos usados pelo aplicativo.
-- `plugins` guarda plugins de configuração usados durante o prebuild do Expo.
+```mermaid
+flowchart LR
+  subgraph PHONE["Android phone"]
+    SCR["Screens and components<br/>src/screens, src/components"]
+    LIB["Logic without UI<br/>src/lib"]
+    STORE["Local storage<br/>AsyncStorage and Keystore"]
+    NATIVE["Kotlin modules<br/>modules"]
+    WID["Home-screen widgets<br/>src/widgets"]
+  end
+  PC["ELYSIUM on the PC"]
+  RELAY["Optional relay<br/>on the user's Cloudflare account"]
+  AI["AI providers, with a key on the phone"]
 
-## Relação com o desktop
+  SCR --> LIB
+  WID --> LIB
+  LIB --> STORE
+  LIB --> NATIVE
+  LIB -- "RPC, TLS 4201" --> PC
+  NATIVE -- "end-to-end encrypted" --> RELAY --> PC
+  LIB -- "PC off" --> AI
+```
 
-O celular pode se conectar ao ELYSIUM para Windows, que precisa estar aberto para recursos de controle do PC. O protocolo RPC é descrito por `contracts/rpc-methods.json`; o arquivo tem a mesma revisão nos dois repositórios no momento desta documentação. O contrato precisa permanecer sincronizado. O repo desktop explica a geração em seu README e em `tests/contrato.test.ts`.
+## Where things are
 
-O ELYSIUM-M também tem recursos que funcionam no aparelho sem uma conexão ativa com o PC. Veja [PRIVACY.md](../PRIVACY.md) para o fluxo de dados e [SECURITY.md](../SECURITY.md) para os limites de segurança e pareamento.
+| Folder | Content |
+|---|---|
+| `App.tsx`, `src/screens` | Navigation and full screens |
+| `src/components` | Shared interface pieces |
+| `src/lib` | Logic, storage and communication. Most of it has no UI and is unit tested |
+| `src/theme` | Design tokens and palettes |
+| `src/widgets` | Android home-screen widgets |
+| `modules` | Native Kotlin modules, listed below |
+| `plugins` | Expo config plugins applied during `prebuild` |
 
-## Build e testes
+| Native module | Purpose |
+|---|---|
+| `audioAoVivo` | Low-latency audio for live voice |
+| `confianca` | TLS that trusts only the certificate pinned during pairing |
+| `lume` | Lume on Android, through the accessibility service |
+| `mesa` | Desk mode |
+| `notificacoes` | Reads notifications, when the user allows it |
+| `ponte` | Encrypted tunnel to the relay |
+| `vidro` | Interface effects |
 
-O app usa Expo, React Native, TypeScript e Vitest. O workflow `.github/workflows/check.yml` executa `npm ci` e `npm run check` em Linux para pushes e pull requests. A validação não substitui testes nativos em aparelho. Veja [TESTING.md](TESTING.md) e o guia detalhado de build em [DESENVOLVER.md](DESENVOLVER.md).
+## Talking to the PC
+
+1. The user scans a QR code shown on the PC and confirms its name and address. The device token goes to the Android Keystore.
+2. `src/lib/conexao` keeps track of the connection and decides what the interface shows.
+3. Calls go to the RPC methods listed in [`contracts/rpc-methods.json`](../contracts/rpc-methods.json). Requests are signed (`src/lib/assinatura.ts`).
+4. Away from home, the `ponte` module opens a local port and carries the same requests, encrypted, through the relay.
+5. Orders that can wait are queued in `src/lib/commandQueue.ts` and sent when the PC returns.
+
+Destructive methods are marked in the contract and ask for confirmation, with biometrics when the device has them.
+
+## Without the PC
+
+Tasks, habits, reminders, workouts and study cards are stored on the phone and synchronized later. With an AI key saved on the phone, conversations also work (`src/lib/elySozinha.ts`).
+
+## Shared files
+
+The contract, the in-app manual and the smart screens come from the desktop repository. Workout, study and home-screen rules go the other way. With both repositories side by side, tests fail when a copy is stale; CI clones the desktop repository to run them.
+
+## Updates
+
+JavaScript-only changes can be delivered over the air. Each update carries a fingerprint of the native side and reaches only compatible builds. Native changes need a new APK.
+
+See [SECURITY.md](../SECURITY.md) for limits, [PRIVACY.md](../PRIVACY.md) for data, and [DESENVOLVER.md](DESENVOLVER.md) for builds.

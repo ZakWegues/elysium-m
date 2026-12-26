@@ -15,6 +15,8 @@ O export confirma que o bundle Android pode ser gerado, mas não executa o aplic
 
 O workflow [check.yml](../.github/workflows/check.yml) roda em `ubuntu-latest`, instala dependências com `npm ci` e executa `npm run check` em pushes para `main`, pull requests e execução manual. O token tem permissão de leitura do conteúdo do repositório.
 
+O workflow [codeql.yml](../.github/workflows/codeql.yml) faz a análise de segurança do código, também toda segunda-feira. O `check` baixa o repositório do PC para conferir o contrato e as cópias.
+
 ## Antes de uma release
 
 O mantenedor deve validar o APK em aparelho Android e conferir instalação e atualização. Não substitua APKs de releases existentes durante uma contribuição.
