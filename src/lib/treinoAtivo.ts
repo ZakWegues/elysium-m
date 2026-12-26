@@ -22,7 +22,51 @@ export type TreinoAtivo = {
   exercicios: ExercicioAtivo[];
   /** 21/12: sobe a cada mudança; entre o PC e o celular vale a versão mais alta. */
   rev?: number;
+  /** 26/12: quantas dessas mudanças foram do celular (`c`) e do PC (`p`): diz se os dois mexeram sem se ver. */
+  vc?: Versao;
 };
+export type Versao = { c: number; p: number };
+
+/** A versão por aparelho, se dá para confiar nela (um app antigo sobe só o `rev`). Pura. */
+export const versaoDe = (a: Pick<TreinoAtivo, 'rev' | 'vc'> | null | undefined): Versao | undefined => (a?.vc && a.vc.c + a.vc.p === (a.rev ?? 0) ? a.vc : undefined);
+/** Os dois mexeram sem ver um ao outro: nenhum tem tudo. Pura. */
+export const semSeVer = (a: Versao | undefined, b: Versao | undefined): boolean => !!a && !!b && (a.c > b.c) !== (a.p > b.p) && a.c !== b.c && a.p !== b.p;
+/** Mudou neste aparelho: a versão sobe. Pura. */
+export function subirVersao(a: TreinoAtivo, lado: 'c' | 'p'): TreinoAtivo {
+  const rev = (a.rev ?? 0) + 1, { vc: _v, ...resto } = a;
+  const antes = versaoDe(a) ?? (a.rev ? undefined : { c: 0, p: 0 });
+  return { ...resto, rev, ...(antes ? { vc: { ...antes, [lado]: antes[lado] + 1 } } : {}) };
+}
+
+/** Os dois marcaram séries sem se ver: junta tudo o que foi feito, em cima do que mexeu por último. Pura. */
+export function juntarAtivos(a: TreinoAtivo, b: TreinoAtivo): TreinoAtivo {
+  const [novo, outro] = (b.ultimaSerieEm ?? 0) >= (a.ultimaSerieEm ?? 0) ? [b, a] : [a, b];
+  const sobra = [...outro.exercicios];
+  const tirar = (nome: string) => { const i = sobra.findIndex((e) => norm(e.nome) === norm(nome)); return i < 0 ? undefined : sobra.splice(i, 1)[0]; };
+  const exercicios = novo.exercicios.map((e) => {
+    const o = tirar(e.nome);
+    if (!o) return e;
+    const series = e.series.map((s, i) => (!s.feita && o.series[i]?.feita ? o.series[i]! : s));
+    return { ...e, ...(e.nota ?? o.nota ? { nota: e.nota ?? o.nota } : {}), series: [...series, ...o.series.slice(series.length).filter((s) => s.feita)] };
+  });
+  const va = versaoDe(a) ?? { c: 0, p: 0 }, vb = versaoDe(b) ?? { c: 0, p: 0 };
+  const vc = { c: Math.max(va.c, vb.c), p: Math.max(va.p, vb.p) };
+  return {
+    ...novo, exercicios: [...exercicios, ...sobra.filter((e) => e.series.some((s) => s.feita))],
+    ultimaSerieEm: Math.max(a.ultimaSerieEm ?? 0, b.ultimaSerieEm ?? 0) || null, rev: vc.c + vc.p, vc,
+  };
+}
+
+/** O mesmo treino terminado com séries que o outro aparelho não tinha: fica a lista maior de cada exercício. Pura. */
+export function juntarFeitos(novo: TreinoFeito, outro: Pick<TreinoFeito, 'exercicios'>): TreinoFeito {
+  const sobra = [...outro.exercicios];
+  const exercicios = novo.exercicios.map((e) => {
+    const i = sobra.findIndex((x) => norm(x.nome) === norm(e.nome));
+    const o = i < 0 ? undefined : sobra.splice(i, 1)[0];
+    return o && o.series.length > e.series.length ? { ...e, series: o.series } : e;
+  });
+  return { ...novo, exercicios: [...exercicios, ...sobra.filter((e) => e.series.length)] };
+}
 
 export const ESQUECIDO_MS = 3 * 3600_000;
 const ORDEM_TIPO: TipoSerie[] = ['normal', 'aquecimento', 'falha', 'drop'];

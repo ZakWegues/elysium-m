@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FlexWidget, registerWidgetTaskHandler, requestWidgetUpdate, TextWidget, type ColorProp, type WidgetInfo, type WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { loadPairing, Pairing, resolveActiveEndpoint } from '../lib/pairing';
 import { callRpc } from '../lib/rpc';
+import { copiaDoHoje, mudancasNaFila, mudarHoje, type MetodoFila } from '../lib/hojeOffline';
 import { climaDoAparelho, lerClima } from '../lib/clima';
 import { vestirMusica } from '../lib/ilha';
 import { paletaDosWidgets } from './tema';
@@ -158,15 +159,23 @@ async function executarClique(acao: string, dados: Record<string, unknown> | und
         }
       }
       case 'HABITO': {
-        const r = await callRpc(pairing, 'habitos.marcar', { id: String(d.id ?? ''), feito: !d.feito }, { timeoutMs: 8000 });
-        return r.habito.feitoHoje ? `${r.habito.nome}: ${r.habito.sequencia} 🔥` : `${r.habito.nome} desmarcado`;
+        if (await pelaFila(pairing, 'habitos.marcar', { id: String(d.id ?? ''), feito: !d.feito })) return GUARDADO;
+        const h = copiaDoHoje().painel?.habitos.find((x) => x.id === d.id);
+        return !h ? undefined : h.feitoHoje ? `${h.nome}: ${h.sequencia} 🔥` : `${h.nome} desmarcado`;
       }
-      case 'TAREFA': await callRpc(pairing, 'tarefas.concluir', { id: String(d.id ?? '') }, { timeoutMs: 8000 }); return 'Concluída ✓';
+      case 'TAREFA': return await pelaFila(pairing, 'tarefas.concluir', { id: String(d.id ?? '') }) ? GUARDADO : 'Concluída ✓';
       default: return undefined;
     }
   } catch (err) {
     return avisoDeErro(err);
   }
+}
+
+const GUARDADO = 'Guardado, vai para o PC depois';
+/** O toque no widget entra na mesma fila do Hoje: sem o PC, não se perde. Devolve se ficou esperando. */
+async function pelaFila(pairing: Pairing, metodo: MetodoFila, params: Record<string, unknown>): Promise<boolean> {
+  await Promise.race([mudarHoje(pairing, metodo, params), new Promise((r) => setTimeout(r, 9000))]);
+  return mudancasNaFila() > 0;
 }
 
 /** O widget pronto para desenhar (nome + tamanho + dados frescos do PC). null = nome desconhecido. */

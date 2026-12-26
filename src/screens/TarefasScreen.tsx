@@ -122,7 +122,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
     desfazer.mostrar(`Apagada: ${t.texto}`,
       () => setEscondidas(s => { const n = new Set(s); n.delete(t.id); return n; }),
       async () => {
-        try { await aposMudar((await callRpc(pairing, 'tarefas.delete', { id: t.id }, { confirmed: true })).tarefas); }
+        try { await mudarHoje(pairing, 'tarefas.delete', { id: t.id }); }
         catch (e) { Alert.alert('Não deu para apagar', errMessage(e)); setEscondidas(s => { const n = new Set(s); n.delete(t.id); return n; }); }
       });
   }
@@ -142,7 +142,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
       ...(['hoje16', 'amanha', 'semana'] as const).map(para => ({
         text: para === 'hoje16' ? 'Hoje 16h' : para === 'amanha' ? 'Amanhã' : 'Semana que vem',
         onPress: async () => {
-          try { const r = await callRpc(pairing, 'tarefas.reagendarAtrasadas', { para }); await aposMudar(r.tarefas); }
+          try { await Promise.all((todas ?? []).filter(t => atrasada(t)).map(t => mudarHoje(pairing, 'tarefas.adiar', { id: t.id, para }))); }
           catch (e) { Alert.alert('Não deu para reagendar', errMessage(e)); }
         },
       })),
@@ -428,7 +428,7 @@ function EditorTarefa({ pairing, base, aoTerminar, aoApagar }: {
       // Compara com a hora ORIGINAL (a revisão pegou: comparando com a do estado, trocar só a
       // hora — ou tirar a hora — nunca contava como mudança e era descartado).
       const mudouData = quando !== montarQuando(diaInicial, horaInicial);
-      const r = await callRpc(pairing, 'tarefas.editar', {
+      await mudarHoje(pairing, 'tarefas.editar', {
         id: base.id,
         texto: texto.trim(),
         ...(mudouData ? { quando: quando ?? null, semHora: !!quando && !h } : {}),
@@ -437,7 +437,7 @@ function EditorTarefa({ pairing, base, aoTerminar, aoApagar }: {
         ...(base.feita ? { ressalva: ressalva.trim() || null } : {}),
       });
       haptica.sucesso();
-      await aoTerminar(r.tarefas);
+      await aoTerminar();
     } catch (e) { Alert.alert('Não deu para salvar', errMessage(e)); }
     finally { setSalvando(false); }
   }

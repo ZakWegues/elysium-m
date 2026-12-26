@@ -303,7 +303,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
         setTela({ t: 'inicio' });
         void haptica.sucesso();
         // Os dois entram na fila já; sem o PC, o aviso não espera a rede desistir.
-        const pronto = salvarTreinoFeito(pairing, t);
+        const pronto = salvarTreinoFeito(pairing, t, ativo);
         if (ficha) void salvarFichaNova(pairing, ficha);
         const r = await Promise.race([pronto, new Promise<null>((ok) => setTimeout(() => ok(null), 4000))]);
         toast.mostrar(r ? `Treino salvo${r.recordes.length ? ` · ${r.recordes.length} recorde${r.recordes.length === 1 ? '' : 's'}` : ''}` : 'Treino salvo no celular; vai para o PC quando ele estiver ao alcance');

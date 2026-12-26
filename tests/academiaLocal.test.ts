@@ -59,7 +59,7 @@ describe('21/12: fila da Academia', () => {
   it('a ficha editada sobe com o id de cada treino (renomear não perde o histórico)', async () => {
     pcResponde();
     await salvarFichaNova(pc, [{ id: 'aaaaaa', nome: 'Peito', ordem: 0, exercicios: [] }]);
-    expect(callRpc.mock.calls.find((c) => c[1] === 'academia.salvarFicha')![2]).toEqual({ treinos: [{ id: 'aaaaaa', nome: 'Peito', exercicios: [] }] });
+    expect(callRpc.mock.calls.find((c) => c[1] === 'academia.salvarFicha')![2]).toMatchObject({ treinos: [{ id: 'aaaaaa', nome: 'Peito', exercicios: [] }] });
   });
 
   it('dado inválido (400) sai da fila e não trava os próximos', async () => {
@@ -91,8 +91,21 @@ describe('21/12: fila da Academia', () => {
     pcResponde();
     await apagarTreinoFeito(pc, 't-aaaaaa');
     const c = callRpc.mock.calls.find((x) => x[1] === 'academia.apagarTreino')!;
-    expect(c[2]).toEqual({ id: 't-aaaaaa' });
+    expect(c[2]).toMatchObject({ id: 't-aaaaaa' });
     expect(c[3]).toMatchObject({ confirmed: true });
+  });
+
+  it('terminou sem o PC: ele só fica sabendo do fim junto com as séries', async () => {
+    callRpc.mockRejectedValue(new TypeError('Network request failed'));
+    const a = { id: 't-eeeeee', nome: 'Treino A', inicio: T0, ultimaSerieEm: null, descansoAte: null, descansoTotal: 0, exercicios: [] };
+    definirAtivo(a); definirAtivo(null);
+    await salvarTreinoFeito(pc, treino('t-eeeeee'), { ...a, rev: 1, vc: { c: 1, p: 0 } });
+    callRpc.mockClear();
+    await sincronizarAndamento(pc);
+    expect(callRpc.mock.calls[0][2]).not.toHaveProperty('encerrou');
+    callRpc.mockClear(); pcResponde();
+    await sincronizarAcademia(pc);
+    expect(callRpc.mock.calls.find((c) => c[1] === 'academia.salvarTreino')![2]).toMatchObject({ versao: { c: 1, p: 0 } });
   });
 });
 

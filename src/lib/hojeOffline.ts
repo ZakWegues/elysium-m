@@ -4,6 +4,7 @@ import { guardarJson, lerJson } from './guardar';
 import { chavePorPc } from './pcAtivo';
 import { callRpc, RpcHttpError, type ItemPlano, type Lista, type PainelHoje, type Plano, type RpcMethod, type Tarefa } from './rpc';
 import { comModelo, precoDe } from './planos';
+import { norm } from './treinoAtivo';
 
 /**
  * 16/12 — o Hoje sem internet (o dono: "às vezes eu tô na rua, sem internet, preciso ver o que
@@ -21,10 +22,10 @@ import { comModelo, precoDe } from './planos';
 
 export type MetodoFila =
   | 'planos.marcar' | 'planos.removerItem' | 'planos.editarItem' | 'planos.editar' | 'planos.apagar' | 'planos.adicionarItem'
-  | 'tarefas.concluir' | 'tarefas.reabrir' | 'tarefas.adiar' | 'tarefas.criar'
+  | 'tarefas.concluir' | 'tarefas.reabrir' | 'tarefas.adiar' | 'tarefas.criar' | 'tarefas.editar' | 'tarefas.delete'
   | 'habitos.marcar' | 'estudo.marcar' | 'treinos.marcar'
   | 'listas.add' | 'listas.toggle' | 'listas.remove';
-export type Operacao = { id: string; metodo: MetodoFila; params: Record<string, unknown>; em: number };
+export type Operacao = { id: string; metodo: MetodoFila; params: Record<string, unknown>; em: number; /** quantas vezes o PC falhou nela */ erros?: number };
 export type CopiaHoje = { painel: PainelHoje | null; planos: Plano[] | null; tarefas: Tarefa[] | null; listas: Lista[] | null; em: number };
 export type EstadoHoje = 'pronto' | 'sem-conexao' | 'sincronizando' | 'sincronizado';
 
@@ -47,6 +48,17 @@ export function adiarPara(prazo: number | undefined, para: string, agora: number
   if (!prazo) base.setHours(9, 0, 0, 0);
   return base.getTime();
 }
+
+/** "2026-12-16T14:30" ou só o dia → ms; texto que não é data fica para o PC entender. Pura. */
+function prazoDe(quando: unknown): number | undefined {
+  if (typeof quando !== 'string') return undefined;
+  const ms = new Date(quando.length === 10 ? `${quando}T08:00` : quando).getTime();
+  return Number.isNaN(ms) ? undefined : ms;
+}
+
+/** "o leite, pão; café" → ["leite", "pão", "café"] (o mesmo corte do PC, para os ids baterem). Pura. */
+const itensDoTexto = (texto: string): string[] => texto.split(/\s*(?:,|;|\n|\s+e\s+|\s+mais\s+)\s*/i)
+  .map((s) => s.trim().replace(/^(um|uma|uns|umas|o|a|os|as)\s+/i, '').replace(/[.!?]+$/, '').trim()).filter((s) => s.length > 0 && s.length <= 80);
 
 const naLista = <T extends { id: string }>(xs: T[] | null, id: unknown, f: (x: T) => T | null): T[] | null =>
   xs && xs.flatMap((x) => (x.id === id ? (f(x) ? [f(x)!] : []) : [x]));
@@ -88,9 +100,23 @@ export function aplicar(c: CopiaHoje, op: Operacao): CopiaHoje {
     case 'tarefas.adiar': return mudarTarefa(c, a.id, (t) => ({ ...t, prazo: adiarPara(t.prazo, String(a.para), op.em) }));
     case 'tarefas.criar': {
       // Com dia/hora escolhidos no editor ("2026-12-16T14:30" ou "2026-12-16"), já aparece no dia certo.
-      const prazo = typeof a.quando === 'string' && !Number.isNaN(new Date(a.quando.length === 10 ? `${a.quando}T08:00` : a.quando).getTime()) ? new Date(a.quando.length === 10 ? `${a.quando}T08:00` : a.quando).getTime() : undefined;
+      const prazo = prazoDe(a.quando);
       const t: Tarefa = { id: String(a.tempId), texto: String(a.texto), feita: false, criadaEm: op.em, origem: 'manual', ...(prazo ? { prazo, ...(a.semHora ? { semHora: true } : {}) } : {}) };
       return { ...c, tarefas: c.tarefas ? [...c.tarefas, t] : c.tarefas, painel: c.painel && { ...c.painel, tarefas: [...(c.painel.tarefas ?? []), t] } };
+    }
+    case 'tarefas.editar': return mudarTarefa(c, a.id, (t) => {
+      const n: Tarefa = { ...t };
+      if (typeof a.texto === 'string' && a.texto.trim()) n.texto = a.texto.trim();
+      if (a.quando === null) { delete n.prazo; delete n.semHora; }
+      const prazo = prazoDe(a.quando);
+      if (prazo) { n.prazo = prazo; if (a.semHora) n.semHora = true; else delete n.semHora; }
+      if (a.prioridade !== undefined) n.prioridade = (a.prioridade ?? undefined) as Tarefa['prioridade'];
+      if (a.repete !== undefined) n.repete = (a.repete ?? undefined) as Tarefa['repete'];
+      return n;
+    });
+    case 'tarefas.delete': {
+      const sem = (ts: Tarefa[] | null | undefined) => ts?.filter((t) => t.id !== a.id);
+      return { ...c, tarefas: sem(c.tarefas) ?? null, painel: c.painel && { ...c.painel, tarefas: sem(c.painel.tarefas) } };
     }
     case 'habitos.marcar': return {
       ...c, painel: c.painel && { ...c.painel, habitos: c.painel.habitos.map((h) => (h.id === a.id && a.dia === diaDe(Date.now()) ? { ...h, feitoHoje: a.feito !== false } : h)) },
@@ -106,17 +132,30 @@ export function aplicar(c: CopiaHoje, op: Operacao): CopiaHoje {
       return { ...c, painel: { ...c.painel!, paraHoje: { ...c.painel!.paraHoje!, treino: { ...t, feito: a.feito !== false } } } };
     }
     case 'listas.add': {
-      const textos = String(a.texto).split(/\s*,\s*|\s+e\s+/).map((x) => x.trim()).filter(Boolean);
       const alvo = String(a.lista ?? 'compras').toLowerCase();
-      const itens = textos.map((texto, k) => ({ id: `${a.tempId}-${k}`, texto, feito: false, em: op.em }));
+      const itens = itensDoTexto(String(a.texto)).map((texto, k) => ({ id: `${a.tempId}-${k}`, texto, feito: false, em: op.em }));
       if (!c.listas) return c;
       const tem = c.listas.some((l) => l.nome.toLowerCase() === alvo);
-      return { ...c, listas: tem ? c.listas.map((l) => (l.nome.toLowerCase() === alvo ? { ...l, itens: [...l.itens, ...itens] } : l))
+      // O que já está na lista volta a faltar, sem repetir (como no PC).
+      const juntar = (l: Lista): Lista => {
+        const pedido = new Set(itens.map((i) => norm(i.texto))), ja = new Set(l.itens.map((i) => norm(i.texto)));
+        return { ...l, itens: [...l.itens.map((i) => (pedido.has(norm(i.texto)) ? { ...i, feito: false } : i)), ...itens.filter((i) => !ja.has(norm(i.texto)))] };
+      };
+      return { ...c, listas: tem ? c.listas.map((l) => (l.nome.toLowerCase() === alvo ? juntar(l) : l))
         : [...c.listas, { id: `${a.tempId}-lista`, nome: String(a.lista ?? 'Compras'), atualizadaEm: op.em, itens }] };
     }
     case 'listas.toggle': return { ...c, listas: naLista(c.listas, a.listaId, (l) => ({ ...l, itens: l.itens.map((i) => (i.id === a.itemId ? { ...i, feito: a.feito === true } : i)) })) };
     case 'listas.remove': return { ...c, listas: naLista(c.listas, a.listaId, (l) => ({ ...l, itens: l.itens.filter((i) => i.id !== a.itemId) })) };
   }
+}
+
+/** Os ids provisórios da cópia viram os de verdade. Pura. */
+function trocarNaCopia(c: CopiaHoje, mapa: Record<string, string>): CopiaHoje {
+  const t = <T extends { id: string }>(x: T): T => (mapa[x.id] ? { ...x, id: mapa[x.id] } : x);
+  return {
+    ...c, painel: c.painel && { ...c.painel, tarefas: c.painel.tarefas?.map(t) }, tarefas: c.tarefas?.map(t) ?? null,
+    planos: c.planos?.map((p) => ({ ...p, itens: p.itens.map(t) })) ?? null, listas: c.listas?.map((l) => ({ ...t(l), itens: l.itens.map(t) })) ?? null,
+  };
 }
 
 export const aplicarFila = (c: CopiaHoje, fila: Operacao[]): CopiaHoje => fila.reduce(aplicar, c);
@@ -131,6 +170,7 @@ export function trocarIds(fila: Operacao[], mapa: Record<string, string>): Opera
 export function idsDaResposta(op: Operacao, r: Record<string, unknown>): Record<string, string> {
   const a = op.params;
   if (op.metodo === 'planos.adicionarItem') {
+    if (typeof r.item === 'string') return { [String(a.tempId)]: r.item };
     const it = [...((r.plano as Plano | undefined)?.itens ?? [])].reverse().find((i) => i.titulo.toLowerCase() === String(a.titulo).trim().toLowerCase());
     return it ? { [String(a.tempId)]: it.id } : {};
   }
@@ -138,9 +178,8 @@ export function idsDaResposta(op: Operacao, r: Record<string, unknown>): Record<
   if (op.metodo === 'listas.add') {
     const l = r.lista as Lista | undefined;
     if (!l) return {};
-    const textos = String(a.texto).split(/\s*,\s*|\s+e\s+/).map((x) => x.trim()).filter(Boolean);
     const mapa: Record<string, string> = { [`${a.tempId}-lista`]: l.id };
-    textos.forEach((t, k) => { const it = l.itens.find((i) => i.texto.toLowerCase() === t.toLowerCase()); if (it) mapa[`${a.tempId}-${k}`] = it.id; });
+    itensDoTexto(String(a.texto)).forEach((t, k) => { const it = l.itens.find((i) => norm(i.texto) === norm(t)); if (it) mapa[`${a.tempId}-${k}`] = it.id; });
     return mapa;
   }
   return {};
@@ -161,6 +200,8 @@ let base: CopiaHoje = VAZIA;
 let fila: Operacao[] = [];
 /** Já foram ao PC, mas a cópia ainda não foi relida: continuam valendo na tela até reler. */
 let enviadas: Operacao[] = [];
+/** O id de verdade de cada provisório que já subiu: a tela pode ainda estar com o provisório na mão. */
+let reais: Record<string, string> = {};
 let estado: EstadoHoje = 'pronto';
 let chaveCarregada = '';
 let vista: { copia: CopiaHoje; fila: number; estado: EstadoHoje; em: number } = { copia: VAZIA, fila: 0, estado, em: 0 };
@@ -188,7 +229,7 @@ export async function carregarHojeOffline(): Promise<void> {
   chaveCarregada = chave;
   base = { ...VAZIA, ...await lerJson<Partial<CopiaHoje>>(chave, {}) };
   fila = await lerJson<Operacao[]>(kFila(), []);
-  enviadas = [];
+  enviadas = []; reais = {};
   avisar();
 }
 
@@ -196,23 +237,33 @@ export function useHoje(): typeof vista {
   return useSyncExternalStore((f) => { ouvintes.add(f); return () => ouvintes.delete(f); }, () => vista);
 }
 export const copiaDoHoje = (): CopiaHoje => vista.copia;
+export const mudancasNaFila = (): number => fila.length;
 
-const ehDeRede = (e: unknown) => !(e instanceof RpcHttpError) && !(e instanceof Error && /token|confirma/i.test(e.message));
+/**
+ * O PC entendeu e disse não (400, 404, falta confirmar): insistir não muda nada. Sem rede, código vencido
+ * ou celular pausado, a mudança espera; erro dele (5xx) também, até a quinta vez.
+ */
+const recusou = (e: unknown, op: Operacao) => (e instanceof RpcHttpError
+  ? e.status === 400 || e.status === 404 || (e.status >= 500 && (op.erros ?? 0) >= 4)
+  : e instanceof Error && /confirma/i.test(e.message));
 
 /** Relê tudo do PC (o que vier fica; o que falhar continua da cópia). Devolve se falou com o PC. */
 async function lerDoPc(pairing: Pairing): Promise<boolean> {
+  const chave = kCopia();
   const [pa, pl, ta, li] = await Promise.allSettled([
     callRpc(pairing, 'hoje.painel', {}, { timeoutMs: 15000 }),
     callRpc(pairing, 'planos.listar', { lembraNoCelular: true }, { timeoutMs: 15000 }),
     callRpc(pairing, 'tarefas.list', { filtro: 'todas' }, { timeoutMs: 15000 }),
     callRpc(pairing, 'listas.list', {}, { timeoutMs: 15000 }),
   ]);
-  if (pa.status === 'rejected' && pl.status === 'rejected') return false;
+  if ((pa.status === 'rejected' && pl.status === 'rejected') || kCopia() !== chave) return false;
+  // A parte que não veio guarda o que já tinha subido.
+  const antes = trocarNaCopia(aplicarFila(base, enviadas), reais);
   base = {
-    painel: pa.status === 'fulfilled' ? pa.value : base.painel,
-    planos: pl.status === 'fulfilled' ? pl.value.planos : base.planos,
-    tarefas: ta.status === 'fulfilled' ? ta.value.tarefas : base.tarefas,
-    listas: li.status === 'fulfilled' ? li.value.listas : base.listas,
+    painel: pa.status === 'fulfilled' ? pa.value : antes.painel,
+    planos: pl.status === 'fulfilled' ? pl.value.planos : antes.planos,
+    tarefas: ta.status === 'fulfilled' ? ta.value.tarefas : antes.tarefas,
+    listas: li.status === 'fulfilled' ? li.value.listas : antes.listas,
     em: Date.now(),
   };
   enviadas = [];
@@ -229,18 +280,31 @@ const recusas = new Map<string, string>();
 export function sincronizarHoje(pairing: Pairing): Promise<boolean> {
   rodando ??= (async () => {
     await carregarHojeOffline();
-    const tinha = fila.length;
+    const tinha = fila.length, chave = chaveCarregada;
     if (tinha) { estado = 'sincronizando'; avisar(); }
     while (fila.length) {
       const op = fila[0];
       try {
-        const r = await callRpc(pairing, op.metodo as RpcMethod, { ...op.params, em: op.em }, { timeoutMs: 12000 }) as Record<string, unknown>;
-        fila = trocarIds(fila.slice(1), idsDaResposta(op, r));
+        const r = await callRpc(pairing, op.metodo as RpcMethod, { ...op.params, em: op.em }, { timeoutMs: 12000, ...(op.metodo === 'tarefas.delete' ? { confirmed: true } : {}) }) as Record<string, unknown>;
+        if (chaveCarregada !== chave) return false; // trocou de PC no meio: a fila agora é outra
+        const ids = idsDaResposta(op, r);
+        reais = { ...reais, ...ids };
+        fila = trocarIds(fila.slice(1), ids);
         enviadas.push(op);
         // A tarefa com hora anotada sem o PC tinha um aviso local: agora o PC cuida (e o espelho agenda).
         if (op.metodo === 'tarefas.criar') void cancelarAvisoLocal(String(op.params.tempId));
       } catch (e) {
-        if (ehDeRede(e)) { estado = 'sem-conexao'; guardar(); avisar(); return false; }
+        if (chaveCarregada !== chave) return false;
+        if (!recusou(e, op)) {
+          if (e instanceof RpcHttpError && e.status >= 500) fila = [{ ...op, erros: (op.erros ?? 0) + 1 }, ...fila.slice(1)];
+          estado = 'sem-conexao'; guardar(); avisar(); return false;
+        }
+        // PC antigo não aceita uma hora que já passou: a tarefa entra sem data em vez de sumir.
+        if (op.metodo === 'tarefas.criar' && (prazoDe(op.params.quando) ?? Infinity) < Date.now()) {
+          const { quando: _q, semHora: _s, ...params } = op.params;
+          fila = [{ ...op, params }, ...fila.slice(1)];
+          continue;
+        }
         // O PC recusou (404: já não existe lá; 400/403): sai da fila — insistir não muda nada.
         if (!(e instanceof RpcHttpError && e.status === 404)) recusas.set(op.id, e instanceof Error ? e.message : String(e));
         fila = fila.slice(1);
@@ -267,7 +331,7 @@ export async function mudarHoje(pairing: Pairing, metodo: MetodoFila, params: Re
   if (metodo === 'planos.adicionarItem' || metodo === 'tarefas.criar' || metodo === 'listas.add') extra.tempId = novoTmp();
   if (metodo === 'habitos.marcar' || metodo === 'estudo.marcar' || metodo === 'treinos.marcar') extra.dia = diaDe(em);
   if (metodo === 'planos.adicionarItem' && params.preco !== undefined && typeof params.preco !== 'number') { const n = precoDe(String(params.preco)); if (n !== null) extra.preco = n; }
-  const op: Operacao = { id: novoTmp(), metodo, params: { ...params, ...extra }, em };
+  const [op] = trocarIds([{ id: novoTmp(), metodo, params: { ...params, ...extra }, em }], reais);
   fila = [...fila, op];
   guardar(); avisar();
   // Se uma sincronia já estava no fim (relendo do PC), esta mudança ainda não subiu: mais uma volta.
@@ -298,4 +362,4 @@ async function cancelarAvisoLocal(id: string): Promise<void> {
 }
 
 /** Só para testes. */
-export function _zerarHoje(): void { base = VAZIA; fila = []; enviadas = []; estado = 'pronto'; chaveCarregada = ''; recusas.clear(); avisar(); }
+export function _zerarHoje(): void { base = VAZIA; fila = []; enviadas = []; reais = {}; estado = 'pronto'; chaveCarregada = ''; recusas.clear(); avisar(); }
