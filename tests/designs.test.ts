@@ -44,8 +44,10 @@ describe('as mesmas funções em qualquer design (24/12)', () => {
     const pc = ids(fs.readFileSync(path.join(doPc, 'inicio.js'), 'utf8').replace(/\r\n/g, '\n'));
     /** Mesmo widget, nome diferente em cada catálogo. */
     const MESMO: Record<string, string> = { caixa: 'recados', insights: 'avisos', timer: 'timers' };
-    /** Só no PC: a rede do celular mora em Conexões. Só no celular: "Para ouvir" (no PC é da aba Música). Seu dia, Academia e Uma rápida, no PC, moram no palco.js. */
-    const SO_NO_PC = ['rede'], SO_NO_CELULAR = ['ouvir', 'dia', 'academia', 'rapida'];
+    /** Só no PC: a rede do celular mora em Conexões. Só no celular: "Para ouvir" (no PC é da aba Música). Os que no PC moram no palco.js estão em NO_PALCO. */
+    const SO_NO_PC = ['rede'], NO_PALCO = ['dia', 'academia', 'rapida', 'jogos'], SO_NO_CELULAR = ['ouvir', ...NO_PALCO];
+    const palco = fs.readFileSync(path.join(doPc, 'palco.js'), 'utf8').replace(/\r\n/g, '\n');
+    expect(NO_PALCO.filter((i) => !palco.includes(`\n  ${i}: {\n    titulo:`))).toEqual([]);
     const cel = ids(cards);
     expect(pc.map((i) => MESMO[i] ?? i).filter((i) => !cel.includes(i) && !SO_NO_PC.includes(i))).toEqual([]);
     expect(cel.filter((i) => !pc.some((p) => (MESMO[p] ?? p) === i) && !SO_NO_CELULAR.includes(i))).toEqual([]);
