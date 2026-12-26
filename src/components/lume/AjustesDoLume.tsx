@@ -50,7 +50,7 @@ export function AjustesDoLume({ pairing, pele }: { pairing: Pairing; pele: PeleD
       </View>
       <View style={styles.linha}>
         <View style={{ flex: 1, gap: 2 }}><Titulo pele={pele}>Explicar os jogos em voz alta</Titulo><Text variant="caption" color={pele.fraco}>Por escrito ele sempre explica.</Text></View>
-        <VidroSwitch value={a.lumeFalaNoJogo !== false} onValueChange={(v) => gravar({ lumeFalaNoJogo: v })} accessibilityLabel="Explicar os jogos em voz alta" cor={pele.destaque} />
+        <VidroSwitch value={a.lumeFalaNoJogo !== false} onValueChange={(v) => gravar({ lumeFalaNoJogo: v })} accessibilityLabel="Explicar os jogos em voz alta" cor={pele.destaque} polegar={pele.destaque === '#FFFFFF' ? pele.sobreDestaque : undefined} />
       </View>
       <View style={{ gap: 12 }}>
         <Titulo pele={pele}>Programas que ele não vê nem toca</Titulo>
