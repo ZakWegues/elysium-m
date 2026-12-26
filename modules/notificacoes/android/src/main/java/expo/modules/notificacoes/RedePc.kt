@@ -1,9 +1,8 @@
 package expo.modules.notificacoes
 
 import android.content.Context
+import expo.modules.confianca.LigacaoAoPc
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.SecureRandom
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -23,7 +22,7 @@ internal object RedePc {
     if (token.isEmpty()) return null
     val corpo = JSONObject().put("method", metodo).put("params", params).toString().toByteArray()
     for (base in enderecos) {
-      val con = runCatching { URL(base.trimEnd('/') + "/api/rpc").openConnection() as HttpURLConnection }.getOrNull() ?: continue
+      val con = runCatching { LigacaoAoPc.abrir(base.trimEnd('/') + "/api/rpc") }.getOrNull() ?: continue
       try {
         con.connectTimeout = 3000; con.readTimeout = 8000
         con.requestMethod = "POST"; con.doOutput = true

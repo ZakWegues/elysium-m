@@ -1,9 +1,9 @@
 package expo.modules.lume
 
+import expo.modules.confianca.LigacaoAoPc
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.security.SecureRandom
 import javax.crypto.Mac
@@ -12,7 +12,8 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * A conversa do Lume com o PC: os mesmos pedidos do app (`/api/command` e a voz neural de
  * `/api/tts`), com a mesma assinatura por pedido (`v1:segundos:nonce:hmac`, lib/assinatura.ts) e
- * os mesmos endereços (rede de casa primeiro, a ponte por último). Roda fora da linha principal.
+ * os mesmos endereços (rede de casa primeiro, a ponte por último), em https com o certificado do PC
+ * conferido (`LigacaoAoPc`). Roda fora da linha principal.
  */
 internal object Rede {
   private val aleatorio = SecureRandom()
@@ -29,7 +30,7 @@ internal object Rede {
   }
 
   private fun abrir(base: String, caminho: String, metodo: String, token: String): HttpURLConnection {
-    val con = URL(base.trimEnd('/') + caminho).openConnection() as HttpURLConnection
+    val con = LigacaoAoPc.abrir(base.trimEnd('/') + caminho)
     con.connectTimeout = 3500
     // A Ely pode levar uns segundos (pesquisa, Hermes); pela ponte o primeiro pedido abre o túnel.
     con.readTimeout = 95_000
@@ -64,11 +65,11 @@ internal object Rede {
 
   /**
    * Um método do `/api/rpc` (o mesmo caminho do app). Devolve o resultado e o endereço que atendeu.
-   * `quem` é o endereço que já respondeu nesta conversa: vai primeiro, para o acompanhamento ser rápido.
+   * `quem` é o endereço que já respondeu nesta conversa: vai primeiro (se ainda vale), para o acompanhamento ser rápido.
    */
   fun rpc(enderecos: List<String>, token: String, metodo: String, params: JSONObject = JSONObject(), prazoMs: Int = 10_000, quem: String? = null, manter: Boolean = false): Pair<JSONObject, String>? {
     val corpo = JSONObject().put("method", metodo).put("params", params).toString().toByteArray()
-    for (base in listOfNotNull(quem) + enderecos.filter { it != quem }) {
+    for (base in enderecos.sortedByDescending { it == quem }) {
       val con = runCatching { abrir(base, "/api/rpc", "POST", token) }.getOrNull() ?: continue
       try {
         con.readTimeout = prazoMs

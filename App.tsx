@@ -572,6 +572,18 @@ function AppInner() {
     atalhoPendente.current = null;
     void atalho(a);
   }, [pairing, atalho]);
+  // O bloco "Abrir no PC" com o app fechado: o pedido também espera o pareamento carregar.
+  const acordarPendente = useRef(false);
+  const abrirNoPc = useCallback(() => {
+    const p = pairingRef.current;
+    if (!p) { acordarPendente.current = true; return; }
+    void acordarComIlha(p).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => avisar('Não consegui acordar o PC.'));
+  }, []);
+  useEffect(() => {
+    if (!pairing || !acordarPendente.current) return;
+    acordarPendente.current = false;
+    abrirNoPc();
+  }, [pairing, abrirNoPc]);
 
   // Bloco 129: ouvir "Elysium" só com o app na frente, na Início ou no Chat, com o microfone
   // livre (sem pedido por voz, gravação ou fala em curso) e sem Ajustes aberto por cima.
@@ -639,8 +651,11 @@ function AppInner() {
       const id = idDaTelaMandada(`tela:${decodeURIComponent(/[?&]id=([^&#]+)/.exec(url)?.[1] ?? '')}`);
       if (id) abrirTelaMandada(id);
     }
-    else if (destino === 'acordar' && pairingRef.current) void acordarComIlha(pairingRef.current).then((r) => Alert.alert('Abrir no PC', fraseDoAcordar(r))).catch(() => avisar('Não consegui acordar o PC.'));
-  }, []));
+    // 25/12: só o nosso bloco (com a chave) liga o PC; um link de fora só abre a aba PC.
+    else if (destino === 'acordar') {
+      void urlDoWidget(url).then((nosso) => { if (nosso) abrirNoPc(); else setScreen('control'); }).catch(() => {});
+    }
+  }, [abrirNoPc]));
 
   // 13/12 noite: a Ely leva a uma página ("me leva para o monitor do PC"): `irPara(tela)`.
   useEffect(() => aoIrPara((tela) => {

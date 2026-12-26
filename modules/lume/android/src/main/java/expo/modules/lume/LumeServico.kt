@@ -147,6 +147,8 @@ class LumeServico : Service() {
 
   /** O design ou o tema mudou no app: redesenha o que está na tela. */
   fun aplicarConfig() = principal.post {
+    // O endereço que respondeu antes pode ter saído da lista (o http, quando o https foi aprendido).
+    if (base !in Config.enderecos(this)) base = null
     pele = Pele(this)
     canto?.vestir(pele); botao?.vestir(pele)
     if (painel != null && !trabalhando && !ouvindo) fecharPainel()

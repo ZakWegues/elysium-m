@@ -39,8 +39,8 @@ import kotlin.math.min
 class LumeAcesso : AccessibilityService() {
   companion object { @Volatile var atual: LumeAcesso? = null }
 
-  /** Erro que o motor entende: `parado` encerra a tarefa. */
-  internal class Falha(msg: String, val parado: String? = null) : Exception(msg)
+  /** Erro que o motor entende: `parado` encerra a tarefa. `motivo` diz ao PC quem parou, numa palavra. */
+  internal class Falha(msg: String, val parado: String? = null, val motivo: String? = null) : Exception(msg)
 
   private val principal = Handler(Looper.getMainLooper())
   private var bloqueados: List<String> = emptyList()
@@ -49,33 +49,43 @@ class LumeAcesso : AccessibilityService() {
   @Volatile private var ultimoGesto = 0L
   /** Bloqueou a tela ou tocou nela: a próxima ordem já não vale. */
   @Volatile private var interrompido: Falha? = null
+  /** Parada que não veio da pílula: com uma pergunta aberta não há ordem que a leve ao PC. */
+  internal val paradaDeFora: String? get() = interrompido?.motivo?.takeIf { it == "tela" || it == "permissao" }
   internal var camada: CamadaDoLume? = null
     private set
 
   private val telaApagou = object : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { interromper("a tela foi bloqueada", "parar") }
+    override fun onReceive(c: Context, i: Intent) { interromper("a tela foi bloqueada", "parar", "tela") }
   }
 
   override fun onServiceConnected() { atual = this }
   override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
   override fun onInterrupt() {}
-  override fun onUnbind(i: Intent?): Boolean { interromper("a permissão foi desligada", "parar"); desmontar(); if (atual === this) atual = null; return super.onUnbind(i) }
+  override fun onUnbind(i: Intent?): Boolean { interromper("a permissão foi desligada", "parar", "permissao"); desmontar(); if (atual === this) atual = null; return super.onUnbind(i) }
 
-  fun interromper(porQue: String, parado: String) { if (camada != null) interrompido = Falha(porQue, parado) }
+  fun interromper(porQue: String, parado: String, motivo: String) { if (TarefaNoCelular.rodando) interrompido = Falha(porQue, parado, motivo) }
 
-  // ── começo e fim da tarefa (linha principal) ─────────────────────────────
+  // ── começo e fim da tarefa ───────────────────────────────────────────────
 
-  internal fun montar(aoParar: () -> Unit, aoResponder: (Boolean) -> Unit, aoDizer: (String) -> Unit) {
-    interrompido = null; trocarTudo = false; bloqueados = emptyList()
+  /**
+   * Esquece a tarefa anterior, na hora e antes de a nova rodar. Isto ficava em `montar`, que espera a vez
+   * na linha principal: a primeira ordem chegava antes, com o Parar da outra ainda guardado.
+   */
+  internal fun limpar() { interrompido = null; trocarTudo = false; bloqueados = emptyList() }
+
+  /** Na linha principal, como `desmontar`. */
+  internal fun montar(aoParar: () -> Unit, aoResponder: (Boolean) -> Unit, aoDizer: (String) -> Unit): CamadaDoLume {
     camada?.tirar()
-    camada = CamadaDoLume(this, Pele(this), aoParar, aoResponder, aoDizer) {
+    val nova = CamadaDoLume(this, Pele(this), aoParar, aoResponder, aoDizer) {
       // Toque fora da pílula. O do próprio Lume também chega aqui, então o recente não conta.
-      if (SystemClock.uptimeMillis() - ultimoGesto > 900) interromper("você mexeu na tela", "toque")
+      if (SystemClock.uptimeMillis() - ultimoGesto > 900) interromper("você mexeu na tela", "toque", "toque")
     }.also { it.por() }
+    camada = nova
     runCatching {
       val f = IntentFilter(Intent.ACTION_SCREEN_OFF)
       if (Build.VERSION.SDK_INT >= 33) registerReceiver(telaApagou, f, Context.RECEIVER_NOT_EXPORTED) else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(telaApagou, f)
     }
+    return nova
   }
   internal fun desmontar() {
     runCatching { unregisterReceiver(telaApagou) }

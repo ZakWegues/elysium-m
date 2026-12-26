@@ -4,11 +4,10 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Base64
+import expo.modules.confianca.LigacaoAoPc
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -146,8 +145,7 @@ internal object Guarda {
   }
 
   private fun postar(url: String, corpo: ByteArray): Boolean {
-    if (!url.startsWith("http://")) return false
-    val con = URL(url).openConnection() as HttpURLConnection
+    val con = runCatching { LigacaoAoPc.abrir(url) }.getOrNull() ?: return false
     return try {
       con.connectTimeout = 3500
       // Pela ponte, o primeiro pedido abre o túnel.

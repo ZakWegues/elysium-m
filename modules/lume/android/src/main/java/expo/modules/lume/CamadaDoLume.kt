@@ -107,6 +107,7 @@ internal class CamadaDoLume(private val c: Context, private val pele: Pele, priv
   }
   /** Acabou: o resultado fica um pouco e a pílula sai com um toque. */
   fun terminar(fim: String) {
+    texto.maxLines = 8 // o fim é para ler inteiro
     mostrar(fim, "", ""); cursor.sumir(); icone.energia = 0f; pedindo = "fim"
     parar.text = "Fechar"; parar.contentDescription = "Fechar"; (parar.background as GradientDrawable).setColor(pele.campo); parar.setTextColor(pele.texto)
   }

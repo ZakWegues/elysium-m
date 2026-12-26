@@ -74,7 +74,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store",
+      ["expo-secure-store", { "configureAndroidBackup": false }],
       [
         "expo-camera",
         {
@@ -91,6 +91,7 @@
       "expo-local-authentication",
       "./plugins/withReleaseSigning",
       "./plugins/withGradleMemory",
+      "./plugins/withBackupRules",
       [
         "expo-build-properties",
         {

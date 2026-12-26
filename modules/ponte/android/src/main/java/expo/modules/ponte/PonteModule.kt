@@ -53,6 +53,9 @@ internal object Ponte {
     runCatching { arquivo(c).readText() }.getOrNull()?.let { ligar(it) }
   }
 
+  @Synchronized
+  fun escutaNa(porta: Int) = tunel?.escutaNa(porta) == true
+
   fun estado(): Map<String, Any?> = mapOf("escutando" to (tunel?.escutando == true), "aberta" to (tunel?.aberta == true), "erro" to tunel?.erro)
 
   private fun ligar(texto: String) {
@@ -68,6 +71,11 @@ internal object Ponte {
   }
 
   private fun bytes(hex: String) = ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+}
+
+/** 25/12: para os outros módulos nativos. O túnel DESTE processo é quem está nesta porta? */
+object TunelDaPonte {
+  fun escutaNa(porta: Int) = Ponte.escutaNa(porta)
 }
 
 /** Só para o Android nos chamar no começo do processo. */

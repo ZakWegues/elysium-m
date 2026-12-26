@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { uuid } from 'expo-modules-core';
 
 /**
  * A chave do widget "Falar com a Ely" (fase 20, bloco 201).
@@ -11,11 +12,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const CHAVE = 'elysium_chave_widget_v1';
 let emMemoria: string | null = null;
 
-function nova(): string {
-  let s = '';
-  for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
-  return s;
-}
+/** Do gerador seguro do Android (o UUID v4 dele), em 32 hex. */
+const nova = (): string => uuid.v4().replace(/-/g, '');
 
 let pendente: Promise<string> | null = null;
 
