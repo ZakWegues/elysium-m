@@ -416,7 +416,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
               <SectionHeader titulo="Histórico" />
               <ListGroup>
                 {copia.historico.slice(0, 15).map((h, i) => (
-                  <ListRow key={h.id} esquerda={<IconeDoCorpo parte={parteDoTreino(h, copia)} lado={40} />} titulo={h.nome} detalhe={`${dataCurta(h.inicio)} · ${Math.max(1, Math.round((h.fim - h.inicio) / 60000))} min · ${h.series} ${h.series === 1 ? 'série' : 'séries'}`}
+                  <ListRow key={h.id} esquerda={<IconeDoCorpo parte={parteDoTreino(h, copia)} lado={40} />} titulo={h.nome} detalhe={`${dataCurta(h.inicio)} · ${h.series} ${h.series === 1 ? 'série' : 'séries'}`}
                     valor={kgTxt(h.volume)} acessorio="seta" divisor={i > 0} onPress={() => setTela({ t: 'historico', h })} />
                 ))}
               </ListGroup>

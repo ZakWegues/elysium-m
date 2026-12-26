@@ -478,7 +478,7 @@ function PainelLembretes({ pairing, onError }: { pairing: Pairing; onError: Erro
         </View>
       ))}
       <Text variant="caption" color={palette.textMuted}>
-        Quando disparar, o PC fala e manda uma notificação para o celular — mesmo fora de casa.
+        Quando disparar, o PC fala e manda uma notificação para o celular, mesmo fora de casa.
       </Text>
     </View>
   );
@@ -579,7 +579,7 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
 
   return (
     <View style={{ gap: tokens.spacing.md }}>
-      <Dica texto="Fatos curtos que a Ely usa nas conversas. Até 60, de 200 letras cada — toque num para corrigir." />
+      <Dica texto="Fatos curtos que a Ely usa nas conversas. Até 60, de 200 letras cada. Toque num para corrigir." />
       {loading && <ActivityIndicator color={palette.primary} />}
       {!loading && facts.length === 0 && <Vazio icone="bookmark" texto="Nada guardado ainda." />}
       {facts.length > 5 && (
@@ -1068,7 +1068,7 @@ function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: 
             <Text variant="caption" color={palette.textMuted}>{l.nota}</Text>
           </View>
           <Text variant="label">{tamanho(l.bytes)}</Text>
-          <Toque onPress={() => (l.id === 'downloads' ? abrir('downloads') : limpar(l.id))} disabled={!!ocupado || (l.id !== 'downloads' && !l.bytes)}>
+          <Toque hitSlop={6} onPress={() => (l.id === 'downloads' ? abrir('downloads') : limpar(l.id))} disabled={!!ocupado || (l.id !== 'downloads' && !l.bytes)}>
             <View style={[styles.botaoJanela, { borderRadius: tokens.radii.md, backgroundColor: l.id === 'downloads' ? palette.primarySoft : palette.errorSoft, paddingHorizontal: 12 }]}>
               <Text variant="caption" color={l.id === 'downloads' ? palette.primary : palette.error}>
                 {l.id === 'downloads' ? 'Abrir' : l.id === 'lixeira' ? 'Esvaziar' : 'Limpar'}

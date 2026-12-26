@@ -367,7 +367,7 @@ export default function TrackpadFullscreen({
                 onChangeText={aoDigitar}
                 onSubmitEditing={aoEnter}
                 submitBehavior="submit"
-                placeholder="Digite — vai aparecendo no PC"
+                placeholder="Digite, vai aparecendo no PC"
                 placeholderTextColor={palette.textMuted}
                 autoCorrect={false}
                 style={[styles.input, { borderRadius: tokens.radii.md, borderColor: palette.border, color: palette.text, backgroundColor: palette.surface }]}
