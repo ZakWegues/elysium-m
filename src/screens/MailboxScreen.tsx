@@ -333,8 +333,8 @@ export default function MailboxScreen({
     ], { cancelable: true });
     if (!texto) { mais(); return; }
     Alert.alert('Recado', titulo, [
-      { text: 'Copiar', onPress: () => { Clipboard.setStringAsync(texto).catch(() => {}); } },
-      { text: 'Compartilhar', onPress: () => { Share.share({ message: texto }).catch(() => {}); } },
+      { text: 'Copiar', onPress: () => { Clipboard.setStringAsync(texto).catch(() => avisar('Não consegui copiar.')); } },
+      { text: 'Compartilhar', onPress: () => { Share.share({ message: texto }).catch(() => avisar('Não consegui compartilhar.')); } },
       { text: 'Mais…', onPress: mais },
     ], { cancelable: true });
   }

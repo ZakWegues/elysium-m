@@ -1063,9 +1063,9 @@ export default function ChatScreen({
     if (item.from === 'error' || item.id === 'welcome') return;
     haptica.leve();
     const puro = item.from === 'reply' ? textoPuro(item.text) : item.text;
-    const copiar = { text: 'Copiar', onPress: () => { Clipboard.setStringAsync(puro).catch(() => {}); } };
+    const copiar = { text: 'Copiar', onPress: () => { Clipboard.setStringAsync(puro).catch(() => avisar('Não consegui copiar.')); } };
     // Fase 23: compartilhar com qualquer app (folha do Android).
-    const compartilhar = { text: 'Compartilhar', onPress: () => { Share.share({ message: puro }).catch(() => {}); } };
+    const compartilhar = { text: 'Compartilhar', onPress: () => { Share.share({ message: puro }).catch(() => avisar('Não consegui compartilhar.')); } };
     if (item.from === 'me') {
       // Editar só a última pergunta digitada que já teve resposta (como o Refazer).
       const ultimaMinha = [...messages].reverse().find(m => m.from === 'me');
@@ -1519,7 +1519,7 @@ export default function ChatScreen({
               {item.fontes?.length ? (
                 <View style={styles.fontes}>
                   {item.fontes.map((f, i) => (
-                    <Pressable key={f.url} onPress={() => { if (/^https?:\/\//i.test(f.url)) Linking.openURL(f.url).catch(() => {}); }}
+                    <Pressable key={f.url} onPress={() => { if (/^https?:\/\//i.test(f.url)) Linking.openURL(f.url).catch(() => avisar('Não consegui abrir o link.')); }}
                       style={[styles.fonte, { borderColor: palette.border, borderRadius: tokens.radii.lg }]}>
                       <Text variant="caption" color={palette.primary}>{i + 1}</Text>
                       <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{hostDe(f.url)}</Text>
@@ -1566,7 +1566,7 @@ export default function ChatScreen({
             {item.from === 'reply' && ultima && !sending ? (
               <View style={styles.acoesResposta}>
                 {([
-                  ['copy', 'Copiar', () => { Clipboard.setStringAsync(textoPuro(item.text)).catch(() => {}); ToastAndroid?.show('Copiado.', ToastAndroid.SHORT); }, true],
+                  ['copy', 'Copiar', () => { Clipboard.setStringAsync(textoPuro(item.text)).then(() => ToastAndroid?.show('Copiado.', ToastAndroid.SHORT)).catch(() => avisar('Não consegui copiar.')); }, true],
                   ['volume-2', 'Ouvir', () => { void falar(textoPuro(item.text), pairing); }, true],
                   ['rotate-cw', 'Refazer', () => refazer(item), !!perguntaDe(item)],
                   ['layout', 'Ver como tela', () => { void telaDaResposta(item); }, !item.tela && !item.musicas && item.text.length > 80],

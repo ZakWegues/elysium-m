@@ -1,4 +1,5 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { diagTela, erroCurto } from './telaDiag';
+import { guardarJson, lerJson } from './guardar';
 import type { Plano } from './rpc';
 
 /**
@@ -36,23 +37,25 @@ export function jaTocouAqui(agendados: LembreteAgendado[], ref: string | undefin
 }
 
 export async function lembretesAgendados(): Promise<LembreteAgendado[]> {
-  try { return JSON.parse((await AsyncStorage.getItem(CHAVE)) ?? '[]') as LembreteAgendado[]; } catch { return []; }
+  return lerJson<LembreteAgendado[]>(CHAVE, []);
 }
 
 const chaveDe = (l: LembreteAgendado) => `${l.id}|${l.hora}|${l.corpo}|${l.titulo}`;
 
-/** Agenda o que mudou e cancela o que saiu. Sem o módulo de notificação (prévia web), só guarda. */
+/** Agenda o que mudou e cancela o que saiu. Sem o módulo de notificação (prévia web), nada fica marcado. */
 export async function agendarLembretesDosPlanos(planos: Plano[]): Promise<void> {
   const { notificacoesAtivas } = await import('./notificacoes');
   const querendo = (await notificacoesAtivas()) ? lembretesDosPlanos(planos) : [];
   const antes = await lembretesAgendados();
   const novas = new Set(querendo.map(chaveDe));
   const velhas = new Set(antes.map(chaveDe));
+  // Só entra na lista o que o Android aceitou: o que falhou é tentado de novo na próxima volta.
+  const marcados: LembreteAgendado[] = [];
   try {
     const N = await import('expo-notifications');
     for (const l of antes) if (!novas.has(chaveDe(l))) await N.cancelScheduledNotificationAsync(l.id).catch(() => {});
     for (const l of querendo) {
-      if (velhas.has(chaveDe(l))) continue;
+      if (velhas.has(chaveDe(l))) { marcados.push(l); continue; }
       const [hour, minute] = l.hora.split(':').map(Number);
       const trigger = l.dias.length
         ? { type: N.SchedulableTriggerInputTypes.WEEKLY, weekday: l.dias[0] + 1, hour, minute, channelId: 'elysium-entregas' }
@@ -61,8 +64,8 @@ export async function agendarLembretesDosPlanos(planos: Plano[]): Promise<void> 
         identifier: l.id,
         content: { title: l.titulo, body: l.corpo, sound: 'default', data: { tipo: 'lembrete', ref: `plano:${l.plano}` } },
         trigger: trigger as never,
-      }).catch(() => {});
+      }).then(() => { marcados.push(l); }).catch((e) => diagTela(`lembrete do plano ${l.id}: ${erroCurto(e)}`));
     }
   } catch { /* sem o módulo */ }
-  await AsyncStorage.setItem(CHAVE, JSON.stringify(querendo)).catch(() => {});
+  await guardarJson(CHAVE, marcados);
 }

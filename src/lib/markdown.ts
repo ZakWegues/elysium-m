@@ -49,7 +49,7 @@ export function ehSeparadorDeTabela(linha: string): boolean {
   return linha.includes('|') && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(linha);
 }
 
-const INLINE = /(\*\*([^*\n]+)\*\*)|(`([^`\n]+)`)|(\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\))|((?:^|(?<=\s))(?:\*|_)([^*_\n]+)(?:\*|_)(?=\s|[.,;:!?]|$))|(https?:\/\/[^\s)]+)/g;
+const INLINE = /(\*\*([^*\n]+)\*\*)|(`([^`\n]+)`)|(\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\))|((?:^|(?<=[\s("“]))(?:\*|_)([^*_\n]+)(?:\*|_)(?=[\s.,;:!?)"”]|$))|(https?:\/\/[^\s)]+)/g;
 
 export function parseInline(s: string): Trecho[] {
   const out: Trecho[] = [];

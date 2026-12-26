@@ -33,7 +33,7 @@ export function CartaoEscola({ pairing, versao, aoAtualizar }: { pairing: Pairin
     try {
       const r = await callRpc(pairing, 'escola.atualizar', {}, { timeoutMs: 120000 });
       const erros = [e!.classroom.conectado && r.erroClassroom ? `Classroom: ${r.erroClassroom}` : '', e!.nsa.entrou && r.erroNsa ? `NSA: ${r.erroNsa}` : ''].filter(Boolean);
-      if (erros.length) Alert.alert('Não deu tudo', erros.join('\n'), r.erroNsa?.includes('venceu') ? [{ text: 'Depois' }, { text: 'Entrar no NSA (no PC)', onPress: () => { void callRpc(pairing, 'escola.entrarNsa').then((x) => Alert.alert('NSA', x.mensagem)).catch(() => {}); } }] : undefined);
+      if (erros.length) Alert.alert('Não deu tudo', erros.join('\n'), r.erroNsa?.includes('venceu') ? [{ text: 'Depois' }, { text: 'Entrar no NSA (no PC)', onPress: () => { void callRpc(pairing, 'escola.entrarNsa').then((x) => Alert.alert('NSA', x.mensagem)).catch((erro) => avisar(erroDe('abrir o NSA', errMessage(erro)))); } }] : undefined);
       ler();
       aoAtualizar();
     } catch (err) { avisar(erroDe('atualizar a escola', errMessage(err))); }

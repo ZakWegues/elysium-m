@@ -21,6 +21,7 @@ import { MusicaColorida } from '../../components/inicio/Musica';
 import type { Tam } from '../../lib/gradeInicio';
 import { Computador, SeuDia, UmaRapida } from '../../components/inicio/CartoesVivos';
 import { irPara } from '../../lib/irPara';
+import { JogosNaInicio } from '../../components/jogos/NaInicio';
 
 /**
  * O catálogo de cards da Início e os corpos de cada um (bloco 81: saíram do HomeScreen).
@@ -58,6 +59,10 @@ export const CARDS: Record<string, DefCard> = {
   academia: {
     titulo: 'Academia', icone: 'activity', precisa: [], cru: true, tams: ['l', 'g', 'm', 'p'],
     corpo: ({ entrada }, tam) => <AcademiaColorida entrada={entrada} tam={tam} onAbrir={() => irPara('academia')} />,
+  },
+  jogos: {
+    titulo: 'Jogos', icone: 'gamepad', precisa: [], cru: true, tams: ['l', 'p'],
+    corpo: ({ pairing, online }, tam) => <JogosNaInicio pairing={pairing} online={online} tam={tam} onAbrir={() => irPara('jogos')} />,
   },
   rapida: {
     titulo: 'Uma rápida', icone: 'help-circle', precisa: [], cru: true, tams: ['a', 'p', 'm'],

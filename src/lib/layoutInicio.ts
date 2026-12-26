@@ -12,7 +12,7 @@ export const CARDS_PADRAO_V2 = ['sugestoes', 'hoje', 'computador', 'musica', 'at
  * 22/12 — a Início dos "Widgets coloridos": o palco no topo e estes cards vivos embaixo. "Para agora" virou o palco e o
  * "Hoje" em texto virou "Seu dia"; os dois continuam em Personalizar, desligados.
  */
-export const CARDS_PADRAO_V3 = ['clima', 'musica', 'dia', 'academia', 'rapida', 'computador'] as const;
+export const CARDS_PADRAO_V3 = ['clima', 'musica', 'dia', 'academia', 'rapida', 'computador', 'jogos'] as const;
 const TROCADOS: readonly string[] = ['sugestoes', 'hoje'];
 export type LayoutInicio = { ordem: string[]; ocultos: string[]; fixos?: string[]; tamanhos?: Record<string, { col?: number; alt?: number }>; versao?: number };
 

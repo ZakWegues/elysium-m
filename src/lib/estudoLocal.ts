@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import type { Pairing } from './pairing';
+import { guardarJson, lerJson } from './guardar';
 import { chavePorPc } from './pcAtivo';
 import { callRpc, RpcHttpError, type CopiaEstudo, type ProvaEstudo, type TipoSessaoEstudo } from './rpc';
 import type { QuestaoPronta } from './geradorMatematica';
@@ -40,8 +41,8 @@ const ouvintes = new Set<() => void>();
 const avisar = () => { vista = { copia, sessao, extras, rascunhos, prova, fila: fila.length, semPc, pronto: !!chaveCarregada }; ouvintes.forEach((f) => f()); };
 
 const k = (n: string) => chavePorPc(`estudo-${n}`);
-const gravar = (n: string, v: unknown) => { AsyncStorage.setItem(k(n), JSON.stringify(v)).catch(() => {}); };
-const ler = async <T,>(n: string, padrao: T): Promise<T> => { try { return (JSON.parse((await AsyncStorage.getItem(k(n))) ?? 'null') as T) ?? padrao; } catch { return padrao; } };
+const gravar = (n: string, v: unknown) => { void guardarJson(k(n), v); };
+const ler = <T,>(n: string, padrao: T): Promise<T> => lerJson(k(n), padrao);
 
 export async function carregarEstudo(): Promise<void> {
   const chave = k('copia');

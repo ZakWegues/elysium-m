@@ -529,6 +529,54 @@
       "destructive": false
     },
     {
+      "method": "jogos.abrir",
+      "destructive": false
+    },
+    {
+      "method": "jogos.abrirPasta",
+      "destructive": false
+    },
+    {
+      "method": "jogos.buscar",
+      "destructive": false
+    },
+    {
+      "method": "jogos.capa",
+      "destructive": false
+    },
+    {
+      "method": "jogos.confirmarAchado",
+      "destructive": false
+    },
+    {
+      "method": "jogos.desejar",
+      "destructive": false
+    },
+    {
+      "method": "jogos.estado",
+      "destructive": false
+    },
+    {
+      "method": "jogos.jogarComLume",
+      "destructive": false
+    },
+    {
+      "method": "jogos.marcar",
+      "destructive": false
+    },
+    {
+      "method": "jogos.ofertas",
+      "destructive": false
+    },
+    {
+      "method": "jogos.placarDoLume",
+      "destructive": false
+    },
+    {
+      "method": "jogos.tirarDesejo",
+      "destructive": false
+    },
+    {
       "method": "link.resumir",
       "destructive": false
     },
@@ -1218,6 +1266,10 @@
     },
     {
       "method": "volume.set",
+      "destructive": false
+    },
+    {
+      "method": "voz.medir",
       "destructive": false
     },
     {

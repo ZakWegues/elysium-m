@@ -1,3 +1,4 @@
+import { avisar } from '../lib/aviso';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, View } from 'react-native';
 import { Icone, type NomeDeIcone } from './Icone';
@@ -64,11 +65,11 @@ export function ComandosIa({ texto, pairing }: { texto: string; pairing: Pairing
             <Markdown texto={resultado.texto} cor={palette.text} />
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Pressable onPress={() => { Clipboard.setStringAsync(textoPuro(resultado.texto)).catch(() => {}); haptica.leve(); }}
+            <Pressable onPress={() => { Clipboard.setStringAsync(textoPuro(resultado.texto)).catch(() => avisar('Não consegui copiar.')); haptica.leve(); }}
               style={{ flex: 1, alignItems: 'center', padding: 11, borderRadius: tokens.radii.md, backgroundColor: palette.primary }}>
               <Text variant="label" color={palette.onPrimary}>Copiar</Text>
             </Pressable>
-            <Pressable onPress={() => { Share.share({ message: textoPuro(resultado.texto) }).catch(() => {}); }}
+            <Pressable onPress={() => { Share.share({ message: textoPuro(resultado.texto) }).catch(() => avisar('Não consegui compartilhar.')); }}
               style={{ flex: 1, alignItems: 'center', padding: 11, borderRadius: tokens.radii.md, borderWidth: 1, borderColor: palette.border }}>
               <Text variant="label">Compartilhar</Text>
             </Pressable>

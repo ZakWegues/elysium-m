@@ -8,7 +8,7 @@ import { comAlfa, type Palette } from './palettes';
  * 22/12 (o dono: "verde leve" na Academia): Academia e Música trocaram de cor. `musculo` é o mapa do
  * corpo e a barra do que falta: laranja, porque o verde ali já quer dizer "na faixa".
  */
-export type Area = 'hoje' | 'academia' | 'musculo' | 'estudo' | 'musica' | 'pc' | 'ely' | 'planos' | 'clima';
+export type Area = 'hoje' | 'academia' | 'musculo' | 'estudo' | 'musica' | 'pc' | 'ely' | 'planos' | 'clima' | 'jogos';
 
 const MATIZ: Record<Area, { escuro: string; claro: string }> = {
   hoje: { escuro: '#E8C26A', claro: '#946A12' },
@@ -20,6 +20,7 @@ const MATIZ: Record<Area, { escuro: string; claro: string }> = {
   ely: { escuro: '#C79BFF', claro: '#7A3FC2' },
   planos: { escuro: '#5CC8E8', claro: '#1A7896' },
   clima: { escuro: '#8EC5FF', claro: '#2C6CB0' },
+  jogos: { escuro: '#FF6BB3', claro: '#B3236B' },
 };
 
 export const AREAS = Object.keys(MATIZ) as Area[];

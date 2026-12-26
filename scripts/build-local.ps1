@@ -42,6 +42,12 @@ if (-not (Test-Path "$env:ANDROID_HOME\platform-tools")) {
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 $env:PATH = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:PATH"
 
+# Só o que é do Gradle: "java" sozinho derrubaria a IDE, um servidor ou um jogo aberto.
+function Get-DaemonDoGradle {
+    Get-CimInstance Win32_Process -Filter "Name='java.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match 'GradleDaemon|kotlin-daemon|KotlinCompileDaemon' }
+}
+
 Write-Host "JDK:  $env:JAVA_HOME"
 Write-Host "SDK:  $env:ANDROID_HOME"
 
@@ -55,10 +61,10 @@ if (Test-Path "$root\android\gradlew.bat") {
 
     # O daemon leva um instante para soltar os handles depois de responder ao --stop.
     $deadline = (Get-Date).AddSeconds(20)
-    while ((Get-Process java -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) {
+    while ((Get-DaemonDoGradle) -and (Get-Date) -lt $deadline) {
         Start-Sleep -Milliseconds 500
     }
-    Get-Process java -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Get-DaemonDoGradle | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
 # O prebuild regenera /android inteiro a partir do app.json. É por isso que a
@@ -92,9 +98,7 @@ try {
 # de RAM. Sai tudo agora.
 Push-Location "$root\android"
 try { & .\gradlew.bat --stop 2>&1 | Out-Null } catch { } finally { Pop-Location }
-Get-CimInstance Win32_Process -Filter "Name='java.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -match 'GradleDaemon|kotlin-daemon|KotlinCompileDaemon' } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Get-DaemonDoGradle | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
 $apk = Get-ChildItem "$root\android\app\build\outputs\apk\release\*.apk" | Select-Object -First 1
 if (-not $apk) { throw "build terminou mas nao achei o APK" }

@@ -24,4 +24,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Os testes de cópia (contrato e telas) só comparam com o app do PC se ele estiver ao lado.
+      - run: git clone --quiet --depth 1 https://github.com/ZakWegues/elysium ../elysium
       - run: npm run check

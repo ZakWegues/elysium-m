@@ -1,3 +1,4 @@
+import { avisar } from '../lib/aviso';
 import { Figura } from '../components/Desenho';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -241,7 +242,7 @@ export default function AcademiaScreen({ pairing, visible, onClose }: { pairing:
         {topo('Trocar a ficha', { icone: 'chevron-left', rotulo: 'Voltar', onPress: () => setTela({ t: 'inicio' }) })}
         <ScrollView contentContainerStyle={[styles.conteudo, { paddingBottom: insets.bottom + 40 }]} keyboardShouldPersistTaps="handled">
           <FichaNova pairing={pairing} onCancelar={() => setTela({ t: 'inicio' })}
-            onSalvou={() => { void callRpc(pairing, 'academia.copia', {}, { timeoutMs: 20000 }).then(trocarCopia).catch(() => {}); setTela({ t: 'inicio' }); toast.mostrar('Ficha trocada'); }} />
+            onSalvou={() => { void callRpc(pairing, 'academia.copia', {}, { timeoutMs: 20000 }).then(trocarCopia).catch(() => avisar('A ficha está no PC. Ela aparece aqui quando a conexão voltar.')); setTela({ t: 'inicio' }); toast.mostrar('Ficha trocada'); }} />
         </ScrollView>
       </>
     );
