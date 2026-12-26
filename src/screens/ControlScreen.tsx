@@ -46,7 +46,7 @@ import { PreviaTelaCheia } from '../components/pc/PreviaTelaCheia';
 import { ORDEM_QUALIDADE, QUALIDADES } from '../lib/previa';
 import { avisarTokenRecusado } from '../lib/erroRpc';
 import {
-  Button, Card, GlassCircle, GlassModal, ListGroup, ListRow, MetricBar, ScreenHeader, SectionHeader, Text, Toque,
+  Button, Card, EmptyState, GlassCircle, GlassModal, ListGroup, ListRow, MetricBar, ScreenHeader, SectionHeader, Text, Toque,
   useFolgaDoTopo, VidroSwitch,
   FundoVidro,
 } from '../components/ui';
@@ -146,7 +146,7 @@ export default function ControlScreen({
       haptica.sucesso();
       avisar(r.message);
     } catch (err) {
-      handleError(err, 'Falha ao tirar o print');
+      handleError(err, 'Não consegui tirar o print');
     } finally {
       setPrintando(false);
     }
@@ -278,7 +278,7 @@ function MirrorPanel({ pairing, previa, onError, printando, aoPrint, aoTelaCheia
       haptica.sucesso();
       falar(res.answer, pairing);
     } catch (err) {
-      onError(err, 'Falha ao interpretar a tela');
+      onError(err, 'Não consegui interpretar a tela');
     } finally {
       setAsking(false);
     }
@@ -434,18 +434,20 @@ function PainelLembretes({ pairing, onError }: { pairing: Pairing; onError: Erro
   const { palette, tokens } = useTheme();
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [falhou, setFalhou] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await callRpc(pairing, 'reminders.list');
       setReminders(res.reminders.filter(r => !r.firedAt));
+      setFalhou(false);
     } catch (err) {
-      onError(err, 'Falha ao listar lembretes');
+      setFalhou(semLista(err));
     } finally {
       setLoading(false);
     }
-  }, [pairing, onError]);
+  }, [pairing]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -455,7 +457,7 @@ function PainelLembretes({ pairing, onError }: { pairing: Pairing; onError: Erro
       haptica.medio();
       setReminders(prev => prev.filter(r => r.id !== reminder.id));
     } catch (err) {
-      onError(err, 'Falha ao cancelar');
+      onError(err, 'Não consegui cancelar');
     }
   }
 
@@ -463,7 +465,7 @@ function PainelLembretes({ pairing, onError }: { pairing: Pairing; onError: Erro
     <View style={{ gap: tokens.spacing.md }}>
       <Dica texto="Criar por voz é mais rápido: “me lembra daqui a 10 minutos de…”" />
       {loading && <ActivityIndicator color={palette.primary} />}
-      {!loading && reminders.length === 0 && <Vazio icone="bell-off" texto="Nenhum lembrete agendado." />}
+      {!loading && reminders.length === 0 && (falhou ? <SemResposta onTentar={load} /> : <Vazio icone="bell-off" texto="Nenhum lembrete agendado." />)}
       {reminders.map(r => (
         <View key={r.id} style={styles.procRow}>
           <View style={{ flex: 1 }}>
@@ -489,6 +491,7 @@ function PainelLembretes({ pairing, onError }: { pairing: Pairing; onError: Erro
 export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError: ErrorHandler }) {
   const { palette, tokens } = useTheme();
   const [facts, setFacts] = useState<MemoryFact[]>([]);
+  const [falhou, setFalhou] = useState(false);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
   // Fase 18: busca e correção do que a Ely sabe (o painel de memória que a pesquisa pediu).
@@ -507,7 +510,7 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
       const res = await callRpc(pairing, 'memory.edit', { id: f.id, text: texto });
       haptica.sucesso();
       setFacts(prev => prev.map(x => (x.id === f.id ? res.fact : x)));
-    } catch (err) { onError(err, 'Falha ao corrigir'); }
+    } catch (err) { onError(err, 'Não consegui corrigir'); }
   }
 
   const load = useCallback(async () => {
@@ -515,12 +518,13 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
     try {
       const res = await callRpc(pairing, 'memory.list');
       setFacts(res.facts);
+      setFalhou(false);
     } catch (err) {
-      onError(err, 'Falha ao ler a memória');
+      setFalhou(semLista(err));
     } finally {
       setLoading(false);
     }
-  }, [pairing, onError]);
+  }, [pairing]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -545,7 +549,7 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
           await callRpc(pairing, 'episodios.delete', { id: ep.id }, { confirmed: true });
           haptica.medio();
           setEpisodios(prev => (prev ?? []).filter(e => e.id !== ep.id));
-        } catch (err) { onError(err, 'Falha ao apagar'); }
+        } catch (err) { onError(err, 'Não consegui apagar'); }
       } },
     ]);
   }
@@ -558,7 +562,7 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
       const res = await callRpc(pairing, 'memory.add', { text });
       if (res.created) { haptica.sucesso(); setFacts(prev => [...prev, res.fact]); }
     } catch (err) {
-      onError(err, 'Falha ao guardar');
+      onError(err, 'Não consegui guardar');
     }
   }
 
@@ -571,7 +575,7 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
           haptica.medio();
           setFacts(prev => prev.filter(f => f.id !== fact.id));
         } catch (err) {
-          onError(err, 'Falha ao esquecer');
+          onError(err, 'Não consegui esquecer');
         }
       } },
     ]);
@@ -581,7 +585,7 @@ export function PainelMemoria({ pairing, onError }: { pairing: Pairing; onError:
     <View style={{ gap: tokens.spacing.md }}>
       <Dica texto="Fatos curtos que a Ely usa nas conversas. Até 60, de 200 letras cada. Toque num para corrigir." />
       {loading && <ActivityIndicator color={palette.primary} />}
-      {!loading && facts.length === 0 && <Vazio icone="bookmark" texto="Nada guardado ainda." />}
+      {!loading && facts.length === 0 && (falhou ? <SemResposta onTentar={load} /> : <Vazio icone="bookmark" texto="Nada guardado ainda." />)}
       {facts.length > 5 && (
         <TextInput value={busca} onChangeText={setBusca} placeholder="Buscar na memória" placeholderTextColor={palette.textMuted}
           style={[styles.input, { flex: 0, borderRadius: tokens.radii.md, borderColor: palette.border, color: palette.text, backgroundColor: palette.surface }]} />
@@ -802,6 +806,7 @@ function PainelMonitor({ pairing }: { pairing: Pairing }) {
 function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: ErrorHandler }) {
   const { palette, tokens } = useTheme();
   const [processes, setProcesses] = useState<ProcessEntry[]>([]);
+  const [falhou, setFalhou] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busca, setBusca] = useState('');
   const [agrupar, setAgrupar] = useState(true);
@@ -811,12 +816,13 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
     setLoading(true);
     try {
       setProcesses((await callRpc(pairing, 'system.processes', {}, { timeoutMs: 20000 })).processes);
+      setFalhou(false);
     } catch (err) {
-      onError(err, 'Falha ao ler processos');
+      setFalhou(semLista(err));
     } finally {
       setLoading(false);
     }
-  }, [pairing, onError]);
+  }, [pairing]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -835,7 +841,7 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
       haptica.sucesso();
       setProcesses(prev => prev.filter(p => p.pid !== proc.pid));
     } catch (err) {
-      onError(err, `Falha ao encerrar ${nome}`);
+      onError(err, `Não consegui encerrar ${nome}`);
     }
   }
 
@@ -883,7 +889,7 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
       </View>
 
       {loading && <ActivityIndicator color={palette.primary} />}
-      {!loading && visiveis.length === 0 && <Vazio icone="cpu" texto={filtro ? 'Nada com esse nome.' : 'Nenhum processo reportado.'} />}
+      {!loading && visiveis.length === 0 && (falhou ? <SemResposta onTentar={load} /> : <Vazio icone="cpu" texto={filtro ? 'Nada com esse nome.' : 'O PC não mostrou nenhum programa.'} />)}
 
       {agrupar
         ? grupos.map(g => g.partes.length === 1 ? (
@@ -919,12 +925,13 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
 function PainelJanelas({ pairing, onError }: { pairing: Pairing; onError: ErrorHandler }) {
   const { palette, tokens } = useTheme();
   const [janelas, setJanelas] = useState<Janela[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [ocupada, setOcupada] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { setJanelas((await callRpc(pairing, 'window.list', {}, { timeoutMs: 20000 })).janelas); }
-    catch (err) { setJanelas([]); onError(err, 'Falha ao listar janelas'); }
-  }, [pairing, onError]);
+    try { setJanelas((await callRpc(pairing, 'window.list', {}, { timeoutMs: 20000 })).janelas); setFalhou(false); }
+    catch (err) { setJanelas([]); setFalhou(semLista(err)); }
+  }, [pairing]);
   useEffect(() => { load(); }, [load]);
 
   async function agir(j: Janela, operacao: 'focar' | 'minimizar' | 'restaurar' | 'fechar' | 'so_esta') {
@@ -942,6 +949,7 @@ function PainelJanelas({ pairing, onError }: { pairing: Pairing; onError: ErrorH
   }
 
   if (janelas === null) return <ActivityIndicator color={palette.primary} />;
+  if (falhou) return <SemResposta onTentar={load} />;
   if (!janelas.length) return <Vazio icone="layers" texto="Nenhuma janela aberta." />;
   return (
     <View style={{ gap: tokens.spacing.sm }}>
@@ -996,12 +1004,14 @@ function tamanho(b: number): string {
 function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: ErrorHandler }) {
   const { palette, tokens } = useTheme();
   const [dado, setDado] = useState<Armazenamento | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
 
   const load = useCallback(async (forcar = false) => {
+    setFalhou(false);
     try { setDado(await callRpc(pairing, 'storage.info', forcar ? { forcar: true } : {}, { timeoutMs: 70000 })); }
-    catch (err) { onError(err, 'Não consegui medir o disco'); }
-  }, [pairing, onError]);
+    catch (err) { setFalhou(semLista(err)); }
+  }, [pairing]);
   useEffect(() => { load(); }, [load]);
 
   async function limpar(alvo: 'lixeira' | 'temp') {
@@ -1028,6 +1038,7 @@ function PainelArmazenamento({ pairing, onError }: { pairing: Pairing; onError: 
   }
 
   if (!dado) {
+    if (falhou) return <SemResposta onTentar={() => void load()} />;
     return (
       <View style={{ alignItems: 'center', gap: 8, paddingVertical: 20 }}>
         <ActivityIndicator color={palette.primary} />
@@ -1121,6 +1132,7 @@ const ICONES = new Map<string, string | null>();
 function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: ErrorHandler }) {
   const { palette, tokens } = useTheme();
   const [itens, setItens] = useState<ItemPrograma[]>([]);
+  const [falhou, setFalhou] = useState(false);
   const [abertos, setAbertos] = useState<{ app: ItemPrograma; processo: string }[] | null>(null);
   const [icones, setIcones] = useState<Record<string, string | null>>({});
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -1132,12 +1144,13 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
     try {
       const res = await callRpc(pairing, 'apps.list', forcar ? { forcar: true } : {}, { timeoutMs: 25000 });
       setItens(res.instalados ?? res.apps.map((a) => ({ nome: a.key })));
+      setFalhou(false);
     } catch (err) {
-      onError(err, 'Falha ao listar programas');
+      setFalhou(semLista(err));
     } finally {
       setLoading(false);
     }
-  }, [pairing, onError]);
+  }, [pairing]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -1172,7 +1185,7 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
       await callRpc(pairing, 'apps.open', i.appId ? { appId: i.appId } : { name: i.nome }, { timeoutMs: 15000 });
       haptica.sucesso();
     } catch (err) {
-      onError(err, `Falha ao abrir ${i.nome}`);
+      onError(err, `Não consegui abrir ${i.nome}`);
     } finally {
       setOcupado(null);
     }
@@ -1188,7 +1201,7 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
       haptica.sucesso();
       setAbertos((l) => (l ?? []).filter((x) => x.app.nome !== a.app.nome));
     } catch (err) {
-      onError(err, `Falha ao fechar ${a.app.nome}`);
+      onError(err, `Não consegui fechar ${a.app.nome}`);
     } finally {
       setOcupado(null);
     }
@@ -1226,7 +1239,7 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
         </Pressable>
       </View>
 
-      {!loading && (
+      {!loading && !falhou && (
         <View style={{ gap: tokens.spacing.sm }}>
           <Text variant="label" color={palette.textMuted}>Abertos agora</Text>
           {abertos === null ? (
@@ -1257,9 +1270,9 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
         </View>
       )}
 
-      <Text variant="label" color={palette.textMuted}>{loading ? 'Instalados' : `Instalados · ${itens.length}`}</Text>
+      {!falhou && <Text variant="label" color={palette.textMuted}>{loading ? 'Instalados' : `Instalados · ${itens.length}`}</Text>}
       {loading && <ActivityIndicator color={palette.primary} />}
-      {!loading && visiveis.length === 0 && <Vazio icone="grid" texto={filtro ? 'Nenhum programa com esse nome.' : 'Nenhum programa encontrado no PC.'} />}
+      {!loading && visiveis.length === 0 && (falhou ? <SemResposta onTentar={() => void load()} /> : <Vazio icone="grid" texto={filtro ? 'Nenhum programa com esse nome.' : 'Nenhum programa encontrado no PC.'} />)}
       {visiveis.map(i => (
         <Pressable key={i.appId ?? i.nome} onPress={() => abrir(i)} disabled={ocupado === i.nome} accessibilityRole="button" accessibilityLabel={`Abrir ${i.nome}`}
           style={({ pressed }) => [styles.procRow, { opacity: pressed ? 0.6 : 1 }]}>
@@ -1310,7 +1323,7 @@ function PainelEnergia({ pairing, onError }: { pairing: Pairing; onError: ErrorH
       haptica.sucesso();
       avisar(res.message);
     } catch (err) {
-      onError(err, `Falha ao ${label.toLowerCase()}`);
+      onError(err, `Não consegui ${label.toLowerCase()}`);
     }
   }
 
@@ -1360,7 +1373,7 @@ function PainelTransferencia({ pairing, onError }: { pairing: Pairing; onError: 
       if (res.text) await Clipboard.setStringAsync(res.text);
       haptica.sucesso();
     } catch (err) {
-      onError(err, 'Falha ao ler a área de transferência do PC');
+      onError(err, 'Não consegui ler a área de transferência do PC');
     } finally {
       setBusy(false);
     }
@@ -1379,7 +1392,7 @@ function PainelTransferencia({ pairing, onError }: { pairing: Pairing; onError: 
       haptica.sucesso();
       avisar('Colado na área de transferência do PC.');
     } catch (err) {
-      onError(err, 'Falha ao enviar para o PC');
+      onError(err, 'Não consegui enviar para o PC');
     } finally {
       setBusy(false);
     }
@@ -1419,6 +1432,16 @@ function Dica({ texto }: { texto: string }) {
  * Estado vazio com ícone, no lugar de uma linha cinza perdida: uma lista vazia ainda
  * precisa parecer uma tela terminada, não uma tela que falhou em carregar.
  */
+/** A lista não veio: o painel mostra isso (com "Tentar de novo") em vez de parecer vazio. */
+function semLista(err: unknown): true {
+  if (err instanceof AuthError) avisarTokenRecusado();
+  return true;
+}
+
+function SemResposta({ onTentar }: { onTentar: () => void }) {
+  return <EmptyState icone="wifi-off" texto="O PC não respondeu." acao={{ rotulo: 'Tentar de novo', onPress: onTentar }} />;
+}
+
 function Vazio({ icone, texto }: { icone: NomeDeIcone; texto: string }) {
   const { palette, tokens } = useTheme();
   return (

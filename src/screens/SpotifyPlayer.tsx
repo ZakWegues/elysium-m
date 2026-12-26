@@ -15,7 +15,7 @@ import { Pairing } from '../lib/pairing';
 import { callRpc, NowPlaying } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
 import { getPalette, TemaEscuro, useTheme } from '../theme';
-import { GradienteVivo, Text } from '../components/ui';
+import { EmptyState, GradienteVivo, Text } from '../components/ui';
 import { FolhaMusica } from '../components/musica/FolhaMusica';
 import { passarPara } from '../lib/musica';
 
@@ -323,6 +323,8 @@ export default function SpotifyPlayer({
 
         {doCelular ? (
           <PainelCelular cel={cel!} controlar={controlar} onIr={(ms) => { if (!controlar(`ir:${ms}`)) send('spotify.seek', { positionMs: ms }); }} destaque={destaque} raio={tokens.radii.lg} />
+        ) : connected === null && error ? (
+          <View style={styles.center}><EmptyState icone="wifi-off" texto="O PC não respondeu." acao={{ rotulo: 'Tentar de novo', onPress: () => void poll() }} /></View>
         ) : connected === null ? (
           <View style={styles.center}><ActivityIndicator color={palette.primary} /></View>
         ) : connected === false ? (
