@@ -77,13 +77,13 @@ export function ceuDaHora(agoraMin: number, nascer: string | undefined, porDoSol
   // Texto: branco, a não ser que o céu fique claro demais (neve de dia) — aí azul-marinho.
   const media = fundo.reduce((s, c) => s + luminancia(c), 0) / 4;
   const claro = media > 0.42;
-  if (!claro) fundo = fundo.map((c) => { let x = c; while (luminancia(x) > 0.3) x = escurecer(x, 0.08); return x; }) as Quatro;
+  if (!claro) fundo = fundo.map((c) => { let x = c; while (luminancia(x) > 0.22) x = escurecer(x, 0.08); return x; }) as Quatro;
   return {
     fase,
     fundo,
     brilho: [mistura(fundo[3], '#FFFFFF', 0.35), mistura(fundo[1], '#FFFFFF', 0.3)],
     texto: claro ? '#0B2540' : '#FFFFFF',
-    suave: claro ? '#0B2540B3' : '#FFFFFFC7',
+    suave: claro ? '#0B2540B3' : '#FFFFFFDE',
   };
 }
 

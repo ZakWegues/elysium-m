@@ -77,7 +77,7 @@ export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pa
   const ceu = ceuDaHora(agora.getHours() * 60 + agora.getMinutes(), c?.nascer, c?.porDoSol, cond, c?.temperatura ?? 20);
   const v = { texto: ceu.texto, suave: ceu.suave };
   const claro = v.texto !== '#FFFFFF';
-  const vidro = claro ? 'rgba(255,255,255,0.38)' : 'rgba(255,255,255,0.12)';
+  const vidro = claro ? 'rgba(255,255,255,0.38)' : 'rgba(6,18,38,0.24)';
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -161,7 +161,7 @@ export default function ClimaScreen({ pairing, visible, onClose }: { pairing: Pa
               )}
               {typeof c.umidade === 'number' && (
                 <Detalhe icone="droplet" rotulo="Umidade" valor={`${Math.round(c.umidade)}%`} fundo={vidro} texto={v.texto} suave={v.suave}
-                  nota={c.umidade >= 80 ? 'ar bem úmido' : c.umidade <= 30 ? 'ar seco — beba água' : 'confortável'} />
+                  nota={c.umidade >= 80 ? 'ar bem úmido' : c.umidade <= 30 ? 'ar seco, beba água' : 'confortável'} />
               )}
             </Animated.View>
           </ScrollView>
@@ -299,7 +299,7 @@ function Detalhe({ icone, rotulo, valor, fundo, texto, suave, nota, children }: 
     <View style={[styles.detalhe, { backgroundColor: fundo }]}>
       <View style={styles.linha}><Icone name={icone} size={14} color={suave} /><Text variant="caption" color={suave}>{rotulo}</Text></View>
       <View style={[styles.linha, { justifyContent: 'space-between' }]}>
-        <Text variant="heading" color={texto}>{valor}</Text>
+        <Text variant="heading" color={texto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, fontSize: 19 }}>{valor}</Text>
         {children}
       </View>
       {nota && <Text variant="caption" color={suave} numberOfLines={1}>{nota}</Text>}
