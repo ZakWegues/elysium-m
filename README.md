@@ -1,5 +1,7 @@
 # ELYSIUM-M
 
+[English version](README.en.md)
+
 O [ELYSIUM](https://github.com/ZakWegues/elysium) no Android. Converse com a Ely, organize o dia, treine, estude e controle o PC, em casa ou fora dela.
 
 <img src="docs/inicio.png" alt="Início do app com um treino em andamento e com o tema de estudo do dia" width="560">
@@ -11,6 +13,7 @@ O [ELYSIUM](https://github.com/ZakWegues/elysium) no Android. Converse com a Ely
 - **Hoje**: tarefas, hábitos, lembretes e planos, também sem internet. Sincroniza quando o PC volta.
 - **Academia e Estudo**: ficha, descanso, recordes, cartões de revisão e questões.
 - **PC**: ver a tela, usar como touchpad e teclado, controlar música e volume, trocar arquivos.
+- **Lume**: peça pelo celular e ele faz no computador, ou nos próprios apps do Android com a acessibilidade ligada.
 - **Tela inicial do Android**: widgets de música, clima, Hoje e PC.
 
 ## Instalar
@@ -35,10 +38,11 @@ npm start
 npm run check
 ```
 
-Gerar o APK, assinar, atualizar e testar: [docs/DESENVOLVER.md](docs/DESENVOLVER.md).
+Gerar o APK, assinar, atualizar e testar: [docs/DESENVOLVER.md](docs/DESENVOLVER.md). Veja também a [arquitetura](docs/ARCHITECTURE.md) e os [testes](docs/TESTING.md).
 
 ## Contribuir e relatar problemas
 
+- Leia o [guia de contribuição](CONTRIBUTING.md) antes de enviar um pull request.
 - Problema ou ideia: abra uma [issue](https://github.com/ZakWegues/elysium-m/issues/new/choose).
 - Falha de segurança: siga o [SECURITY.md](SECURITY.md), sem abrir issue pública.
 
