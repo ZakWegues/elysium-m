@@ -1,5 +1,5 @@
 import type { CopiaAcademia, Exercicio, GuiaExercicio, Treino } from './rpc';
-import { ehComposto, norm } from './treinoAtivo';
+import { ehComposto, naSemanaLeve, norm, SEMANA_LEVE_MS } from './treinoAtivo';
 
 /**
  * 21/12 — três ajudas da Academia, puras e iguais no celular e no PC (scripts/copiar-do-celular.mjs):
@@ -12,6 +12,9 @@ export type PreferenciasAcademia = {
   /** A barra de cada exercício (0 = máquina, sem barra). Sem entrada: 20 kg. */
   barras: Record<string, number>;
   alvos: Record<string, [number, number]>;
+  /** 26/12: quando começou a semana leve (vale 7 dias) e quando ele disse "agora não". */
+  leve?: number;
+  leveNao?: number;
 };
 export const PLACAS = [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5];
 export const PREFERENCIAS_PADRAO: PreferenciasAcademia = { placas: [20, 15, 10, 5, 2.5, 1.25], barras: {}, alvos: {} };
@@ -27,7 +30,8 @@ export function limparPreferencias(x: unknown): PreferenciasAcademia {
     const [a, b] = Array.isArray(v) ? v.map((n) => Math.round(Number(n))) : [];
     if (a! >= 0 && b! <= 40 && a! <= b! && b! > 0) alvos[m.slice(0, 40)] = [a!, b!];
   }
-  return { placas: placas.length ? placas : PREFERENCIAS_PADRAO.placas, barras, alvos };
+  const ms = (k: 'leve' | 'leveNao') => (typeof o[k] === 'number' && o[k] > 0 && o[k] < 8.64e15 ? { [k]: o[k] } : {});
+  return { placas: placas.length ? placas : PREFERENCIAS_PADRAO.placas, barras, alvos, ...ms('leve'), ...ms('leveNao') };
 }
 
 // ── biblioteca ──────────────────────────────────────────────────────────────
@@ -70,6 +74,9 @@ export function opcoesDeExercicio(copia: CopiaAcademia | null, texto = '', muscu
 }
 /** Os músculos principais do catálogo, na ordem do corpo (os filtros da biblioteca). Pura. */
 export const musculosDaBiblioteca = (copia: CopiaAcademia | null): string[] => [...new Set((copia?.biblioteca ?? []).map((e) => musculoCurto(e.primarios[0] ?? '')))].filter(Boolean).sort((a, b) => ordemDo(a) - ordemDo(b));
+
+/** O músculo principal do exercício, como nos filtros da biblioteca ('' = não sabe). Pura. */
+export const musculoDe = (copia: CopiaAcademia | null, nome: string): string => { const m = musculoCurto(guiaDe(copia, nome)?.primarios[0] ?? ''); return musculosDaBiblioteca(copia).includes(m) ? m : ''; };
 
 // ── editar a ficha ──────────────────────────────────────────────────────────
 
@@ -216,6 +223,68 @@ export function fraseDoQueFalta(xs: SeriesDoMusculo[]): string {
   if (f.length > 3) return `Faltam séries em ${f.length} músculos`;
   const t = f.map((x) => `${String(x.falta).replace('.', ',')} de ${x.musculo}`);
   return `${f[0]!.falta === 1 && f.length === 1 ? 'Falta' : 'Faltam'} ${t.length > 1 ? `${t.slice(0, -1).join(', ')} e ${t.at(-1)}` : t[0]}`;
+}
+
+// ── semana leve e o mês ─────────────────────────────────────────────────────
+
+/** A força da melhor série (peso e repetições numa conta só). */
+const forca = (e: { series: { tipo?: string; kg?: number; reps: number }[] }) => Math.max(0, ...e.series.filter((s) => s.tipo !== 'aquecimento' && s.kg).map((s) => s.kg! * (1 + s.reps / 30)));
+
+/** Os exercícios da ficha que não melhoram há 3 treinos (contando depois da última semana leve). Pura. */
+export function exerciciosParados(copia: CopiaAcademia, agora: number): string[] {
+  const de = Math.max(agora - 56 * 86400_000, (copia.preferencias?.leve ?? -SEMANA_LEVE_MS) + SEMANA_LEVE_MS);
+  const treinos = copia.historico.filter((h) => h.inicio >= de && h.inicio <= agora).sort((a, b) => b.inicio - a.inicio);
+  const nomes = [...new Map(copia.treinos.flatMap((t) => t.exercicios).map((e) => [norm(e.nome), e.nome])).values()];
+  return nomes.filter((nome) => {
+    const f = treinos.flatMap((h) => h.exercicios.filter((e) => norm(e.nome) === norm(nome)).slice(0, 1)).map(forca).filter(Boolean);
+    return f.length >= 4 && Math.max(...f.slice(0, 3)) <= f[3]!;
+  });
+}
+
+/** Dois ou mais parados: sugere a semana leve, com o porquê em uma linha. null = não precisa. Pura. */
+export function sugerirSemanaLeve(copia: CopiaAcademia | null, agora: number): string | null {
+  if (!copia || naSemanaLeve(copia.preferencias, agora) || agora - (copia.preferencias?.leveNao ?? 0) < 14 * 86400_000) return null;
+  const p = exerciciosParados(copia, agora);
+  if (p.length < 2) return null;
+  return `${p.length === 2 ? `${p[0]} e ${p[1]}` : `${p.length} exercícios`} não sobem há 3 treinos: uma semana com 60% do peso ajuda a voltar a subir.`;
+}
+
+/** Começa hoje; se já treinou hoje, amanhã. O começo é à meia-noite, para o celular e o PC contarem os mesmos dias. Pura. */
+export function comecarSemanaLeve(copia: CopiaAcademia, agora: number): number {
+  const d = new Date(agora); d.setHours(0, 0, 0, 0);
+  return copia.historico.some((h) => h.inicio >= d.getTime()) ? d.setDate(d.getDate() + 1) : d.getTime();
+}
+/** Tocou sem querer: dá para desfazer enquanto não treinou nela (depois, os pesos leves virariam "a última vez"). Pura. */
+export const daParaDesfazerLeve = (copia: CopiaAcademia): boolean => !copia.historico.some((h) => naSemanaLeve(copia.preferencias, h.inicio));
+/** A linha da semana leve que está valendo (ou que começa amanhã). Pura. */
+export function fraseDaSemanaLeve(p: PreferenciasAcademia | undefined, agora: number): string | null {
+  if (!p?.leve || agora >= p.leve + SEMANA_LEVE_MS) return null;
+  if (agora < p.leve) return 'A semana leve começa amanhã, com 60% do peso.';
+  return `Semana leve até ${new Date(p.leve + SEMANA_LEVE_MS - 1).toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '')}. Os pesos já vêm com 60%.`;
+}
+
+export type ResumoDoMes = { mes: string; treinos: number; volume: number; /** O mês passado até o mesmo dia; null = não dá para saber. */ antes: number | null; recordes: { exercicio: string; kg: number; antes: number }[] };
+/** Os recordes e o volume do mês. null = nenhum treino neste mês. Pura. */
+export function resumoDoMes(copia: CopiaAcademia | null, agora: number): ResumoDoMes | null {
+  const d = new Date(agora), de = new Date(d.getFullYear(), d.getMonth(), 1).getTime(), passado = new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime();
+  const h = copia?.historico ?? [], meus = h.filter((t) => t.inicio >= de && t.inicio <= agora);
+  if (!copia || !meus.length) return null;
+  const soma = (xs: typeof h) => xs.reduce((s, t) => s + t.volume, 0), maior = (xs: typeof h, n: string) => Math.max(0, ...xs.flatMap((t) => t.exercicios.filter((e) => norm(e.nome) === n)).flatMap((e) => e.series.filter((s) => s.tipo !== 'aquecimento').map((s) => s.kg ?? 0)));
+  const ate = Math.min(de, passado + (agora - de)), doPassado = h.filter((t) => t.inicio >= passado && t.inicio < ate), velhos = h.filter((t) => t.inicio < de);
+  const nomes = new Map(meus.flatMap((t) => t.exercicios).map((e) => [norm(e.nome), e.nome]));
+  const recordes = [...nomes].map(([n, exercicio]) => ({ exercicio, kg: maior(meus, n), antes: maior(velhos, n) }))
+    .filter((r) => r.antes > 0 && r.kg > r.antes && r.kg >= (copia.exercicios[r.exercicio]?.recorde ?? 0)).sort((a, b) => b.kg / b.antes - a.kg / a.antes);
+  // O histórico guardado pode não chegar ao começo do mês passado: aí a comparação enganaria.
+  const chega = h.some((t) => t.inicio < passado + 5 * 86400_000);
+  const mes = d.toLocaleDateString('pt-BR', { month: 'long' });
+  return { mes: mes[0]!.toUpperCase() + mes.slice(1), treinos: meus.length, volume: soma(meus), antes: chega && doPassado.length ? soma(doPassado) : null, recordes };
+}
+
+/** "12% a mais que no mês passado até aqui". Pura. */
+export function fraseDoMes(r: ResumoDoMes): string | null {
+  if (!r.antes) return null;
+  const p = Math.round((r.volume / r.antes - 1) * 100);
+  return p ? `${Math.abs(p)}% a ${p > 0 ? 'mais' : 'menos'} que no mês passado até aqui` : 'Igual ao mês passado até aqui';
 }
 
 // ── anilhas ─────────────────────────────────────────────────────────────────

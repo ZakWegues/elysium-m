@@ -7,7 +7,7 @@ import type { Pairing } from '../../lib/pairing';
 import type { CopiaAcademia, Exercicio, GuiaExercicio, Treino } from '../../lib/rpc';
 import {
   apagarDaFicha, DESCANSOS, duplicarTreino, FAIXAS_DE_REPS, fraseDoQueFalta, guiaDe, moverNaFicha, moverNaLista, mudarNaFicha, porNaFicha,
-  renomearTreino, resumoDoExercicio, seriesDaFicha, tirarDaFicha, treinoNovo, trocarNaFicha, type SeriesDoMusculo,
+  musculoDe, renomearTreino, resumoDoExercicio, seriesDaFicha, tirarDaFicha, treinoNovo, trocarNaFicha, type SeriesDoMusculo,
 } from '../../lib/academiaExtras';
 import { relogio } from '../../lib/treinoAtivo';
 import { haptica } from '../../lib/haptica';
@@ -103,7 +103,7 @@ export function EditarFicha({ pairing, copia, treinos, setTreinos, inicial, fim,
           </>
         )}
       </ScrollView>
-      <Biblioteca pairing={pairing} copia={copia} visivel={!!escolher} titulo={escolher?.trocar != null ? 'Trocar por' : 'Adicionar exercício'} fora={fora} onFechar={() => setEscolher(null)}
+      <Biblioteca pairing={pairing} copia={copia} visivel={!!escolher} titulo={escolher?.trocar != null ? 'Trocar por' : 'Adicionar exercício'} fora={fora} musculo={escolher?.trocar != null ? musculoDe(copia, t?.exercicios[escolher.trocar]?.nome ?? '') : undefined} onFechar={() => setEscolher(null)}
         onEscolher={(nome) => {
           const e = escolher; setEscolher(null);
           if (!t || !e) return;

@@ -449,6 +449,10 @@
       "destructive": false
     },
     {
+      "method": "hoje.guardarDia",
+      "destructive": false
+    },
+    {
       "method": "hoje.ideia",
       "destructive": false
     },

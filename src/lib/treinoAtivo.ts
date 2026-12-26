@@ -8,7 +8,7 @@ import type { CopiaAcademia, Exercicio, SerieFeita, TipoSerie, Treino, TreinoDoH
  */
 
 export type SerieAtiva = { tipo: TipoSerie; kg: number | null; reps: number | null; feita: boolean };
-export type ExercicioAtivo = { nome: string; nota?: string; descansoS: number; series: SerieAtiva[] };
+export type ExercicioAtivo = { nome: string; nota?: string; descansoS: number; series: SerieAtiva[]; /** 26/12: em dupla com o exercício seguinte: uma série de cada, descanso só no fim. */ dupla?: boolean };
 export type TreinoAtivo = {
   id: string;
   treinoId?: string;
@@ -22,7 +22,89 @@ export type TreinoAtivo = {
   exercicios: ExercicioAtivo[];
   /** 21/12: sobe a cada mudança; entre o PC e o celular vale a versão mais alta. */
   rev?: number;
+  /** 26/12: quantas dessas mudanças foram do celular (`c`) e do PC (`p`): diz se os dois mexeram sem se ver. */
+  vc?: Versao;
 };
+export type Versao = { c: number; p: number };
+
+/** A versão por aparelho, se dá para confiar nela (um app antigo sobe só o `rev`). Pura. */
+export const versaoDe = (a: Pick<TreinoAtivo, 'rev' | 'vc'> | null | undefined): Versao | undefined => (a?.vc && a.vc.c + a.vc.p === (a.rev ?? 0) ? a.vc : undefined);
+/** Os dois mexeram sem ver um ao outro: nenhum tem tudo. Pura. */
+export const semSeVer = (a: Versao | undefined, b: Versao | undefined): boolean => !!a && !!b && (a.c > b.c) !== (a.p > b.p) && a.c !== b.c && a.p !== b.p;
+/** Mudou neste aparelho: a versão sobe. Pura. */
+export function subirVersao(a: TreinoAtivo, lado: 'c' | 'p'): TreinoAtivo {
+  const rev = (a.rev ?? 0) + 1, { vc: _v, ...resto } = a;
+  const antes = versaoDe(a) ?? (a.rev ? undefined : { c: 0, p: 0 });
+  return { ...resto, rev, ...(antes ? { vc: { ...antes, [lado]: antes[lado] + 1 } } : {}) };
+}
+
+/** Os dois marcaram séries sem se ver: junta tudo o que foi feito, em cima do que mexeu por último. Pura. */
+export function juntarAtivos(a: TreinoAtivo, b: TreinoAtivo): TreinoAtivo {
+  const [novo, outro] = (b.ultimaSerieEm ?? 0) >= (a.ultimaSerieEm ?? 0) ? [b, a] : [a, b];
+  const sobra = [...outro.exercicios];
+  const tirar = (nome: string) => { const i = sobra.findIndex((e) => norm(e.nome) === norm(nome)); return i < 0 ? undefined : sobra.splice(i, 1)[0]; };
+  const exercicios = novo.exercicios.map((e) => {
+    const o = tirar(e.nome);
+    if (!o) return e;
+    const series = e.series.map((s, i) => (!s.feita && o.series[i]?.feita ? o.series[i]! : s));
+    return { ...e, ...(e.nota ?? o.nota ? { nota: e.nota ?? o.nota } : {}), series: [...series, ...o.series.slice(series.length).filter((s) => s.feita)] };
+  });
+  const va = versaoDe(a) ?? { c: 0, p: 0 }, vb = versaoDe(b) ?? { c: 0, p: 0 };
+  const vc = { c: Math.max(va.c, vb.c), p: Math.max(va.p, vb.p) };
+  return {
+    ...novo, exercicios: [...exercicios, ...sobra.filter((e) => e.series.some((s) => s.feita))],
+    ultimaSerieEm: Math.max(a.ultimaSerieEm ?? 0, b.ultimaSerieEm ?? 0) || null, rev: vc.c + vc.p, vc,
+  };
+}
+
+/** O mesmo treino terminado com séries que o outro aparelho não tinha: fica a lista maior de cada exercício. Pura. */
+export function juntarFeitos(novo: TreinoFeito, outro: Pick<TreinoFeito, 'exercicios'>): TreinoFeito {
+  const sobra = [...outro.exercicios];
+  const exercicios = novo.exercicios.map((e) => {
+    const i = sobra.findIndex((x) => norm(x.nome) === norm(e.nome));
+    const o = i < 0 ? undefined : sobra.splice(i, 1)[0];
+    return o && o.series.length > e.series.length ? { ...e, series: o.series } : e;
+  });
+  return { ...novo, exercicios: [...exercicios, ...sobra.filter((e) => e.series.length)] };
+}
+
+// ── 26/12: semana leve, dupla e aquecimento ─────────────────────────────────
+
+export const SEMANA_LEVE_MS = 7 * 86400_000;
+/** Na semana leve os pesos vêm com 60%. Ela não conta como "a última vez" depois. Pura. */
+export const naSemanaLeve = (p: { leve?: number } | undefined, quando: number): boolean => !!p?.leve && quando >= p.leve && quando < p.leve + SEMANA_LEVE_MS;
+const leve = (kg: number) => Math.max(2.5, Math.round((kg * 0.6) / 2.5) * 2.5);
+
+/** O outro exercício da dupla; -1 = não está em dupla. Pura. */
+export function parDe(a: Pick<TreinoAtivo, 'exercicios'>, ex: number): number {
+  const xs = a.exercicios;
+  return xs[ex]?.dupla && xs[ex + 1] ? ex + 1 : xs[ex - 1]?.dupla && xs[ex] ? ex - 1 : -1;
+}
+/** Tira o exercício da dupla em que ele estiver. */
+const soltar = (xs: ExercicioAtivo[], ex: number): ExercicioAtivo[] => xs.map((e, k) => { if (!e.dupla || (k !== ex && k !== ex - 1)) return e; const { dupla: _d, ...n } = e; return n; });
+/** Liga (com o seguinte) ou desfaz a dupla. Pura. */
+export function mudarDupla(a: TreinoAtivo, ex: number, ligar: boolean): TreinoAtivo {
+  const exercicios = soltar(soltar(a.exercicios, ex), ex + (ligar ? 1 : 0));
+  return { ...a, exercicios: ligar && exercicios[ex + 1] ? exercicios.map((e, k) => (k === ex ? { ...e, dupla: true } : e)) : exercicios };
+}
+
+const AQUECE: Record<number, [number, number][]> = { 1: [[0.5, 10]], 2: [[0.5, 10], [0.7, 6]], 3: [[0.4, 10], [0.6, 6], [0.8, 3]] };
+/**
+ * O que vale se ele só marcar: o da última vez (na semana leve, 60%) e, no aquecimento, a conta pela carga
+ * do dia: a que ele já digitou nas séries de verdade ou a maior da última vez. Pura.
+ */
+export function valorDaVez(a: Pick<TreinoAtivo, 'exercicios' | 'inicio'>, copia: CopiaAcademia | null, ex: number, i: number): SerieFeita | null {
+  const e = a.exercicios[ex], s = e?.series[i];
+  if (!e || !s) return null;
+  const ant = anteriorDe(copia, e.nome, i), eLeve = naSemanaLeve(copia?.preferencias, a.inicio);
+  if (s.tipo !== 'aquecimento') return ant?.kg && eLeve ? { ...ant, kg: leve(ant.kg) } : ant;
+  const antes = Math.max(0, ...anteriorDoExercicio(copia, e.nome).filter((x) => x.tipo !== 'aquecimento').map((x) => x.kg ?? 0));
+  const carga = e.series.find((x) => x.tipo !== 'aquecimento' && x.kg)?.kg ?? (eLeve && antes ? leve(antes) : antes);
+  if (!carga) return ant;
+  const n = e.series.filter((x) => x.tipo === 'aquecimento').length, k = e.series.slice(0, i).filter((x) => x.tipo === 'aquecimento').length;
+  const [parte, reps] = AQUECE[Math.min(3, n)]![Math.min(2, k)]!;
+  return { tipo: 'aquecimento', kg: Math.min(carga, Math.max(copia?.preferencias?.barras[e.nome] ?? 0, Math.round((carga * parte) / 2.5) * 2.5)), reps };
+}
 
 export const ESQUECIDO_MS = 3 * 3600_000;
 const ORDEM_TIPO: TipoSerie[] = ['normal', 'aquecimento', 'falha', 'drop'];
@@ -47,6 +129,7 @@ export function montarAtivo(treino: Treino, copia: CopiaAcademia | null, agora: 
     exercicios: treino.exercicios.map((e) => ({
       nome: e.nome,
       descansoS: copia?.exercicios[e.nome]?.descansoS ?? e.descanso ?? descansoPadrao(e),
+      ...(e.dupla ? { dupla: true } : {}),
       series: [
         ...Array.from({ length: Math.min(e.aquecimento, 5) }, () => serieVazia('aquecimento')),
         ...Array.from({ length: Math.max(1, Math.min(e.series, 10)) }, () => serieVazia('normal')),
@@ -64,6 +147,7 @@ export function anteriorDoExercicio(copia: CopiaAcademia | null, nome: string): 
   if (direto?.length) return direto;
   const n = norm(nome);
   for (const t of copia.historico) {
+    if (naSemanaLeve(copia.preferencias, t.inicio)) continue;
     const e = t.exercicios.find((x) => norm(x.nome) === n);
     if (e?.series.length) return e.series;
   }
@@ -80,10 +164,14 @@ const mudarEx = (a: TreinoAtivo, ex: number, f: (e: ExercicioAtivo) => Exercicio
 const mudarSerie = (a: TreinoAtivo, ex: number, i: number, f: (s: SerieAtiva) => SerieAtiva): TreinoAtivo =>
   mudarEx(a, ex, (e) => ({ ...e, series: e.series.map((s, k) => (k === i ? f(s) : s)) }));
 
-/** 22/12: a próxima série por fazer. `null` = tudo marcado. Pura. */
-export function proximaSerie(a: TreinoAtivo): { ex: number; i: number } | null {
-  for (let ex = 0; ex < a.exercicios.length; ex++) {
-    const i = a.exercicios[ex]!.series.findIndex((s) => !s.feita);
+const feitasDe = (e: ExercicioAtivo) => e.series.filter((s) => s.feita).length;
+/** 22/12: a próxima série por fazer, a partir do exercício `de`; na dupla, uma de cada. `null` = tudo marcado. Pura. */
+export function proximaSerie(a: TreinoAtivo, de = 0): { ex: number; i: number } | null {
+  const n = a.exercicios.length, par = parDe(a, de), inicio = par >= 0 && par < de ? par : de;
+  const falta = (ex: number) => a.exercicios[ex]!.series.findIndex((s) => !s.feita);
+  for (let k = 0; k < n; k++) {
+    const ex = (inicio + k) % n, i = falta(ex), p = parDe(a, ex);
+    if (p > ex && falta(p) >= 0 && (i < 0 || feitasDe(a.exercicios[p]!) < feitasDe(a.exercicios[ex]!))) return { ex: p, i: falta(p) };
     if (i >= 0) return { ex, i };
   }
   return null;
@@ -116,7 +204,7 @@ export function painelDoTreino(a: TreinoAtivo, copia: CopiaAcademia | null, ex?:
   const k = Math.min(a.exercicios.length - 1, Math.max(0, ex ?? proximaSerie(a)?.ex ?? a.exercicios.length - 1));
   const e = a.exercicios[k]!, vez = e.series.findIndex((s) => !s.feita), i = vez < 0 ? null : vez;
   const series = e.series.map((s, j) => {
-    const ant = s.feita ? null : anteriorDe(copia, e.nome, j) ?? e.series.slice(0, j).reverse().find((x) => x.feita && x.tipo !== 'aquecimento');
+    const ant = s.feita ? null : valorDaVez(a, copia, k, j) ?? e.series.slice(0, j).reverse().find((x) => x.feita && x.tipo !== 'aquecimento');
     return { tipo: s.tipo, kg: s.kg ?? ant?.kg ?? null, reps: s.reps ?? ant?.reps ?? null, feita: s.feita, atual: j === i };
   });
   const depois = a.exercicios.find((x, j) => j > k && x.series.some((s) => !s.feita));
@@ -155,7 +243,9 @@ export function alternarFeita(a: TreinoAtivo, ex: number, i: number, ant: SerieF
   if (!reps) return null;
   const kg = s.kg ?? ant?.kg ?? null;
   const marcado = mudarSerie(a, ex, i, (x) => ({ ...x, reps, kg, feita: true }));
-  if (s.tipo === 'drop') return { ...marcado, ultimaSerieEm: agora };
+  // Drop não descansa; na dupla, só depois da série do outro.
+  const par = marcado.exercicios[parDe(marcado, ex)];
+  if (s.tipo === 'drop' || (par && feitasDe(par) < feitasDe(marcado.exercicios[ex]!) && par.series.some((x) => !x.feita))) return { ...marcado, ultimaSerieEm: agora };
   const desc = s.tipo === 'aquecimento' ? Math.min(60, a.exercicios[ex].descansoS) : a.exercicios[ex].descansoS;
   return { ...marcado, ultimaSerieEm: agora, descansoAte: agora + desc * 1000, descansoTotal: desc };
 }
@@ -191,7 +281,7 @@ export function adicionarExercicio(a: TreinoAtivo, nome: string, copia: CopiaAca
   return { ...a, exercicios: [...a.exercicios, { nome: daFicha?.nome ?? n, descansoS, series }].slice(0, 30) };
 }
 export function removerExercicio(a: TreinoAtivo, ex: number): TreinoAtivo {
-  return { ...a, exercicios: a.exercicios.filter((_, k) => k !== ex) };
+  return { ...a, exercicios: soltar(a.exercicios, ex).filter((_, k) => k !== ex) };
 }
 /** Trocar o exercício (máquina ocupada): o nome muda, as séries ficam e perdem os valores não marcados. Pura. */
 export function trocarExercicio(a: TreinoAtivo, ex: number, nome: string, copia: CopiaAcademia | null): TreinoAtivo {
@@ -203,7 +293,7 @@ export function trocarExercicio(a: TreinoAtivo, ex: number, nome: string, copia:
 export function moverExercicio(a: TreinoAtivo, ex: number, dir: -1 | 1): TreinoAtivo {
   const j = ex + dir;
   if (j < 0 || j >= a.exercicios.length) return a;
-  const xs = [...a.exercicios];
+  const xs = soltar(soltar(a.exercicios, ex), j);
   [xs[ex], xs[j]] = [xs[j], xs[ex]];
   return { ...a, exercicios: xs };
 }
@@ -238,11 +328,11 @@ export const marcadas = (a: TreinoAtivo) => a.exercicios.reduce((n, e) => n + e.
 export function marcarTodas(a: TreinoAtivo, copia: CopiaAcademia | null): TreinoAtivo {
   return {
     ...a,
-    exercicios: a.exercicios.map((e) => ({
+    exercicios: a.exercicios.map((e, ex) => ({
       ...e,
       series: e.series.map((s, i) => {
         if (s.feita) return s;
-        const ant = anteriorDe(copia, e.nome, i);
+        const ant = valorDaVez(a, copia, ex, i);
         const reps = s.reps ?? ant?.reps ?? null;
         return reps ? { ...s, reps, kg: s.kg ?? ant?.kg ?? null, feita: true } : s;
       }),
@@ -297,12 +387,31 @@ export function resumoLocal(a: TreinoAtivo, copia: CopiaAcademia | null): { melh
   return { melhores, recordes };
 }
 
+/** 26/12: hoje contra a última vez, série com série: o peso; com o mesmo peso, as repetições. null = sem o que comparar. Pura. */
+export function compararComAntes(hoje: readonly SerieFeita[], antes: readonly SerieFeita[]): { texto: string; sinal: -1 | 0 | 1 } | null {
+  const valem = (xs: readonly SerieFeita[]) => xs.filter((s) => s.tipo !== 'aquecimento' && s.reps);
+  const a = valem(hoje), b = valem(antes), n = Math.min(a.length, b.length);
+  if (!n) return null;
+  const peso = (xs: SerieFeita[]) => Math.max(0, ...xs.slice(0, n).map((s) => s.kg ?? 0)), reps = (xs: SerieFeita[]) => xs.slice(0, n).reduce((s, x) => s + x.reps, 0);
+  const kg = Math.round((peso(a) - peso(b)) * 100) / 100, r = reps(a) - reps(b), d = kg || r;
+  if (!d) return { texto: 'Igual à última vez', sinal: 0 };
+  const quanto = kg ? `${String(Math.abs(kg)).replace('.', ',')} kg` : `${Math.abs(r)} ${Math.abs(r) === 1 ? 'repetição' : 'repetições'}`;
+  return { texto: `${quanto} a ${d > 0 ? 'mais' : 'menos'} que da última vez`, sinal: d > 0 ? 1 : -1 };
+}
+/** As séries marcadas de um exercício do treino aberto. */
+export const feitasDoExercicio = (e: ExercicioAtivo): SerieFeita[] => e.series.filter((s) => s.feita && s.reps).map((s) => ({ tipo: s.tipo, reps: s.reps!, ...(s.kg !== null ? { kg: s.kg } : {}) }));
+/** O mesmo exercício no treino de antes deste do histórico. Pura. */
+export function antesNoHistorico(copia: CopiaAcademia | null, inicio: number, nome: string): SerieFeita[] {
+  const t = (copia?.historico ?? []).filter((h) => h.inicio < inicio && !naSemanaLeve(copia?.preferencias, h.inicio)).sort((x, y) => y.inicio - x.inicio).find((h) => h.exercicios.some((e) => norm(e.nome) === norm(nome)));
+  return t?.exercicios.find((e) => norm(e.nome) === norm(nome))?.series ?? [];
+}
+
 /** Os exercícios mudaram em relação à ficha (nomes, ordem ou número de séries)? Pura. */
 export function mudouAFicha(a: TreinoAtivo, treino: Treino | undefined): boolean {
   if (!treino) return false;
-  const assin = (xs: { nome: string; n: number }[]) => xs.map((x) => `${norm(x.nome)}:${x.n}`).join('|');
-  return assin(a.exercicios.map((e) => ({ nome: e.nome, n: e.series.filter((s) => s.tipo !== 'aquecimento').length })))
-    !== assin(treino.exercicios.map((e) => ({ nome: e.nome, n: e.series })));
+  const assin = (xs: { nome: string; n: number; dupla?: boolean }[]) => xs.map((x) => `${norm(x.nome)}:${x.n}${x.dupla ? '+' : ''}`).join('|');
+  return assin(a.exercicios.map((e) => ({ nome: e.nome, n: e.series.filter((s) => s.tipo !== 'aquecimento').length, dupla: e.dupla })))
+    !== assin(treino.exercicios.map((e) => ({ nome: e.nome, n: e.series, dupla: e.dupla })));
 }
 
 /** A ficha nova com os exercícios do treino (o que já existia mantém reps, carga e obs). Pura. */
@@ -315,9 +424,10 @@ export function fichaComMudancas(treinos: Treino[], a: TreinoAtivo): Treino[] {
         const ja = t.exercicios.find((x) => norm(x.nome) === norm(e.nome));
         const series = Math.max(1, e.series.filter((s) => s.tipo !== 'aquecimento').length);
         const aquecimento = e.series.filter((s) => s.tipo === 'aquecimento').length;
+        const { dupla: _d, ...antes } = ja ?? {} as Exercicio, dupla = e.dupla ? { dupla: true } : {};
         return ja
-          ? { ...ja, series, aquecimento, descanso: e.descansoS }
-          : { nome: e.nome, tipo: ehComposto(e.nome) ? 'composto' : 'isolador', aquecimento, series, reps: ehComposto(e.nome) ? '8–10' : '10–12', descanso: e.descansoS };
+          ? { ...antes, series, aquecimento, descanso: e.descansoS, ...dupla }
+          : { ...dupla, nome: e.nome, tipo: ehComposto(e.nome) ? 'composto' : 'isolador', aquecimento, series, reps: ehComposto(e.nome) ? '8–10' : '10–12', descanso: e.descansoS };
       }),
     };
   });
@@ -331,6 +441,8 @@ export function copiaComTreino(c: CopiaAcademia, t: TreinoFeito | { apagar: stri
   for (const e of t.exercicios) {
     const ja = exercicios[e.nome];
     if (!ja) continue;
+    // A semana leve não vira "a última vez".
+    if (naSemanaLeve(c.preferencias, t.inicio)) continue;
     // Editou um treino antigo: o ANTERIOR continua o do treino mais novo.
     if (c.historico.some((h) => h.id !== t.id && h.inicio > t.inicio && h.exercicios.some((x) => norm(x.nome) === norm(e.nome)))) continue;
     const kgs = e.series.filter((s) => s.tipo !== 'aquecimento' && s.kg !== undefined).map((s) => s.kg!);

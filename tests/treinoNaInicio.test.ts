@@ -13,11 +13,11 @@ const copia = { exercicios: { Supino: { anterior: [{ tipo: "aquecimento", kg: 20
 describe("o treino inteiro na Início", () => {
   it("abre no exercício da vez e sugere o da última vez", () => {
     const p = painelDoTreino(treino(), copia)!;
-    expect([p.exercicio, p.i, p.kg, p.reps, p.feitas, p.total, p.proximo]).toEqual(["Supino", 0, 20, 12, 0, 4, "Remada"]);
+    expect([p.exercicio, p.i, p.kg, p.reps, p.feitas, p.total, p.proximo]).toEqual(["Supino", 0, 20, 10, 0, 4, "Remada"]);
   });
   it("marca com o que está na tela, liga o descanso e segue", () => {
     const a = marcarNaInicio(treino(), copia, 0, 0, 1000)!;
-    expect(a.exercicios[0]!.series[0]).toMatchObject({ kg: 20, reps: 12, feita: true });
+    expect(a.exercicios[0]!.series[0]).toMatchObject({ kg: 20, reps: 10, feita: true });
     expect(a.descansoAte).toBe(61_000);
     expect(painelDoTreino(a, copia)!.i).toBe(1);
   });

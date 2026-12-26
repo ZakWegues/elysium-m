@@ -7,7 +7,7 @@ const { RpcHttpError, callRpc } = vi.hoisted(() => ({
 }));
 vi.mock('../src/lib/rpc', () => ({ callRpc: (...a: unknown[]) => callRpc(...a), RpcHttpError }));
 
-import { _zerarHoje, adiarPara, aplicar, aplicarFila, copiaDoHoje, diaDe, idsDaResposta, mudarHoje, textoDaPilula, trocarIds, useHoje, type CopiaHoje, type Operacao } from '../src/lib/hojeOffline';
+import { _zerarHoje, adiarPara, aplicar, aplicarFila, copiaDoHoje, diaDe, idsDaResposta, mudancasNaFila, mudarHoje, sincronizarHoje, textoDaPilula, trocarIds, useHoje, type CopiaHoje, type Operacao } from '../src/lib/hojeOffline';
 import { montarPlanoAMao } from '../src/lib/planoLocal';
 import { jaTocouAqui, lembretesDosPlanos } from '../src/lib/lembretePlano';
 import type { Pairing } from '../src/lib/pairing';
@@ -107,6 +107,29 @@ describe('sincronia', () => {
     await expect(mudarHoje(pairing, 'planos.marcar', { plano: 'p', item: 'i', feito: true })).resolves.toBeUndefined();
     await expect(mudarHoje(pairing, 'tarefas.adiar', { id: 't', para: 'amanha' })).rejects.toThrow('não dá para adiar');
   });
+
+  it('26/12: código vencido e PC com erro não perdem a mudança; erro que não passa sai na quinta vez', async () => {
+    callRpc.mockRejectedValue(new Error('token inválido ou expirado'));
+    await mudarHoje(pairing, 'tarefas.reabrir', { id: 'x' });
+    expect(mudancasNaFila()).toBe(1);
+    callRpc.mockRejectedValue(new RpcHttpError(500, 'falhou'));
+    for (let i = 0; i < 4; i++) await sincronizarHoje(pairing);
+    expect(mudancasNaFila()).toBe(1);
+    await sincronizarHoje(pairing);
+    expect(mudancasNaFila()).toBe(0);
+  });
+
+  it('26/12: a tela ainda com o id provisório mexe na tarefa de verdade', async () => {
+    const mandados: Record<string, unknown>[] = [];
+    callRpc.mockImplementation(async (_p: unknown, metodo: string, params: Record<string, unknown>) => {
+      if (metodo === 'tarefas.concluir') mandados.push(params);
+      if (metodo === 'tarefas.criar') { mandados.push(params); return { tarefa: tarefa('t9', 'Comprar pão') }; }
+      return metodo === 'planos.listar' ? { planos: [] } : metodo === 'tarefas.list' ? { tarefas: [tarefa('t9', 'Comprar pão')] } : metodo === 'listas.list' ? { listas: [] } : {};
+    });
+    await mudarHoje(pairing, 'tarefas.criar', { texto: 'Comprar pão' });
+    await mudarHoje(pairing, 'tarefas.concluir', { id: mandados[0].tempId });
+    expect(mandados[1].id).toBe('t9');
+  });
 });
 
 describe('plano à mão (sem internet)', () => {
@@ -147,3 +170,24 @@ describe('lembrete do plano no celular', () => {
 });
 
 void aplicarFila;
+
+describe('26/12: o dia montado', () => {
+  const pc = { host: '192.168.0.2', port: 1, token: 't' } as unknown as Pairing;
+  const blocos = [{ ref: 'tarefa:tmp-t', tipo: 'tarefa' as const, titulo: 'Ligar', hora: '18:00', min: 30 }];
+  beforeEach(() => { _zerarHoje(); callRpc.mockReset(); });
+  it('a tarefa que nasceu sem internet continua no dia com o id do PC', () => {
+    const f = trocarIds([op('hoje.guardarDia', { blocos })], { 'tmp-t': 't9' });
+    expect((f[0].params.blocos as typeof blocos)[0].ref).toBe('tarefa:t9');
+  });
+  it('PC antigo não conhece: o dia continua montado no celular', async () => {
+    callRpc.mockImplementation(async (_p: unknown, m: string) => {
+      if (m === 'hoje.guardarDia') throw new RpcHttpError(404, 'método desconhecido');
+      return { 'hoje.painel': { habitos: [], tarefas: [] }, 'planos.listar': { planos: [] }, 'tarefas.list': { tarefas: [] }, 'listas.list': { listas: [] } }[m];
+    });
+    await sincronizarHoje(pc);
+    await mudarHoje(pc, 'hoje.guardarDia', { blocos });
+    await sincronizarHoje(pc);
+    expect(copiaDoHoje().painel!.meuDia).toEqual({ dia: diaDe(Date.now()), blocos });
+    expect(mudancasNaFila()).toBe(0);
+  });
+});

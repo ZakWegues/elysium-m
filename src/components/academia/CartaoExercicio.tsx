@@ -7,7 +7,7 @@ import { lerNumero, mostrarNumero, passar } from '../../lib/numeros';
 import { haptica } from '../../lib/haptica';
 import { bateuRecorde, sinalDaSerie } from '../../lib/sinais';
 import {
-  adicionarSerie, alternarFeita, anteriorDoExercicio, copiarAnterior, editarSerie, relogio, removerSerie, trocarTipo,
+  adicionarSerie, alternarFeita, anteriorDoExercicio, compararComAntes, copiarAnterior, editarSerie, feitasDoExercicio, naSemanaLeve, parDe, relogio, removerSerie, trocarTipo, valorDaVez,
   type TreinoAtivo,
 } from '../../lib/treinoAtivo';
 import { guiaDe, usaAnilhas } from '../../lib/academiaExtras';
@@ -47,7 +47,8 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
   const e = a.exercicios[ex];
   const guia = guiaDe(copia, e.nome);
   const anteriores = anteriorDoExercicio(copia, e.nome);
-  const sugestao = copia?.exercicios[e.nome]?.sugestao;
+  const sugestao = naSemanaLeve(copia?.preferencias, a.inicio) ? null : copia?.exercicios[e.nome]?.sugestao;
+  const mudou = modo === 'ativo' ? compararComAntes(feitasDoExercicio(e), anteriores) : null, par = a.exercicios[parDe(a, ex)];
   const cores: Record<TipoSerie, string> = { aquecimento: palette.warning, normal: palette.textMuted, falha: palette.error, drop: corDaArea('ely', palette).cor };
   const [apagando, setApagando] = useState<number | null>(null);
   let n = 0;
@@ -71,7 +72,19 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
             <Text variant="micro">Descanso {relogio(e.descansoS * 1000)}</Text>
           </Pressable>
         ) : null}
-        {sugestao && modo === 'ativo' ? (
+        {par ? (
+          <View style={[styles.linhaInfo, { flexShrink: 1 }]}>
+            <Icone name="link" size={13} color={palette.primary} />
+            <Text variant="micro" color={palette.primary} numberOfLines={1} style={{ flexShrink: 1 }}>Em dupla com {par.nome}</Text>
+          </View>
+        ) : null}
+        {mudou ? (
+          <View style={styles.linhaInfo}>
+            <Icone name={mudou.sinal > 0 ? 'arrow-up' : mudou.sinal < 0 ? 'arrow-down' : 'check'} size={13} color={mudou.sinal > 0 ? palette.success : palette.textMuted} />
+            <Text variant="micro" color={mudou.sinal > 0 ? palette.success : palette.textMuted}>{mudou.texto}</Text>
+          </View>
+        ) : null}
+        {sugestao && !mudou && modo === 'ativo' ? (
           <View style={styles.linhaInfo}>
             <Icone name="trending-up" size={13} color={palette.success} />
             <Text variant="micro" color={palette.success}>Tente {mostrarNumero(sugestao)} kg</Text>
@@ -89,11 +102,11 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
 
       {e.series.map((s, i) => {
         if (s.tipo !== 'aquecimento') n++;
-        const ant = anteriores[i] ?? null;
+        const ant = anteriores[i] ?? null, vale = modo === 'ativo' ? valorDaVez(a, copia, ex, i) : ant;
         const focado = foco?.ex === ex && foco.i === i;
         const campo = (qual: 'kg' | 'reps') => {
           const v = s[qual];
-          const sombra = qual === 'kg' ? ant?.kg : ant?.reps;
+          const sombra = qual === 'kg' ? vale?.kg : vale?.reps;
           const ativo = focado && foco?.campo === qual;
           return (
             <TextInput
@@ -131,7 +144,7 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
               {campo('reps')}
               <Pressable
                 onPress={() => {
-                  const r = alternarFeita(a, ex, i, ant, Date.now());
+                  const r = alternarFeita(a, ex, i, vale, Date.now());
                   if (!r) { onPedirReps(); return; }
                   if (!s.feita) {
                     void haptica.sucesso();
@@ -149,14 +162,14 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
               <View style={styles.passos}>
                 {foco.campo === 'kg' && usaAnilhas(e.nome) ? (
                   <View style={{ flex: 1, alignItems: 'flex-start' }}>
-                    <Button title="Anilhas" icone="disc" variant="ghost" size="p" onPress={() => onAnilhas(s.kg ?? ant?.kg ?? 0, (kg) => mudar((x) => editarSerie(x, ex, i, 'kg', kg)))} />
+                    <Button title="Anilhas" icone="disc" variant="ghost" size="p" onPress={() => onAnilhas(s.kg ?? vale?.kg ?? 0, (kg) => mudar((x) => editarSerie(x, ex, i, 'kg', kg)))} />
                   </View>
                 ) : null}
                 {(foco.campo === 'kg' ? [-2.5, 2.5] : [-1, 1]).map((p) => (
                   <Pressable key={p} hitSlop={4} accessibilityRole="button" accessibilityLabel={`${p > 0 ? 'Mais' : 'Menos'} ${Math.abs(p)}`}
                     onPress={() => {
                       void haptica.leve();
-                      const base = s[foco.campo] ?? (foco.campo === 'kg' ? ant?.kg : ant?.reps) ?? 0;
+                      const base = s[foco.campo] ?? (foco.campo === 'kg' ? vale?.kg : vale?.reps) ?? 0;
                       mudar((x) => editarSerie(x, ex, i, foco.campo, lerNumero(passar(mostrarNumero(base), p, foco.campo === 'reps' ? 1 : 0, foco.campo === 'kg' ? 500 : 100))));
                     }}
                     style={[styles.passo, { backgroundColor: palette.surface3, borderRadius: 10 }]}>
@@ -187,7 +200,7 @@ export function CartaoExercicio({ pairing, a, ex, copia, mudar, modo, foco, setF
 const styles = StyleSheet.create({
   cartao: { padding: 14, gap: 8 },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  infos: { flexDirection: 'row', gap: 14, flexWrap: 'wrap' },
+  infos: { flexDirection: 'row', columnGap: 14, flexWrap: 'wrap' },
   linhaInfo: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 24 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
   linhaSerie: { minHeight: 48, borderRadius: 10 },

@@ -27,18 +27,18 @@ export function Miniatura({ pairing, nome, guia, lado = 44 }: { pairing: Pairing
  * 21/12 — a biblioteca: escolher um exercício por imagem, nome ou músculo. Os dele vêm primeiro; o
  * que não existe no catálogo entra pelo nome digitado.
  */
-export function Biblioteca({ pairing, copia, visivel, titulo, fora, onFechar, onEscolher }: {
-  pairing: Pairing; copia: CopiaAcademia | null; visivel: boolean; titulo: string; fora: string[]; onFechar: () => void; onEscolher: (nome: string) => void;
+export function Biblioteca({ pairing, copia, visivel, titulo, fora, musculo, onFechar, onEscolher }: {
+  pairing: Pairing; copia: CopiaAcademia | null; visivel: boolean; titulo: string; fora: string[]; /** Trocar um exercício: já abre no músculo dele. */ musculo?: string; onFechar: () => void; onEscolher: (nome: string) => void;
 }) {
-  return <Sheet visivel={visivel} onFechar={onFechar} titulo={titulo}>{visivel ? <Lista {...{ pairing, copia, fora, onEscolher }} /> : null}</Sheet>;
+  return <Sheet visivel={visivel} onFechar={onFechar} titulo={titulo}>{visivel ? <Lista {...{ pairing, copia, fora, onEscolher, inicial: musculo }} /> : null}</Sheet>;
 }
 
 /** Quantos aparecem antes do "Ver todos": cada mapa é um desenho, e a folha precisa abrir na hora. */
 const DE_CARA = 14;
 
-function Lista({ pairing, copia, fora, onEscolher }: { pairing: Pairing; copia: CopiaAcademia | null; fora: string[]; onEscolher: (nome: string) => void }) {
+function Lista({ pairing, copia, fora, inicial = '', onEscolher }: { inicial?: string; pairing: Pairing; copia: CopiaAcademia | null; fora: string[]; onEscolher: (nome: string) => void }) {
   const [texto, setTexto] = useState('');
-  const [musculo, setMusculo] = useState('');
+  const [musculo, setMusculo] = useState(inicial);
   const [todos, setTodos] = useState(false);
   const musculos = useMemo(() => musculosDaBiblioteca(copia), [copia]);
   const opcoes = useMemo(() => opcoesDeExercicio(copia, texto, musculo, fora), [copia, texto, musculo, fora]);
@@ -48,7 +48,7 @@ function Lista({ pairing, copia, fora, onEscolher }: { pairing: Pairing; copia: 
       <TextField value={texto} onChangeText={setTexto} placeholder="Nome ou músculo" accessibilityLabel="Procurar exercício" maxLength={80} returnKeyType="search" autoCorrect={false} />
       {musculos.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
-          {musculos.map((m) => <Chip key={m} tipo="filtro" rotulo={m[0].toUpperCase() + m.slice(1)} ligado={musculo === m} onPress={() => setMusculo(musculo === m ? '' : m)} />)}
+          {[...musculos].sort((a, b) => Number(b === inicial) - Number(a === inicial)).map((m) => <Chip key={m} tipo="filtro" rotulo={m[0].toUpperCase() + m.slice(1)} ligado={musculo === m} onPress={() => setMusculo(musculo === m ? '' : m)} />)}
         </ScrollView>
       ) : null}
       <View>
