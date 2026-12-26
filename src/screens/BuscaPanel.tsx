@@ -208,7 +208,7 @@ export default function BuscaPanel({
       </View>
 
       <View style={{ marginTop: tokens.spacing.sm }}>
-        {visiveis.length === 0 && (
+        {visiveis.length === 0 && !carregando && (
           <Text variant="caption" color={palette.textMuted} style={{ textAlign: 'center', paddingVertical: tokens.spacing.xl }}>
             Nada com esse nome. Continue escrevendo para perguntar à Ely.
           </Text>

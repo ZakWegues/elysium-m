@@ -16,7 +16,7 @@ import { useMusicaAgora } from '../lib/musicaAgora';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { useTheme } from '../theme';
-import { Button, GlassModal, ScreenHeader, SectionHeader, Text, useFolgaDoTopo } from '../components/ui';
+import { Button, Esqueleto, GlassModal, ScreenHeader, SectionHeader, Text, useFolgaDoTopo } from '../components/ui';
 import { estourarNoToque, fogos } from '../components/Estouros';
 import { useAbaAtiva, useAoReativar } from '../components/AbaViva';
 import TarefasScreen from './TarefasScreen';
@@ -192,7 +192,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         contentContainerStyle={{ padding: tokens.spacing.lg, paddingTop: folgaTopo, gap: tokens.spacing.lg, paddingBottom: Math.max(120, tokens.spacing.lg + folgaDaBarra) }}
         refreshControl={<RefreshControl refreshing={atualizando} onRefresh={puxar} tintColor={palette.primary} colors={[palette.primary]} />}
       >
-        {!painel && !erro && <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />}
+        {!painel && !erro && <View accessibilityLabel="Carregando o Hoje" style={{ gap: 28, paddingTop: 8 }}><Esqueleto linhas={2} /><Esqueleto linhas={4} /><Esqueleto linhas={3} /></View>}
         {/* 13/12: PC fora não é erro vermelho — o Hoje mora no PC e volta com ele. */}
         {erro && !painel && !listaPlanos?.length && (
           <View style={{ alignItems: 'center', gap: 8, marginTop: 48, paddingHorizontal: 24 }}>
