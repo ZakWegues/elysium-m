@@ -189,7 +189,7 @@ export default function MailboxHistorico({
 
         <Text variant="caption" color={offline ? palette.error : palette.textMuted}>
           {offline
-            ? 'PC fora de alcance — mostrando a cópia local. Sincroniza sozinho quando voltar.'
+            ? 'Sem o PC agora. Esta é a cópia do celular, e ela se acerta quando ele voltar.'
             : 'Sincronizado com o PC. As 5 mais recentes ficam guardadas; favoritar tira dessa contagem.'}
         </Text>
 

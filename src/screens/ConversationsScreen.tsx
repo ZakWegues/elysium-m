@@ -169,7 +169,7 @@ export default function ConversationsScreen({
 
         <Text variant="caption" color={offline ? palette.error : palette.textMuted}>
           {offline
-            ? 'PC fora de alcance — mostrando a cópia local. Sincroniza sozinho quando voltar.'
+            ? 'Sem o PC agora. Esta é a cópia do celular, e ela se acerta quando ele voltar.'
             : 'Ficam as 5 mais recentes e as fixadas com a estrela.'}
         </Text>
 

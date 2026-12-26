@@ -890,7 +890,7 @@ export default function ChatScreen({
           { id: `file-ok-${ts + 1}`, from: 'reply', text: enviados.length === 1 ? 'Arquivo entregue na caixa do PC.' : `${enviados.length} arquivos entregues na caixa do PC.`, ts: ts + 1 },
         ]);
       }
-      if (grandes.length) Alert.alert(grandes.length === 1 ? 'Arquivo grande demais' : 'Arquivos grandes demais', `Limite de ${Math.round(LIMITE_ENVIO_PARA_O_PC / 1024 / 1024)} MB por anexo — ficou de fora: ${grandes.join(', ')}.`);
+      if (grandes.length) Alert.alert(grandes.length === 1 ? 'Arquivo grande demais' : 'Arquivos grandes demais', `Limite de ${Math.round(LIMITE_ENVIO_PARA_O_PC / 1024 / 1024)} MB por anexo. Ficou de fora: ${grandes.join(', ')}.`);
       if (escolha.assets.length > arquivos.length) Alert.alert('Até 10 de cada vez', `Mandei os 10 primeiros; ${escolha.assets.length - arquivos.length} ficaram para a próxima.`);
     } catch (err) {
       if (err instanceof AuthError) {
@@ -1396,7 +1396,7 @@ export default function ChatScreen({
           22.1: só fundo (sem toque). Chat vazio = ela sozinha no meio, como no PC. */}
       {/* 09/11: o aviso de conexão empurra o campo para cima; a esfera e a saudação sobem junto. */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { bottom: alturaAvisos + Math.max(0, alturaCampo - folgaDaBarra - 70) }]}>
-        <Esfera3D vazio={chatVazio} titulo={nomeDono ? `${saudacao()}, ${nomeDono}.` : `${saudacao()}.`} dica="Pergunte, peça, mande abrir. Segure o microfone para falar."
+        <Esfera3D vazio={chatVazio} titulo={nomeDono ? `${saudacao()}, ${nomeDono}.` : `${saudacao()}.`} dica={barra === null ? 'Pergunte, peça, mande abrir. Segure o microfone para falar.' : undefined}
           giro={giroPlaneta} energia={energiaPlaneta} aoPosicionar={aoPosicionarPlaneta} />
       </View>
       {/* 31/10: "Continuar do PC" — a conversa que acabou de acontecer lá, a um toque. */}
