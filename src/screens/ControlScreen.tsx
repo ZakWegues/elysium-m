@@ -826,8 +826,8 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
     const confirmed = await confirmDestructive(
       `Encerrar ${nome}?`,
       proc.isSystem
-        ? `É uma parte do Windows (${semSufixo(proc.name)}, PID ${proc.pid}). Encerrar pode travar o PC ou derrubar a sessão.`
-        : `${semSufixo(proc.name)} (PID ${proc.pid}) será encerrado à força. Trabalho não salvo se perde.`,
+        ? `É uma parte do Windows (${semSufixo(proc.name)}, número ${proc.pid}). Encerrar pode travar o PC ou derrubar a sessão.`
+        : `${semSufixo(proc.name)} (número ${proc.pid}) será encerrado à força. Trabalho não salvo se perde.`,
     );
     if (confirmed !== 'confirmed') return;
     try {
@@ -850,7 +850,7 @@ function PainelProcessos({ pairing, onError }: { pairing: Pairing; onError: Erro
       <View style={{ flex: 1 }}>
         <Text variant="body" numberOfLines={1}>{recuo ? semSufixo(proc.name) : nomeDoProcesso(proc)}</Text>
         <Text variant="caption" color={palette.textMuted} numberOfLines={1}>
-          {recuo ? '' : `${semSufixo(proc.name)} · `}PID {proc.pid} · {Math.round(proc.cpu)}% CPU · {tamanhoMB(proc.ramMB)}
+          {recuo ? `Número ${proc.pid} · ` : `${semSufixo(proc.name)} · `}{Math.round(proc.cpu)}% CPU · {tamanhoMB(proc.ramMB)}
         </Text>
       </View>
       <Pressable accessibilityLabel="Encerrar o processo" accessibilityRole="button" onPress={() => kill(proc)} hitSlop={10}>
