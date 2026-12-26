@@ -461,7 +461,7 @@ function EditorTarefa({ pairing, base, aoTerminar, aoApagar }: {
       </ScrollView>
       <View style={styles.linha}>
         <TextInput value={hora} onChangeText={v => setHora(mascaraHora(v))} placeholder="Hora (opcional)" placeholderTextColor={palette.textMuted} keyboardType="number-pad" maxLength={5} style={[campo, { flex: 1 }]} />
-        <Text variant="caption" color={palette.textMuted} style={{ flex: 1.3 }}>{hora ? 'Avisa nesse horário.' : dia ? 'Sem hora: aviso às 16h (prova e consulta: véspera também).' : 'Hora sem dia = hoje.'}</Text>
+        <Text variant="caption" color={palette.textMuted} style={{ flex: 1.3 }}>{hora ? 'Avisa nesse horário.' : dia ? 'Sem hora: aviso às 16h (prova e consulta: véspera também).' : 'Só com a hora, fica para hoje.'}</Text>
       </View>
       <View style={[styles.linha, { flexWrap: 'wrap' }]}>
         {chip(estrela, '★ Importante', () => setEstrela(e => !e), 'estrela')}
