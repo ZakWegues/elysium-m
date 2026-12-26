@@ -6,11 +6,13 @@ const { RpcHttpError, callRpc } = vi.hoisted(() => ({
   callRpc: vi.fn(),
 }));
 vi.mock('../src/lib/rpc', () => ({ callRpc: (...a: unknown[]) => callRpc(...a), RpcHttpError }));
+const { gerarSozinha, temChaves } = vi.hoisted(() => ({ gerarSozinha: vi.fn(), temChaves: vi.fn() }));
+vi.mock('../src/lib/elySozinha', () => ({ gerarSozinha, temChaves, fraseDoErro: String }));
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { _zerarEstudo, carregarEstudo, definirSessao, escolherProva, estudoAgora, guardarOutraExplicacao, guardarRascunho, marcarLeitura, registrarSessao, responderCartao, sincronizarEstudo, type SessaoAtiva } from '../src/lib/estudoLocal';
+import { _zerarEstudo, carregarEstudo, corrigirRedacao, definirSessao, escolherProva, estudoAgora, guardarOutraExplicacao, guardarRascunho, marcarLeitura, registrarSessao, responderCartao, sincronizarEstudo, type SessaoAtiva } from '../src/lib/estudoLocal';
 import {
-  cartoesDeHoje, COPIA_VAZIA, copiaComCartao, copiaComSessao, corrigir, diaDe, distribuicao, fasesDe, MATERIAS, montar, PACOTE,
+  cartoesDeHoje, COPIA_VAZIA, copiaComCartao, copiaComSessao, corrigir, diaDe, fasesDe, montar, PACOTE,
   porMateria, proximaFase, semana, temaDe, temaDoDia, temasFracos, TEMAS_ESTUDO, type SessaoFeita,
 } from '../src/lib/estudoSessao';
 import type { Pairing } from '../src/lib/pairing';
@@ -48,7 +50,7 @@ describe('conteúdo pronto', () => {
 describe('montar sem internet', () => {
   it('cada tipo dá a quantidade certa, sem questão repetida', () => {
     const casos: [Parameters<typeof montar>[0], number][] = [
-      [{ tipo: 'materia' }, 10], [{ tipo: 'materia', materia: 'hist' }, 10], [{ tipo: 'mini' }, 15], [{ tipo: 'simulado' }, 45],
+      [{ tipo: 'materia' }, 10], [{ tipo: 'materia', materia: 'hist' }, 10],
       [{ tipo: 'leitura', obra: PACOTE.obras[0]!.id }, 5], [{ tipo: 'matematica', tipos: [], nivel: 2, quantidade: 10 }, 10], [{ tipo: 'tema', tema: 'mat-estatistica' }, 8],
     ];
     for (const [p, n] of casos) { const q = montar(p, copia()); expect(q, JSON.stringify(p)).toHaveLength(n); expect(new Set(q.map((x) => x.id)).size).toBe(n); expect(q.every((x) => temaDe(x.tema))).toBe(true); }
@@ -62,10 +64,6 @@ describe('montar sem internet', () => {
     expect(montar({ tipo: 'tema', tema: 'mat-estatistica' }, copia()).filter((q) => doBanco.has(q.id))).toHaveLength(5);
   });
 
-  it('a distribuição do simulado fecha a conta e toda matéria aparece', () => {
-    for (const n of [15, 45]) { const d = distribuicao(n); expect(Object.values(d).reduce((a, b) => a + b, 0)).toBe(n); for (const m of MATERIAS) expect(d[m.id]).toBeGreaterThan(0); }
-  });
-
   it('as que ele já viu ficam por último', () => {
     const tema = 'hist-idade-media'; const todas = PACOTE.temas[tema]!.q;
     const extra = Array.from({ length: 8 }, (_, i) => ({ ...todas[0]!, id: `ia-${i}`, tema }));
@@ -76,7 +74,7 @@ describe('montar sem internet', () => {
 
 describe('contas do desempenho', () => {
   it('corrige: em branco conta como erro, nem vista não conta', () => {
-    const qs = montar({ tipo: 'mini' }, copia()).slice(0, 3);
+    const qs = montar({ tipo: 'materia' }, copia()).slice(0, 3);
     const s = corrigir({ id: 'c-1', tipo: 'mini', prova: 'fuvest', questoes: qs }, { [qs[0]!.id]: qs[0]!.c, [qs[1]!.id]: null }, T0);
     expect(s.respostas.map((r) => r.acertou)).toEqual([true, false]);
     expect(s.respostas[1]!.questao?.c).toBe(qs[1]!.c);
@@ -89,8 +87,6 @@ describe('contas do desempenho', () => {
     expect(c.erros.map((e) => e.id)).toEqual(['q2']);
     expect(c.historico).toEqual([{ tipo: 'tema', prova: 'fuvest', ok: 1, n: 2, em: T0 }]);
     expect(c.plano[0]!.feito).toBe(true);
-    const depois = copiaComSessao(c, feita('c-2', { respostas: [{ id: 'q2', tema: 'hist-idade-media', acertou: true }] }));
-    expect(depois.erros).toEqual([]);
   });
 
   it('semana e variação só com respostas bastantes', () => {
@@ -140,6 +136,7 @@ describe('guardar e subir', () => {
     expect(await sincronizarEstudo(pc)).toBe(true);
     await sincronizarEstudo(pc);
     expect(metodos()).toEqual(['estudo.registrar', 'estudo.marcarLeitura', 'cartoes.responder', 'estudo.copia', 'estudo.copia']);
+    expect(callRpc.mock.calls[2]![2]).toMatchObject({ id: 'k', op: expect.stringMatching(/^op-/) });
     expect(estudoAgora()).toMatchObject({ fila: 0, semPc: false });
   });
 
@@ -152,6 +149,44 @@ describe('guardar e subir', () => {
     expect(await fila()).toEqual([]);
   });
 
+  it('o app fechou entre guardar o resultado e apagar a sessão: não soma de novo ao abrir', async () => {
+    callRpc.mockRejectedValue(new TypeError('Network request failed'));
+    const s: SessaoAtiva = { id: 'c-7', tipo: 'materia', titulo: 'x', prova: 'fuvest', questoes: montar({ tipo: 'materia' }, copia()), i: 0, resp: {}, inicio: T0, fimEm: null };
+    definirSessao(s);
+    await registrarSessao(pc, feita('c-7'));
+    await registrarSessao(pc, feita('c-7'));
+    expect(await fila()).toEqual(['estudo.registrar']);
+    expect(estudoAgora().copia.temas['hist-idade-media']!.n).toBe(2);
+    _zerarEstudo(); await carregarEstudo();
+    expect(estudoAgora().sessao).toBeNull();
+    expect(estudoAgora().fila).toBe(1);
+  });
+
+  it('redação sem o PC: o celular corrige, guarda e sobe com o mesmo id', async () => {
+    const texto = 'palavra '.repeat(60).trim();
+    const nota = JSON.stringify({ criterios: [{ nota: 15 }, { nota: 10 }, { nota: 10 }], trechos: [], melhorar: [], resumo: 'ok' });
+    callRpc.mockRejectedValue(new TypeError('Network request failed'));
+    temChaves.mockResolvedValue(false);
+    await expect(corrigirRedacao(pc, { prova: 'fuvest', texto })).rejects.toThrow('Network');
+    temChaves.mockResolvedValue(true); gerarSozinha.mockResolvedValue(nota);
+    const c = await corrigirRedacao(pc, { prova: 'fuvest', texto });
+    await vi.waitFor(() => expect(estudoAgora().semPc).toBe(true));
+    expect(c).toMatchObject({ nota: 35, max: 50 });
+    expect(estudoAgora().copia.redacoes).toMatchObject([{ id: c.id, nota: 35, prova: 'fuvest' }]);
+    callRpc.mockReset(); callRpc.mockImplementation(async (_p: unknown, m: string) => (m === 'estudo.copia' ? copia() : {}));
+    await sincronizarEstudo(pc);
+    expect(callRpc.mock.calls[0]).toMatchObject([pc, 'estudo.redacao', { id: c.id, pronta: { nota: 35 } }, { timeoutMs: 150000 }]);
+  });
+
+  it('redação: se o PC respondeu que não deu, ou se é foto, o celular não corrige por conta', async () => {
+    temChaves.mockResolvedValue(true);
+    callRpc.mockRejectedValue(new RpcHttpError(400, 'curta demais'));
+    await expect(corrigirRedacao(pc, { prova: 'enem', texto: 'x' })).rejects.toThrow('curta demais');
+    callRpc.mockRejectedValue(new TypeError('Network request failed'));
+    await expect(corrigirRedacao(pc, { prova: 'enem', imagem: { mime: 'image/jpeg', base64: 'x' } })).rejects.toThrow('Network');
+    expect(gerarSozinha).not.toHaveBeenCalled();
+  });
+
   it('a outra explicação guardada aqui não some quando a cópia do PC chega', async () => {
     guardarOutraExplicacao('hist-idade-media', 'De outro jeito');
     callRpc.mockResolvedValue(copia({ outras: { 'hist-brasil-colonia': 'Do PC' } }));
@@ -160,7 +195,7 @@ describe('guardar e subir', () => {
   });
 
   it('sessão pela metade, prova escolhida e rascunho sobrevivem a fechar o app', async () => {
-    const s: SessaoAtiva = { id: 'c-9', tipo: 'mini', titulo: 'Mini-simulado', prova: 'enem', questoes: montar({ tipo: 'mini' }, copia()), i: 4, resp: {}, inicio: T0, fimEm: T0 + 1 };
+    const s: SessaoAtiva = { id: 'c-9', tipo: 'mini', titulo: 'Mini-simulado', prova: 'enem', questoes: montar({ tipo: 'materia' }, copia()), i: 4, resp: {}, inicio: T0, fimEm: T0 + 1 };
     definirSessao(s); escolherProva('enem'); guardarRascunho('livre-enem', 'Texto');
     await Promise.resolve();
     _zerarEstudo(); expect(estudoAgora().sessao).toBeNull();

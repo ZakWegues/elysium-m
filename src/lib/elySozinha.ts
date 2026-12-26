@@ -297,14 +297,14 @@ async function modeloGemini(chave: string): Promise<string> {
   return m;
 }
 
-function corredorGemini(chave: string, sistema: string, historico: Fala[], texto: string): Corredor {
+function corredorGemini(chave: string, sistema: string, historico: Fala[], texto: string, maximo = 1200): Corredor {
   return async (sinal, aoTexto) => {
     const modelo = await modeloGemini(chave);
     const contents = juntarFalas([...historico, { de: 'me', texto }]).map((f) => ({ role: f.de === 'me' ? 'user' : 'model', parts: [{ text: f.texto }] }));
     const corpo = {
       systemInstruction: { parts: [{ text: sistema }] },
       contents,
-      generationConfig: { temperature: 0.6, maxOutputTokens: 1200 },
+      generationConfig: { temperature: 0.6, maxOutputTokens: maximo },
     };
     let out = '';
     try {
@@ -441,14 +441,14 @@ export async function responderSozinha(texto: string, historico: Fala[], aoTexto
 }
 
 /** 14/12: um pedido "cru" (sem persona, sem histórico) aos provedores do celular — o plano feito sem o PC usa. */
-export async function gerarSozinha(prompt: string, sinal?: AbortSignal): Promise<string> {
+export async function gerarSozinha(prompt: string, sinal?: AbortSignal, maximo = 1200): Promise<string> {
   const c = await lerChaves();
   const msgs: Mensagem[] = [{ role: 'user', content: prompt }];
   const corredores = ordemDosProvedores(c, false).map((p) => ({
     nome: p,
-    rodar: p === 'gemini' ? corredorGemini(c.gemini!, '', [], prompt)
-      : p === 'groq' ? corredorOpenAI('https://api.groq.com/openai/v1/chat/completions', c.groq!, async () => 'openai/gpt-oss-120b', msgs, { reasoning_effort: 'low' })
-        : corredorOpenAI('https://openrouter.ai/api/v1/chat/completions', c.openrouter!, modeloOpenRouter, msgs, {}, { 'X-Title': 'ELYSIUM' }),
+    rodar: p === 'gemini' ? corredorGemini(c.gemini!, '', [], prompt, maximo)
+      : p === 'groq' ? corredorOpenAI('https://api.groq.com/openai/v1/chat/completions', c.groq!, async () => 'openai/gpt-oss-120b', msgs, { reasoning_effort: 'low', max_tokens: maximo })
+        : corredorOpenAI('https://openrouter.ai/api/v1/chat/completions', c.openrouter!, modeloOpenRouter, msgs, { max_tokens: maximo }, { 'X-Title': 'ELYSIUM' }),
   }));
   return (await correr(corredores, () => {}, { sinal, prazo: 25_000 })).texto;
 }
