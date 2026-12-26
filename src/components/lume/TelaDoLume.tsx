@@ -7,6 +7,7 @@ import { QuadroDaPrevia } from '../pc/QuadroDaPrevia';
 import { usePrevia } from '../pc/usePrevia';
 import { Text } from '../ui';
 import { AjustesDoLume } from './AjustesDoLume';
+import { BotoesDoPc } from './BotoesDoPc';
 import { LumeNosApps } from './LumeNosApps';
 import { BotaoAoVivo, Controles, Redondo } from './Controles';
 import { Ceu, Selo } from './pecas';
@@ -48,7 +49,8 @@ function Dentro({ pairing, c, pele, onRecolher, onFechar }: Props) {
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1, paddingHorizontal: 14, gap: 12 }}>
           <View style={[styles.previa, { borderColor: pele.borda }]}><QuadroDaPrevia previa={previa} /></View>
           <ScrollView ref={rolo} style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingVertical: 4 }} keyboardShouldPersistTaps="handled">
-            {!c.falas.length && !passos.length ? (
+            {!c.trabalhando && !teclado ? <BotoesDoPc pairing={pairing} pele={pele} /> : null}
+            {!c.falas.length && !passos.length && teclado ? (
               <View style={styles.vazio}>
                 <Selo tamanho={64} pele={pele} />
                 <Text color={pele.texto} style={{ textAlign: 'center', fontWeight: '600' }}>Peça e veja o cursor trabalhar no PC.</Text>

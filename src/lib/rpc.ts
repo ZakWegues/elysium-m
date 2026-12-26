@@ -336,6 +336,9 @@ export type RpcMethod =
   | 'lume.dados'
   | 'lume.tarefas'
   | 'lume.celular'
+  | 'lume.tela'
+  | 'lume.tocar'
+  | 'lume.vigia'
   | 'chat.search'
   | 'comandos.save'
   | 'comandos.delete'
@@ -1027,6 +1030,9 @@ export type RpcResults = {
   'lume.tarefas': { id: string; nome: string }[];
   /** Quem chama é a parte nativa (TarefaNoCelular.kt): as ordens do PC para os apps daqui. */
   'lume.celular': unknown;
+  'lume.tela': TelaDoPc;
+  'lume.tocar': { fim: 'feito' | 'parado' | 'erro'; texto: string };
+  'lume.vigia': { ok: boolean };
   'lume.estado': EstadoDoLume;
   'lume.ouvir': { texto: string };
   'lume.parar': { ok: true };

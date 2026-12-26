@@ -93,7 +93,7 @@ export function LumeDoApp({ pairing, visivel }: { pairing: Pairing; visivel: boo
           </ScrollView>
         ) : null}
         {livre && !teclado ? (
-          <Funcoes pairing={pairing} pele={pele} pedir={(t) => { void c.mandar(t); }} onVerPc={() => setModo('tela')} onMostrar={() => setEscrito({ texto: 'Mostra como ', n: Date.now() })} onJogos={() => { fechar(); irPara('jogos/lume'); }} />
+          <Funcoes pairing={pairing} pele={pele} pedir={(t) => { void c.mandar(t); }} onVerPc={() => setModo('tela')} onMostrar={() => setEscrito({ texto: 'Mostra como ', n: Date.now() })} onVigiar={() => setEscrito({ texto: 'Me avisa quando ', n: Date.now() })} vigias={c.estado?.vigias} onJogos={() => { fechar(); irPara('jogos/lume'); }} />
         ) : null}
         <Controles key={escrito?.n ?? 0} c={c} pele={pele} focar={!!escrito} inicio={escrito?.texto} />
       </Animated.View>
