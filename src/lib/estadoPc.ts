@@ -154,8 +154,8 @@ const ENCERRAMENTO: Record<MotivoEncerramento, Pick<Descricao, 'tom' | 'titulo' 
 export function avisoDeSomPc(s: EstadoPc): string | null {
   const som = s.online !== false ? s.app?.som : null;
   if (!som) return null;
-  if (som.virtual) return `Som do PC em "${som.nome}" (virtual) — a voz da Ely não sai`;
-  if (som.mudo) return 'Som do PC no mudo — a voz da Ely não sai';
+  if (som.virtual) return `Som do PC em "${som.nome}" (virtual): a voz da Ely não sai`;
+  if (som.mudo) return 'Som do PC no mudo: a voz da Ely não sai';
   if (som.volume <= 3) return `Volume do PC em ${som.volume}%`;
   return null;
 }
@@ -165,7 +165,7 @@ export function descreverEstadoPc(s: EstadoPc, agora = Date.now()): Descricao {
   if (s.online === false || (s.online === null && s.encerrando)) {
     if (s.encerrando) {
       const e = ENCERRAMENTO[s.encerrando.motivo];
-      const quando = s.encerrando.motivo === 'atualizando' ? `desde ${hora(s.encerrando.em)} — volta sozinho` : `${haQuanto(s.encerrando.em, agora)} (${hora(s.encerrando.em)})`;
+      const quando = s.encerrando.motivo === 'atualizando' ? `desde ${hora(s.encerrando.em)}, volta sozinho` : `${haQuanto(s.encerrando.em, agora)} (${hora(s.encerrando.em)})`;
       return { ...e, detalhe: quando };
     }
     const antes = s.app ? ` · estava ${rotuloJanela(s.app.janela).toLowerCase()}` : '';
