@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Pressable, ScrollView, SectionList, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Pressable, ScrollView, SectionList, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, SlideInRight, SlideOutRight } from 'react-native-reanimated';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { callRpc, Tarefa } from '../lib/rpc';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { agruparTarefas, atrasada, detalheDaTarefa, filtrarTarefas, mascaraHora, montarQuando, proximosDias, quandoTarefa, validarHora } from '../lib/tarefasUi';
+import { noDia, semanaDe } from '../lib/meuDia';
 import { useTheme } from '../theme';
 import { Figura } from '../components/Desenho';
 import { Button, GlassModal, Snackbar, SobreposicaoContext, Text, useDesfazer, FundoVidro } from '../components/ui';
@@ -21,7 +22,7 @@ import { useAbaAtiva } from '../components/AbaViva';
  * cheia e tem uma parte cortada". Aqui ela ocupa a tela toda, agrupada como no Todoist
  * (Atrasadas / Hoje / Amanhã / Próximos / Sem data / Feitas), com:
  *  - quick add com prévia do que a Ely entendeu ("prova sexta 14h" → "sex 14:00 · aviso na véspera");
- *  - deslizar para a direita conclui; para a esquerda mostra Adiar e Apagar;
+ *  - deslizar para a direita conclui; para a esquerda mostra Mudar dia e Apagar;
  *  - "Desfazer" por 5 s em vez de perguntar antes;
  *  - toque no texto edita (texto, dia, hora, estrela, repetição, ressalva);
  *  - toque no círculo conclui com ressalva opcional.
@@ -44,6 +45,8 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
   const todas = useHoje().copia.tarefas;
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>('abertas');
+  /** 26/12: a semana à vista: o dia tocado na faixa ('2026-12-27'), ou todos. */
+  const [diaVisto, setDiaVisto] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
   const [escondidas, setEscondidas] = useState<Set<string>>(new Set());
   const [editando, setEditando] = useState<Tarefa | 'nova' | null>(abrirNova ? 'nova' : null);
@@ -77,8 +80,10 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
   const visiveis = useMemo(() => {
     const base = (todas ?? []).filter(t => !escondidas.has(t.id));
     const porFiltro = filtro === 'abertas' ? base.filter(t => !t.feita) : filtro === 'feitas' ? base.filter(t => t.feita) : base;
-    return filtrarTarefas(porFiltro, busca);
-  }, [todas, escondidas, filtro, busca]);
+    const semana = filtro === 'abertas' && diaVisto ? semanaDe(porFiltro).find(d => d.dia === diaVisto) : undefined;
+    return filtrarTarefas(semana?.tarefas ?? porFiltro, busca);
+  }, [todas, escondidas, filtro, busca, diaVisto]);
+  const semana = useMemo(() => semanaDe((todas ?? []).filter(t => !escondidas.has(t.id))), [todas, escondidas]);
   const secoes = useMemo(() => agruparTarefas(visiveis), [visiveis]);
   const nAtrasadas = useMemo(() => (todas ?? []).filter(t => atrasada(t)).length, [todas]);
 
@@ -135,6 +140,13 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
     } catch (e) { Alert.alert('Não deu para adiar', errMessage(e)); }
   }
 
+  async function mudarDeDia(t: Tarefa, dia: string) {
+    setAdiando(null);
+    haptica.leve();
+    try { await mudarHoje(pairing, 'tarefas.editar', { id: t.id, ...noDia(t, dia) }); }
+    catch (e) { Alert.alert('Não deu para mudar o dia', errMessage(e)); }
+  }
+
   function reagendarAtrasadas() {
     haptica.leve();
     Alert.alert(`Reagendar ${nAtrasadas} atrasada${nAtrasadas === 1 ? '' : 's'}`, 'Para quando?', [
@@ -178,6 +190,10 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
         </View>
       </View>
 
+      {todas !== null && filtro === 'abertas' && !busca && (
+        <FaixaDaSemana dias={semana} marcado={diaVisto} rotulo="Ver" aoTocar={d => setDiaVisto(v => (v === d ? null : d))} style={{ paddingHorizontal: tokens.spacing.lg, paddingBottom: 8 }} />
+      )}
+
       {todas === null && !erro && <ActivityIndicator color={palette.primary} style={{ marginTop: 24 }} />}
       {erro && (
         <View style={{ padding: tokens.spacing.lg, gap: 10 }}>
@@ -195,7 +211,7 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
           contentContainerStyle={{ paddingHorizontal: tokens.spacing.lg, paddingBottom: insets.bottom + 96 }}
           ListEmptyComponent={
             <Text variant="caption" color={palette.textMuted} style={{ marginTop: 16 }}>
-              {busca ? 'Nada com esse texto.' : filtro === 'feitas' ? 'Nada concluído nos últimos 30 dias.' : 'Lista limpa. Escreva acima — "prova de física sexta 14h" já vira lembrete.'}
+              {busca ? 'Nada com esse texto.' : filtro === 'abertas' && diaVisto ? 'Nada nesse dia.' : filtro === 'feitas' ? 'Nada concluído nos últimos 30 dias.' : 'Lista limpa. Escreva acima — "prova de física sexta 14h" já vira lembrete.'}
             </Text>
           }
           renderSectionHeader={({ section }) => (
@@ -238,11 +254,12 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
         )}
       </GlassModal>
 
-      <GlassModal title="Adiar" visible={adiando !== null} onClose={() => setAdiando(null)}>
+      <GlassModal title="Mudar de dia" visible={adiando !== null} onClose={() => setAdiando(null)}>
         {adiando && (
           <View style={{ gap: 4 }}>
             <Text variant="caption" color={palette.textMuted} numberOfLines={2}>{adiando.texto}</Text>
-            {ADIAMENTOS.map(a => (
+            <FaixaDaSemana dias={semana} marcado={adiando.prazo === undefined ? null : semana.find(d => d.tarefas.some(t => t.id === adiando.id))?.dia ?? null} rotulo="Mudar para" aoTocar={d => void mudarDeDia(adiando, d)} style={{ paddingVertical: 8 }} />
+            {ADIAMENTOS.filter(a => a.k !== 'amanha').map(a => (
               <Pressable key={a.k} onPress={() => void adiar(adiando, a.k)} accessibilityRole="button" style={[styles.linha, { minHeight: 52 }]}>
                 <Icone name={a.icone} size={18} color={palette.primary} />
                 <Text variant="body">{a.t}</Text>
@@ -264,6 +281,29 @@ export default function TarefasScreen({ pairing, onClose, onMudou, abrirNova = f
         )}
       </GlassModal>
     </Animated.View>
+  );
+}
+
+/** Os sete dias, com quantas tarefas cada um tem: mostra a semana e também serve para escolher o dia. */
+function FaixaDaSemana({ dias, marcado, rotulo, aoTocar, style }: { dias: ReturnType<typeof semanaDe>; marcado: string | null; rotulo: string; aoTocar: (dia: string) => void; style?: ViewStyle }) {
+  const { palette, tokens } = useTheme();
+  return (
+    <View style={[{ flexDirection: 'row', gap: 6 }, style]}>
+      {dias.map(d => {
+        const on = d.dia === marcado, n = d.tarefas.length;
+        return (
+          <Pressable key={d.dia} onPress={() => { haptica.tique(); aoTocar(d.dia); }} accessibilityRole="button" accessibilityState={{ selected: on }}
+            accessibilityLabel={`${rotulo} ${d.nome}, dia ${d.numero}, ${n === 1 ? '1 tarefa' : `${n} tarefas`}`}
+            style={[styles.dia, { borderRadius: tokens.radii.md, backgroundColor: on ? palette.primary : palette.surface }]}>
+            <Text variant="caption" color={on ? palette.onPrimary : palette.textMuted} maxFontSizeMultiplier={1.1}>{d.nome}</Text>
+            <Text variant="subheading" color={on ? palette.onPrimary : palette.text} maxFontSizeMultiplier={1.1}>{d.numero}</Text>
+            <View style={styles.pontos}>
+              {Array.from({ length: Math.min(3, n) }, (_, i) => <View key={i} style={[styles.ponto, { backgroundColor: on ? palette.onPrimary : palette.primary }]} />)}
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -292,9 +332,9 @@ function LinhaTarefa({ t, aoTocarCirculo, aoEditar, aoConcluirRapido, aoAdiar, a
       )}
       renderRightActions={() => (
         <View style={styles.acoesDir}>
-          <Pressable onPress={() => { fechar(); aoAdiar(); }} accessibilityLabel="Adiar" style={[styles.acaoDir, { backgroundColor: palette.accent }]}>
-            <Icone name="clock" size={18} color={palette.background} />
-            <Text variant="caption" color={palette.background}>Adiar</Text>
+          <Pressable onPress={() => { fechar(); aoAdiar(); }} accessibilityLabel="Mudar de dia" style={[styles.acaoDir, { backgroundColor: palette.accent }]}>
+            <Icone name="calendar" size={18} color={palette.background} />
+            <Text variant="caption" color={palette.background}>Mudar dia</Text>
           </Pressable>
           <Pressable onPress={() => { fechar(); aoApagar(); }} accessibilityLabel="Apagar" style={[styles.acaoDir, { backgroundColor: palette.error }]}>
             <Icone name="trash-2" size={18} color={palette.background} />
@@ -482,6 +522,9 @@ function EditorTarefa({ pairing, base, aoTerminar, aoApagar }: {
 
 const styles = StyleSheet.create({
   tituloDaLinha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dia: { flex: 1, minHeight: 64, alignItems: 'center', justifyContent: 'center' },
+  pontos: { flexDirection: 'row', gap: 3, height: 5, marginTop: 3 },
+  ponto: { width: 5, height: 5, borderRadius: 3 },
   camada: { zIndex: 25, elevation: 25 },
   topo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   icone: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

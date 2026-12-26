@@ -8,6 +8,7 @@
 
 import type { Clima, Lugar } from './tempo';
 import type { ControleDosAvisos } from './iniciativas';
+import type { MeuDia } from './meuDia';
 import { baseUrl, Pairing } from './pairing';
 import { desligarTlsNestaSessao } from './tls';
 import { cabecalhoAssinado } from './assinatura';
@@ -79,6 +80,7 @@ export type RpcMethod =
   | 'aoVivo.resposta'
   | 'ui.gerar'
   | 'hoje.painel'
+  | 'hoje.guardarDia'
   | 'habitos.list'
   | 'habitos.save'
   | 'habitos.marcar'
@@ -668,7 +670,9 @@ export type PainelHoje = {
   /** Fase 23 (lido no celular desde 20/10): novidades do dia (IA, cinema, em alta). `null` = buscando/sem rede. */
   novidades?: { tema: string; topicos: string[] }[] | null;
   /** 20/12 (PC 2.87+): o plano ETEC (os prazos saem da cópia dos planos) e os blocos do estudo do dia. */
-  paraHoje?: { etec: { plano: string } | null; estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[]; /** 20/12 (PC 2.88+): o treino da vez. */ treino?: { id: string; nome: string; exercicios: number; feito: boolean; sessao?: { inicio: number; descansoAte?: number; descansoDe?: string } | null } | null };
+  paraHoje?: { etec: { plano: string } | null; estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[]; /** 20/12 (PC 2.88+): o treino da vez. */ treino?: { id: string; nome: string; exercicios: number; feito: boolean; sessao?: { inicio: number; descansoAte?: number; descansoDe?: string } | null } | null; /** 26/12: o último jogo, para o fim do dia montado. */ jogo?: string | null };
+  /** 26/12: o dia montado em um toque; null = ainda não montou hoje. PC antigo não manda. */
+  meuDia?: MeuDia | null;
 };
 
 export type Revisao = {
@@ -814,6 +818,7 @@ export type RpcResults = {
   'pc.ajustes': { grupos: GrupoAjustesPc[] };
   'pc.ajustes.set': { grupos: GrupoAjustesPc[] };
   'hoje.painel': PainelHoje;
+  'hoje.guardarDia': { meuDia: MeuDia | null };
   'habitos.list': { habitos: Habito[]; metas: Meta[] };
   'habitos.save': { habito: Habito };
   'habitos.marcar': { habito: Habito };

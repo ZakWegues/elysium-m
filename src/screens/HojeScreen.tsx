@@ -30,6 +30,7 @@ import type { ModeloPlano } from '../lib/rpc';
 import { atrasada, quandoTarefa } from '../lib/tarefasUi';
 import { useAcademia } from '../lib/academiaLocal';
 import { ehHoje, iconeDoNotado, prazosDoDia, TIPOS_DE_PLANO } from '../lib/hojeNova';
+import { botaoDoDia, estadoDoBloco, montarDia, sobrouHoje, type BlocoDoDia, type ParaMontar } from '../lib/meuDia';
 import { Desenho } from '../components/Desenho';
 
 /**
@@ -173,12 +174,37 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
     if (n.acao) { onPedir?.(n.acao.pedido); void dispensar(n); }
   }
 
-  const hoje = (painel?.tarefas ?? []).filter((t) => !t.feita && t.prazo && (ehHoje(t.prazo) || atrasada(t)));
+  // 26/12: "Montar meu dia" põe hora em cada coisa de hoje; "Fechar o dia" leva o que ficou para amanhã.
+  async function guardarDia(blocos: BlocoDoDia[]) {
+    try { await mudarHoje(pairing, 'hoje.guardarDia', { blocos }); }
+    catch (e) { avisar(erroDe('guardar o dia', errMessage(e))); }
+  }
+  async function fecharODia(ts: Tarefa[]) {
+    haptica.sucesso();
+    try { await Promise.all([...ts.map((t) => mudarHoje(pairing, 'tarefas.adiar', { id: t.id, para: 'amanha' })), guardarDia([])]); }
+    catch (e) { avisar(erroDe('levar tudo para amanhã', errMessage(e))); }
+  }
+  function marcarDoDia(b: BlocoDoDia, id: string, feito: boolean) {
+    if (b.tipo === 'escola') { if (planoEtec) void marcarEtec(planoEtec.id, id, feito); }
+    else if (b.tipo === 'estudo') void marcarBloco(id, feito);
+    else if (b.tipo === 'treino') void marcarTreino(id, feito);
+    else if (feito) { const t = painel?.tarefas?.find((x) => x.id === id); if (t) void concluir(t); }
+    else mudarHoje(pairing, 'tarefas.reabrir', { id }).catch((e) => avisar(erroDe('reabrir', errMessage(e))));
+  }
+
+  const planoEtec = painel?.paraHoje?.etec ? planos?.find((p) => p.id === painel.paraHoje!.etec!.plano) : undefined;
+  const doDia: ParaMontar = {
+    tarefas: painel?.tarefas ?? [], escola: (planoEtec ? prazosDoDia(planoEtec.itens) : []).map((i) => ({ item: i.id, titulo: i.titulo, prazo: i.prazo!, feito: i.feito })),
+    estudo: painel?.paraHoje?.estudo ?? [], treino: painel?.paraHoje?.treino ?? null, jogo: painel?.paraHoje?.jogo ?? null,
+  };
+  const montado = painel?.meuDia && ehHoje(new Date(`${painel.meuDia.dia}T12:00`).getTime()) ? painel.meuDia.blocos : [];
+  const noDia = new Set(montado.map((b) => b.ref));
+  const botao = botaoDoDia(doDia, montado.length > 0), sobrou = sobrouHoje(doDia.tarefas);
+  const hoje = (painel?.tarefas ?? []).filter((t) => !t.feita && t.prazo && (ehHoje(t.prazo) || atrasada(t)) && !noDia.has(`tarefa:${t.id}`));
   const habitos = (painel?.habitos ?? []).filter((h) => h.valeHoje);
   const semPrazo = (painel?.tarefas ?? []).filter((t) => !t.feita && !t.prazo).length;
-  const planoEtec = painel?.paraHoje?.etec ? planos?.find((p) => p.id === painel.paraHoje!.etec!.plano) : undefined;
-  const prazosEtec = planoEtec ? prazosDoDia(planoEtec.itens) : [];
-  const blocosEstudo = painel?.paraHoje?.estudo ?? [];
+  const prazosEtec = planoEtec ? prazosDoDia(planoEtec.itens).filter((i) => !noDia.has(`escola:${i.id}`)) : [];
+  const blocosEstudo = doDia.estudo.filter((b) => !noDia.has(`estudo:${b.id}`));
   const treinoDia = painel?.paraHoje?.treino ?? null;
   const fimDeSemana = [0, 6].includes(new Date().getDay());
 
@@ -254,8 +280,8 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         {/* Hoje */}
         {painel && (
           <View style={{ gap: 8 }}>
-            <SectionHeader titulo="Para hoje" />
-            {hoje.length === 0 && habitos.length === 0 && painel.timers.length === 0 && prazosEtec.length === 0 && blocosEstudo.length === 0 && (
+            <SectionHeader titulo="Para hoje" acao={montado.length ? { rotulo: 'Desfazer', onPress: () => void guardarDia([]) } : undefined} />
+            {montado.length === 0 && hoje.length === 0 && habitos.length === 0 && painel.timers.length === 0 && prazosEtec.length === 0 && blocosEstudo.length === 0 && (
               <Text variant="body" color={palette.textMuted}>Nada marcado para hoje.</Text>
             )}
             {painel.timers.map((t) => (
@@ -264,6 +290,21 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                 <Text variant="body">{t.nome} · termina {new Date(t.fimEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
               </View>
             ))}
+            {montado.map((b) => {
+              const e = estadoDoBloco(b, doDia);
+              return e && (
+                <Animated.View key={b.ref} layout={LinearTransition} style={styles.tarefa}>
+                  <Text variant="label" color={palette.textMuted} style={styles.hora}>{b.hora}</Text>
+                  {b.tipo === 'jogo' ? <View style={styles.semCheck}><Icone name="gamepad" size={20} color={palette.primary} /></View> : (
+                    <Pressable onPress={() => marcarDoDia(b, e.id, !e.feito)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: e.feito }} accessibilityLabel={b.titulo}
+                      style={[styles.check, { borderColor: e.feito ? palette.primary : palette.textMuted, backgroundColor: e.feito ? palette.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }]}>
+                      {e.feito && <Icone name="check" size={14} color={palette.onPrimary} />}
+                    </Pressable>
+                  )}
+                  <Text variant="body" color={e.feito ? palette.textMuted : palette.text} style={[{ flex: 1 }, e.feito && { textDecorationLine: 'line-through' }]}>{b.titulo}</Text>
+                </Animated.View>
+              );
+            })}
             {hoje.map((t) => (
               <Animated.View key={t.id} layout={LinearTransition} style={styles.tarefa}>
                 <Pressable onPress={() => void concluir(t)} hitSlop={10} accessibilityRole="checkbox" accessibilityLabel={t.texto}
@@ -313,6 +354,11 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                   </Pressable>
                 ))}
               </View>
+            )}
+            {botao && (
+              <Button size="g" icone={botao === 'fechar' ? 'moon' : 'calendar'} style={{ marginTop: 8 }}
+                title={botao === 'montar' ? 'Montar meu dia' : `Fechar o dia · ${sobrou.length} para amanhã`}
+                onPress={() => void (botao === 'montar' ? guardarDia(montarDia(doDia)) : fecharODia(sobrou))} />
             )}
           </View>
         )}
@@ -475,6 +521,8 @@ const styles = StyleSheet.create({
   acao: { alignSelf: 'flex-start', paddingHorizontal: 14, minHeight: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   tarefa: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   check: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5 },
+  hora: { width: 46, fontVariant: ['tabular-nums'] },
+  semCheck: { width: 26, alignItems: 'center' },
   // 21/12: subgrupo do "Para hoje" — abaixo do título da seção (overline), sem competir com ele.
   sub: { paddingTop: 6 },
   habito: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, minHeight: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

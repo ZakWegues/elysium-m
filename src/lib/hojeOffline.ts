@@ -5,6 +5,7 @@ import { chavePorPc } from './pcAtivo';
 import { callRpc, RpcHttpError, type ItemPlano, type Lista, type PainelHoje, type Plano, type RpcMethod, type Tarefa } from './rpc';
 import { comModelo, precoDe } from './planos';
 import { norm } from './treinoAtivo';
+import type { BlocoDoDia } from './meuDia';
 
 /**
  * 16/12 — o Hoje sem internet (o dono: "às vezes eu tô na rua, sem internet, preciso ver o que
@@ -23,7 +24,7 @@ import { norm } from './treinoAtivo';
 export type MetodoFila =
   | 'planos.marcar' | 'planos.removerItem' | 'planos.editarItem' | 'planos.editar' | 'planos.apagar' | 'planos.adicionarItem'
   | 'tarefas.concluir' | 'tarefas.reabrir' | 'tarefas.adiar' | 'tarefas.criar' | 'tarefas.editar' | 'tarefas.delete'
-  | 'habitos.marcar' | 'estudo.marcar' | 'treinos.marcar'
+  | 'habitos.marcar' | 'estudo.marcar' | 'treinos.marcar' | 'hoje.guardarDia'
   | 'listas.add' | 'listas.toggle' | 'listas.remove';
 export type Operacao = { id: string; metodo: MetodoFila; params: Record<string, unknown>; em: number; /** quantas vezes o PC falhou nela */ erros?: number };
 export type CopiaHoje = { painel: PainelHoje | null; planos: Plano[] | null; tarefas: Tarefa[] | null; listas: Lista[] | null; em: number };
@@ -131,6 +132,10 @@ export function aplicar(c: CopiaHoje, op: Operacao): CopiaHoje {
       if (!t || t.id !== a.id || a.dia !== diaDe(Date.now())) return c;
       return { ...c, painel: { ...c.painel!, paraHoje: { ...c.painel!.paraHoje!, treino: { ...t, feito: a.feito !== false } } } };
     }
+    case 'hoje.guardarDia': {
+      const blocos = a.blocos as BlocoDoDia[];
+      return { ...c, painel: c.painel && { ...c.painel, meuDia: blocos.length ? { dia: String(a.dia), blocos } : null } };
+    }
     case 'listas.add': {
       const alvo = String(a.lista ?? 'compras').toLowerCase();
       const itens = itensDoTexto(String(a.texto)).map((texto, k) => ({ id: `${a.tempId}-${k}`, texto, feito: false, em: op.em }));
@@ -149,11 +154,17 @@ export function aplicar(c: CopiaHoje, op: Operacao): CopiaHoje {
   }
 }
 
+/** O bloco do dia aponta para a tarefa pelo id dela. */
+const trocarNosBlocos = (blocos: BlocoDoDia[], mapa: Record<string, string>): BlocoDoDia[] => blocos.map((b) => {
+  const [tipo, id] = [b.ref.split(':')[0], b.ref.slice(b.ref.indexOf(':') + 1)];
+  return mapa[id] ? { ...b, ref: `${tipo}:${mapa[id]}` } : b;
+});
+
 /** Os ids provisórios da cópia viram os de verdade. Pura. */
 function trocarNaCopia(c: CopiaHoje, mapa: Record<string, string>): CopiaHoje {
   const t = <T extends { id: string }>(x: T): T => (mapa[x.id] ? { ...x, id: mapa[x.id] } : x);
   return {
-    ...c, painel: c.painel && { ...c.painel, tarefas: c.painel.tarefas?.map(t) }, tarefas: c.tarefas?.map(t) ?? null,
+    ...c, painel: c.painel && { ...c.painel, tarefas: c.painel.tarefas?.map(t), ...(c.painel.meuDia ? { meuDia: { ...c.painel.meuDia, blocos: trocarNosBlocos(c.painel.meuDia.blocos, mapa) } } : {}) }, tarefas: c.tarefas?.map(t) ?? null,
     planos: c.planos?.map((p) => ({ ...p, itens: p.itens.map(t) })) ?? null, listas: c.listas?.map((l) => ({ ...t(l), itens: l.itens.map(t) })) ?? null,
   };
 }
@@ -163,7 +174,7 @@ export const aplicarFila = (c: CopiaHoje, fila: Operacao[]): CopiaHoje => fila.r
 /** As mudanças seguintes passam a usar o id de verdade no lugar do provisório. Pura. */
 export function trocarIds(fila: Operacao[], mapa: Record<string, string>): Operacao[] {
   if (!Object.keys(mapa).length) return fila;
-  return fila.map((op) => ({ ...op, params: Object.fromEntries(Object.entries(op.params).map(([k, v]) => [k, typeof v === 'string' && mapa[v] ? mapa[v] : v])) }));
+  return fila.map((op) => ({ ...op, params: Object.fromEntries(Object.entries(op.params).map(([k, v]) => [k, typeof v === 'string' && mapa[v] ? mapa[v] : k === 'blocos' ? trocarNosBlocos(v as BlocoDoDia[], mapa) : v])) }));
 }
 
 /** Os ids de verdade que a resposta do PC deu ao que nasceu provisório. Pura. */
@@ -260,7 +271,8 @@ async function lerDoPc(pairing: Pairing): Promise<boolean> {
   // A parte que não veio guarda o que já tinha subido.
   const antes = trocarNaCopia(aplicarFila(base, enviadas), reais);
   base = {
-    painel: pa.status === 'fulfilled' ? pa.value : antes.painel,
+    // PC antigo não guarda o dia montado: vale o daqui.
+    painel: pa.status === 'fulfilled' ? { ...pa.value, ...(pa.value.meuDia === undefined ? { meuDia: antes.painel?.meuDia } : {}) } : antes.painel,
     planos: pl.status === 'fulfilled' ? pl.value.planos : antes.planos,
     tarefas: ta.status === 'fulfilled' ? ta.value.tarefas : antes.tarefas,
     listas: li.status === 'fulfilled' ? li.value.listas : antes.listas,
@@ -306,6 +318,8 @@ export function sincronizarHoje(pairing: Pairing): Promise<boolean> {
           continue;
         }
         // O PC recusou (404: já não existe lá; 400/403): sai da fila — insistir não muda nada.
+        // PC antigo não conhece o dia montado: ele vale só no celular.
+        if (op.metodo === 'hoje.guardarDia') enviadas.push(op);
         if (!(e instanceof RpcHttpError && e.status === 404)) recusas.set(op.id, e instanceof Error ? e.message : String(e));
         fila = fila.slice(1);
       }
@@ -329,7 +343,7 @@ export async function mudarHoje(pairing: Pairing, metodo: MetodoFila, params: Re
   const em = Date.now();
   const extra: Record<string, unknown> = {};
   if (metodo === 'planos.adicionarItem' || metodo === 'tarefas.criar' || metodo === 'listas.add') extra.tempId = novoTmp();
-  if (metodo === 'habitos.marcar' || metodo === 'estudo.marcar' || metodo === 'treinos.marcar') extra.dia = diaDe(em);
+  if (metodo === 'habitos.marcar' || metodo === 'estudo.marcar' || metodo === 'treinos.marcar' || metodo === 'hoje.guardarDia') extra.dia = diaDe(em);
   if (metodo === 'planos.adicionarItem' && params.preco !== undefined && typeof params.preco !== 'number') { const n = precoDe(String(params.preco)); if (n !== null) extra.preco = n; }
   const [op] = trocarIds([{ id: novoTmp(), metodo, params: { ...params, ...extra }, em }], reais);
   fila = [...fila, op];

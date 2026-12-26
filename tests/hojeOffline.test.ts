@@ -170,3 +170,24 @@ describe('lembrete do plano no celular', () => {
 });
 
 void aplicarFila;
+
+describe('26/12: o dia montado', () => {
+  const pc = { host: '192.168.0.2', port: 1, token: 't' } as unknown as Pairing;
+  const blocos = [{ ref: 'tarefa:tmp-t', tipo: 'tarefa' as const, titulo: 'Ligar', hora: '18:00', min: 30 }];
+  beforeEach(() => { _zerarHoje(); callRpc.mockReset(); });
+  it('a tarefa que nasceu sem internet continua no dia com o id do PC', () => {
+    const f = trocarIds([op('hoje.guardarDia', { blocos })], { 'tmp-t': 't9' });
+    expect((f[0].params.blocos as typeof blocos)[0].ref).toBe('tarefa:t9');
+  });
+  it('PC antigo não conhece: o dia continua montado no celular', async () => {
+    callRpc.mockImplementation(async (_p: unknown, m: string) => {
+      if (m === 'hoje.guardarDia') throw new RpcHttpError(404, 'método desconhecido');
+      return { 'hoje.painel': { habitos: [], tarefas: [] }, 'planos.listar': { planos: [] }, 'tarefas.list': { tarefas: [] }, 'listas.list': { listas: [] } }[m];
+    });
+    await sincronizarHoje(pc);
+    await mudarHoje(pc, 'hoje.guardarDia', { blocos });
+    await sincronizarHoje(pc);
+    expect(copiaDoHoje().painel!.meuDia).toEqual({ dia: diaDe(Date.now()), blocos });
+    expect(mudancasNaFila()).toBe(0);
+  });
+});
