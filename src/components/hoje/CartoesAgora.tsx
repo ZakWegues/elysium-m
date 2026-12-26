@@ -39,7 +39,7 @@ export function MiniPlayer({ m, onAbrir, onPlay }: { m: MusicaAgora | null; onAb
             <View style={{ flex: 1 }}>
               <Text variant="label" color="#fff" numberOfLines={1}>{m?.faixa ?? 'Nada tocando'}</Text>
               <Text variant="caption" color="#fff" numberOfLines={1}>
-                {m ? `${m.artista}${m.fonte === 'pc' ? ' · no PC' : ''}` : 'toque para abrir o player'}
+                {m ? `${m.artista}${m.fonte === 'pc' ? ' · no PC' : ''}` : 'toque para abrir'}
               </Text>
             </View>
             {m && (

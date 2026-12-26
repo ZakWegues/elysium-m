@@ -1259,7 +1259,7 @@ function PainelProgramas({ pairing, onError }: { pairing: Pairing; onError: Erro
 
       <Text variant="label" color={palette.textMuted}>{loading ? 'Instalados' : `Instalados · ${itens.length}`}</Text>
       {loading && <ActivityIndicator color={palette.primary} />}
-      {!loading && visiveis.length === 0 && <Vazio icone="grid" texto="Nenhum programa com esse nome." />}
+      {!loading && visiveis.length === 0 && <Vazio icone="grid" texto={filtro ? 'Nenhum programa com esse nome.' : 'Nenhum programa encontrado no PC.'} />}
       {visiveis.map(i => (
         <Pressable key={i.appId ?? i.nome} onPress={() => abrir(i)} disabled={ocupado === i.nome} accessibilityRole="button" accessibilityLabel={`Abrir ${i.nome}`}
           style={({ pressed }) => [styles.procRow, { opacity: pressed ? 0.6 : 1 }]}>

@@ -339,8 +339,8 @@ export default function SpotifyPlayer({
               style={[styles.connectBtn, { backgroundColor: SPOTIFY_GREEN, borderRadius: tokens.radii.full }]}
             >
               {connecting
-                ? <ActivityIndicator size="small" color="#fff" />
-                : <Text variant="label" color="#fff">Conectar Spotify</Text>}
+                ? <ActivityIndicator size="small" color="#0B2B16" />
+                : <Text variant="label" color="#0B2B16">Conectar Spotify</Text>}
             </Pressable>
           </View>
         ) : !now ? (
