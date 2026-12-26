@@ -28,7 +28,7 @@ export function Grande({ titulo, icone, onPress, desligado = false, neutro = fal
   titulo: string; icone?: NomeDeIcone; onPress: () => void; desligado?: boolean; neutro?: boolean; branco?: boolean; rotulo?: string; style?: StyleProp<ViewStyle>;
 }) {
   const { palette } = useTheme();
-  const fundo = desligado || neutro ? palette.selecao : branco ? '#fff' : palette.primary, tinta = desligado ? palette.textMuted : neutro ? palette.text : branco ? '#14101a' : palette.onPrimary;
+  const fundo = desligado && branco ? '#FFFFFF2E' : desligado || neutro ? palette.selecao : branco ? '#fff' : palette.primary, tinta = desligado ? (branco ? '#FFFFFFD9' : palette.textMuted) : neutro ? palette.text : branco ? '#14101a' : palette.onPrimary;
   return (
     <Toque onPress={onPress} disabled={desligado} accessibilityRole="button" accessibilityLabel={rotulo ?? titulo} accessibilityState={{ disabled: desligado }}
       style={[styles.grande, { backgroundColor: fundo, borderTopColor: comAlfa('#ffffff', desligado ? 0.06 : neutro ? (palette.claro ? 0.9 : 0.12) : 0.45), borderBottomColor: comAlfa('#000000', desligado ? 0.06 : 0.22) }, style]}>
