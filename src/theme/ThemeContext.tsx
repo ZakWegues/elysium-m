@@ -137,9 +137,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 }
 
 /** 23/12: dentro de um cartão de cor cheia (a música da Mesa, o descanso) vale sempre o escuro, com a cor dele. */
-export function TemaEscuro({ cor, children }: { cor: string; children: ReactNode }) {
+export function TemaEscuro({ cor, children }: { /** null: fica o tema de sempre, sem remontar o que está dentro. */ cor: string | null; children: ReactNode }) {
   const t = useTheme();
-  const value = useMemo(() => ({ ...t, claro: false, palette: { ...getPalette(t.name, t.familia, false), fontes: t.palette.fontes, primary: cor } }), [t, cor]);
+  const value = useMemo(() => (cor ? { ...t, claro: false, palette: { ...getPalette(t.name, t.familia, false), fontes: t.palette.fontes, primary: cor } } : t), [t, cor]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

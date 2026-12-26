@@ -36,6 +36,7 @@ const AZUL = ['#4C8DF0', '#2F5BC4', '#1C2F78'] as const, VERDE = ['#36B37E', '#1
 const LARANJA = ['#F2994A', '#C9592F', '#6E2B2A'] as const, ROSA = ['#EC6C9A', '#B03A72', '#5A1E48'] as const, AGUA = ['#35B3C0', '#1B7488', '#0F3D50'] as const, CINZA = ['#7D8AA5', '#4F5A75', '#2A3145'] as const;
 const horaDe = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const quando = (ms: number) => (new Date(ms).toDateString() === new Date().toDateString() ? horaDe(ms) : new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
+const faltam = (n: number) => (n === 0 ? 'tudo feito' : n === 1 ? 'falta 1' : `faltam ${n}`);
 const proximasRotinas = (l: Dados['rotinas']) => (l ?? []).filter((r) => r.ativa && r.proxima).sort((a, b) => a.proxima! - b.proxima!);
 
 export const CARDS: Record<string, DefCard> = {
@@ -213,6 +214,7 @@ function Bolhas({ lista, onToque }: { lista: Sugestao[]; onToque: (s: Sugestao) 
     <View style={styles.chips}>
       {lista.map((s, i) => (
         <Pressable
+          accessibilityRole="button"
           key={i}
           onPress={() => onToque(s)}
           style={[styles.bolha, {
@@ -391,14 +393,14 @@ function Listas({ listas: doPc, pairing, recarregar }: { listas: ListaPc[] | nul
       {!listas.length && <Text variant="caption" color={palette.textMuted}>Nenhuma lista ainda. Diga “põe leite na lista do mercado” ou escreva abaixo.</Text>}
       {listas.slice(0, 2).map(l => (
         <View key={l.id} style={{ gap: 4 }}>
-          <Text variant="label">{l.nome} <Text variant="caption" color={palette.textMuted}>· {l.itens.filter(i => !i.feito).length} pendente(s)</Text></Text>
+          <Text variant="label">{l.nome} <Text variant="caption" color={palette.textMuted}>· {faltam(l.itens.filter(i => !i.feito).length)}</Text></Text>
           {[...l.itens].sort((a, b) => Number(a.feito) - Number(b.feito)).slice(0, 10).map(i => (
             <View key={i.id} style={styles.linhaSaude}>
               <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.feito }} accessibilityLabel={i.texto} hitSlop={6} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.toggle', { listaId: l.id, itemId: i.id, feito: !i.feito }))}>
                 <Icone name={i.feito ? 'check-square' : 'square'} size={18} color={i.feito ? palette.success : palette.textMuted} />
               </Pressable>
               <Text variant="body" style={{ flex: 1, textDecorationLine: i.feito ? 'line-through' : 'none', opacity: i.feito ? 0.55 : 1 }}>{i.texto}</Text>
-              <Pressable accessibilityLabel="Tirar o item da lista" accessibilityRole="button" hitSlop={6} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.remove', { listaId: l.id, itemId: i.id }))}>
+              <Pressable accessibilityLabel="Tirar o item da lista" accessibilityRole="button" hitSlop={{ top: 9, bottom: 9, left: 12, right: 12 }} disabled={ocupado} onPress={() => agir(() => mudarHoje(pairing, 'listas.remove', { listaId: l.id, itemId: i.id }))}>
                 <Icone name="x" size={15} color={palette.textMuted} />
               </Pressable>
             </View>
@@ -459,7 +461,7 @@ function Timers({ estado, pairing, recarregar }: { estado: { lista: TimerPc[]; d
       {!vivos.length && <Text variant="caption" color={palette.textMuted}>Nenhum correndo. Diga “timer de 10 minutos do miojo” ou toque abaixo.</Text>}
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
         {[5, 10, 15, 25].map(m => (
-          <Pressable key={m} disabled={ocupado} onPress={() => agir(() => callRpc(pairing, 'timers.start', { minutos: m }))}
+          <Pressable accessibilityRole="button" key={m} disabled={ocupado} onPress={() => agir(() => callRpc(pairing, 'timers.start', { minutos: m }))}
             style={[styles.botaoSaude, { paddingHorizontal: 12, borderRadius: tokens.radii.md, backgroundColor: palette.primarySoft }]}>
             <Text variant="label" color={palette.primary}>{m} min</Text>
           </Pressable>
@@ -486,7 +488,7 @@ function Hoje({ texto, pairing }: { texto: string | null; pairing: Pairing }) {
   return (
     <View style={{ gap: tokens.spacing.sm }}>
       <Text variant="body" style={{ lineHeight: 21 }}>{texto}</Text>
-      <Pressable onPress={ouvir} hitSlop={6}
+      <Pressable accessibilityRole="button" onPress={ouvir} hitSlop={6}
         style={[styles.botaoSaude, { alignSelf: 'flex-start', flexDirection: 'row', gap: 6, paddingHorizontal: 12, borderRadius: tokens.radii.md, backgroundColor: palette.primarySoft }]}>
         <Icone name={falando ? 'square' : 'volume-2'} size={14} color={palette.primary} />
         <Text variant="label" color={palette.primary}>{falando ? 'Parar' : 'Ouvir'}</Text>
@@ -546,7 +548,7 @@ function Foco({ estado, pairing, recarregar }: { estado: EstadoFoco | null; pair
         <Text variant="caption" color={palette.textMuted}>
           {estado.fechar ? 'Fechando' : 'Avisando sobre'} {estado.apps.slice(0, 4).join(', ')}{estado.apps.length > 4 ? '…' : ''} · {estado.distracoes === 1 ? '1 distração' : `${estado.distracoes} distrações`}
         </Text>
-        <Pressable onPress={() => agir(() => callRpc(pairing, 'foco.stop'))} disabled={ocupado}
+        <Pressable accessibilityRole="button" onPress={() => agir(() => callRpc(pairing, 'foco.stop'))} disabled={ocupado}
           style={[styles.botaoSaude, { borderRadius: tokens.radii.md, backgroundColor: palette.errorSoft, alignSelf: 'flex-start' }]}>
           <Text variant="caption" color={palette.error}>Parar</Text>
         </Pressable>
@@ -558,7 +560,7 @@ function Foco({ estado, pairing, recarregar }: { estado: EstadoFoco | null; pair
       <Text variant="caption" color={palette.textMuted}>Abrir {(estado.listaPadrao ?? estado.apps).slice(0, 3).join(', ')} e afins vira aviso no PC.</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {[25, 50, 90].map(m => (
-          <Pressable key={m} onPress={() => agir(() => callRpc(pairing, 'foco.start', { minutos: m }))} disabled={ocupado}
+          <Pressable accessibilityRole="button" key={m} onPress={() => agir(() => callRpc(pairing, 'foco.start', { minutos: m }))} disabled={ocupado}
             style={[styles.botaoSaude, { borderRadius: tokens.radii.md, backgroundColor: palette.primarySoft }]}>
             <Text variant="caption" color={palette.primary}>{m} min</Text>
           </Pressable>
@@ -607,7 +609,7 @@ function Saude({ itens, pairing, navegar, recarregar }: {
 
   return (
     <View style={{ gap: tokens.spacing.sm }}>
-      <Text variant="label" color={ruins.length ? '#d99a2b' : palette.text}>
+      <Text variant="label" color={ruins.length ? palette.warning : palette.text}>
         {ruins.length ? (ruins.length === 1 ? '1 ponto de atenção' : `${ruins.length} pontos de atenção`) : 'Tudo certo.'}
       </Text>
       {(ruins.length ? ruins : itens).map(i => (
@@ -618,7 +620,7 @@ function Saude({ itens, pairing, navegar, recarregar }: {
             <Text variant="caption" color={palette.textMuted} numberOfLines={2}>{i.detalhe}</Text>
           </View>
           {i.conserto && (
-            <Pressable onPress={() => consertar(i)} disabled={!!ocupado} hitSlop={6}
+            <Pressable accessibilityRole="button" onPress={() => consertar(i)} disabled={!!ocupado} hitSlop={6}
               style={[styles.botaoSaude, { borderRadius: tokens.radii.md, backgroundColor: palette.primarySoft }]}>
               <Text variant="caption" color={palette.primary}>{i.conserto.rotulo}</Text>
             </Pressable>
@@ -726,6 +728,7 @@ function Energia({
       <View style={styles.linhaEnergia}>
         {botoes.map(b => (
           <Pressable
+            accessibilityRole="button"
             key={b.op}
             onPress={() => acionar(b.op, b.label, b.aviso)}
             disabled={ocupado}
@@ -752,6 +755,7 @@ function Energia({
             <Text variant="caption" color={palette.textMuted}>{faltando(agendado)}</Text>
           </View>
           <Pressable
+            accessibilityRole="button"
             onPress={cancelarAgendamento}
             disabled={ocupado}
             hitSlop={6}
@@ -788,6 +792,7 @@ function Energia({
           <View style={styles.chips}>
             {atalhos.map(min => (
               <Pressable
+                accessibilityRole="button"
                 key={min}
                 onPress={() => agendar(min * 60)}
                 disabled={ocupado}
@@ -804,6 +809,7 @@ function Energia({
               </Pressable>
             ))}
             <Pressable
+              accessibilityRole="button"
               onPress={() => setAbrindoHora(true)}
               disabled={ocupado}
               style={[styles.chip, {

@@ -48,9 +48,9 @@ export function resumoDosAvisos(avisos: boolean, ilha: boolean): string {
 /** Sem endereço nenhum: só se o PC responde e por onde. */
 export function resumoDoPareamento(online: boolean | null, pelaPonte: boolean, nPcs: number): string {
   const extra = nPcs > 1 ? ` · ${nPcs} PCs` : '';
-  if (online === null) return `Procurando o PC…${extra}`;
+  if (online === null) return `Procurando…${extra}`;
   if (!online) return `PC fora do ar${extra}`;
-  return `${pelaPonte ? 'Conectado pela ponte' : 'Conectado em casa'}${extra}`;
+  return `${pelaPonte ? 'Pela ponte' : 'Em casa'}${extra}`;
 }
 
 export function resumoDaMemoria(n: number | null): string {

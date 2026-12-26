@@ -38,8 +38,8 @@ export function MiniPlayer({ m, onAbrir, onPlay }: { m: MusicaAgora | null; onAb
           <View style={styles.base}>
             <View style={{ flex: 1 }}>
               <Text variant="label" color="#fff" numberOfLines={1}>{m?.faixa ?? 'Nada tocando'}</Text>
-              <Text variant="caption" color={`${cores.acento}E6`} numberOfLines={1}>
-                {m ? `${m.artista}${m.fonte === 'pc' ? ' · no PC' : ''}` : 'toque para abrir o player'}
+              <Text variant="caption" color="#fff" numberOfLines={1}>
+                {m ? `${m.artista}${m.fonte === 'pc' ? ' · no PC' : ''}` : 'toque para abrir'}
               </Text>
             </View>
             {m && (
@@ -80,10 +80,11 @@ export function CartaoClima({ c, onAbrir }: { c: Clima | null; onAbrir: () => vo
             <Icone name="chevron-right" size={18} color={v.suave} />
           </View>
           <View>
-            <Text variant="display" color={v.texto} style={{ fontSize: 26, lineHeight: 30 }}>{Math.round(c.temperatura)}°</Text>
-            <Text variant="caption" color={v.suave} numberOfLines={1}>
-              {c.descricao.charAt(0).toUpperCase() + c.descricao.slice(1)} · {Math.round(c.max)}°/{Math.round(c.min)}°
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Text variant="display" color={v.texto} style={{ fontSize: 26, lineHeight: 30 }}>{Math.round(c.temperatura)}°</Text>
+              <Text variant="caption" color={v.texto} numberOfLines={1} style={{ flexShrink: 1 }}>{Math.round(c.max)}° · {Math.round(c.min)}°</Text>
+            </View>
+            <Text variant="caption" color={v.texto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{c.descricao.charAt(0).toUpperCase() + c.descricao.slice(1)}</Text>
           </View>
         </GradienteVivo>
       </Pressable>

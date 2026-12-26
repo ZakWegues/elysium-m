@@ -29,7 +29,7 @@ describe('resumos dos blocos dos Ajustes (09/12)', () => {
     for (const r of [resumoDoPareamento(true, false, 1), resumoDoPareamento(true, true, 2), resumoDoPareamento(false, false, 1), resumoDoPareamento(null, false, 1)]) {
       expect(r).not.toMatch(/\d+\.\d+\.\d+\.\d+|:\d{2,5}/);
     }
-    expect(resumoDoPareamento(true, false, 1)).toBe('Conectado em casa');
-    expect(resumoDoPareamento(true, true, 2)).toBe('Conectado pela ponte · 2 PCs');
+    expect(resumoDoPareamento(true, false, 1)).toBe('Em casa');
+    expect(resumoDoPareamento(true, true, 2)).toBe('Pela ponte · 2 PCs');
   });
 });

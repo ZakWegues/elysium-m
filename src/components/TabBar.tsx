@@ -94,9 +94,9 @@ export function TabBar({
       inactiveIcon: ICONES[t.screen],
       labelStyle: fonte ? { fontFamily: fonte[600], fontWeight: 'normal' } : undefined,
       accessibilityLabel: `${t.label}${n > 0 ? `, ${n} não lido${n === 1 ? '' : 's'}` : ''}`,
-      ...(n > 0 ? { badge: n > 9 ? '9+' : n, badgeStyle: { backgroundColor: palette.error, color: '#fff' } } : {}),
+      ...(n > 0 ? { badge: n > 9 ? '9+' : n, badgeStyle: { backgroundColor: '#d13636', color: '#fff' } } : {}),
     };
-  }), [badges, fonte, palette.error]);
+  }), [badges, fonte]);
 
   // 13/12: no Básico a barra é chapada — o ícone ativo numa pílula cinza, como no app do Claude.
   const basico = semVidro(palette.familia);
@@ -125,7 +125,7 @@ export function TabBar({
   }, [active, onNavigate]);
 
   const estilo = useAnimatedStyle(() => ({
-    opacity: 0.82 + 0.18 * rotulos.value,
+    opacity: 0.94 + 0.06 * rotulos.value,
     transform: [{ translateY: 10 * (1 - rotulos.value) }, { scale: 0.84 + 0.16 * rotulos.value }],
   }));
 

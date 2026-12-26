@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('expo-clipboard', () => ({ setStringAsync: async () => true, getStringAsync: async () => '' }));
@@ -100,6 +101,9 @@ describe('Modo Mesa colorido (23/12)', () => {
     await executarAtalho(pc, a, null, true);
     await executarAtalho(pc, a, null, false);
     expect(chamadas.map((c) => c.m)).toEqual(['foco.stop', 'foco.start']);
+  });
+  it('sem resposta do PC a grade não vira lista vazia (um atalho novo apagaria os que estão lá)', () => {
+    expect(readFileSync('src/components/mesa/GradeAtalhos.tsx', 'utf8')).not.toMatch(/setLista\(\[\]\)/);
   });
   it('o próximo compromisso é o de hoje que ainda não passou', () => {
     const painel = { geradoEm: T0, tarefas: [{ id: '1', texto: 'Já foi', prazo: T0 - MIN, feita: false }, { id: '2', texto: 'Feita', prazo: T0 + MIN, feita: true }], lembretes: [{ id: 'l', texto: 'Dentista', em: T0 + 30 * MIN }], rotinasHoje: [] } as never;

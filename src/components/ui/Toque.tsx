@@ -36,6 +36,7 @@ export function Toque({
 
   return (
     <AnimatedPressable
+      accessibilityRole={onPress ? 'button' : undefined}
       style={[style, estilo]}
       onPressIn={(e) => {
         s.value = tempo(escala, MOV.micro, CURVA_UI);

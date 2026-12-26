@@ -15,14 +15,14 @@ import { ouvirCadeado, semCadeado } from '../../lib/tls';
 /**
  * O estado da conexão com o PC, no lugar da antiga faixa vermelha (26/10, pedido do dono).
  *
- * - Reconectando (abriu o app, voltou do fundo): uma pílula de vidro com uma aura que respira, sem
- *   texto nos primeiros 2 s — a maioria das voltas termina antes disso e a pílula só pisca.
+ * - Reconectando (abriu o app, voltou do fundo): nada nos primeiros 2 s, porque a maioria das voltas
+ *   termina antes disso; depois, uma pílula de vidro com uma aura que respira, com lugar reservado.
  * - Procurando: a mesma pílula com "Reconectando ao PC…".
  * - Offline de verdade, token recusado ou PC pausando o celular: um CARTÃO com o motivo e só
  *   botões que existem e fazem algo. "Trabalhar offline" o recolhe para uma pílula discreta.
  */
 export function IndicadorConexao({
-  estado, queued, scanning, scanProgress, hasTunnel, motivo, bloqueadoAte, ultimoContato,
+  estado, queued, scanning, scanProgress, gaveta, hasTunnel, motivo, bloqueadoAte, ultimoContato,
   onTentar, onProcurar, onLerQr, caminho = 'casa', temPonte = false, onAbrirPc, modoEly = 'pc', temChaves = false, onSoCelular,
 }: {
   estado: EstadoConexao;
@@ -40,6 +40,8 @@ export function IndicadorConexao({
   queued: number;
   scanning: boolean;
   scanProgress: number;
+  /** Uma gaveta aberta: o "Reconectando" não fica por cima dos botões dela. */
+  gaveta?: boolean;
   hasTunnel: boolean | null;
   motivo: Descricao | null;
   bloqueadoAte: number | null;
@@ -100,7 +102,7 @@ export function IndicadorConexao({
     );
   }
   if (serio) return <Pilula texto={queued > 0 ? `Offline · ${queued} na fila` : 'Offline'} icone="wifi-off" onPress={() => setRecolhido(false)} />;
-  if (estado === 'reconectando' || estado === 'procurando') return <Pilula texto={mostrarTexto ? 'Reconectando ao PC…' : null} onPress={mostrarTexto ? () => setForcarCartao(true) : undefined} />;
+  if (estado === 'reconectando' || estado === 'procurando') return mostrarTexto && !gaveta ? <Pilula texto="Reconectando ao PC…" onPress={() => setForcarCartao(true)} /> : null;
   if (queued > 0) return <Pilula texto={`Reenviando ${queued} comando${queued > 1 ? 's' : ''}…`} icone="upload-cloud" />;
   if (voltou) return <Pilula texto={textoDoCaminho(caminho, semHttps)} icone="check" />;
   if (semHttps && estado === 'conectado') return <Pilula texto="Em casa · sem https" icone="unlock" />;

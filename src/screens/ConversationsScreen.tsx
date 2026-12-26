@@ -142,7 +142,7 @@ export default function ConversationsScreen({
             onChangeText={setConsulta}
             placeholder="Buscar dentro das conversas"
             placeholderTextColor={palette.textMuted}
-            style={{ flex: 1, color: palette.text, fontSize: 14, paddingVertical: 0 }}
+            style={{ flex: 1, color: palette.text, fontSize: 14, paddingVertical: 12 }}
           />
           {consulta ? (
             <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={() => setConsulta('')} hitSlop={8}><Icone name="x" size={16} color={palette.textMuted} /></Pressable>
@@ -153,12 +153,12 @@ export default function ConversationsScreen({
           <Text variant="caption" color={palette.textMuted}>Nada com isso nas conversas guardadas neste celular.</Text>
         )}
         {achados?.map((a) => (
-          <Pressable key={a.sessaoId} onPress={() => onSelect(a.sessaoId)}>
+          <Pressable accessibilityRole="button" key={a.sessaoId} onPress={() => onSelect(a.sessaoId)}>
             <Card glass style={{ gap: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text variant="caption" color={palette.textMuted} numberOfLines={1} style={{ flex: 1 }}>{a.titulo} · {relativeTime(a.em)}</Text>
                 {/* Compartilhar também daqui: achar pela busca e mandar adiante é o caminho comum. */}
-                <Pressable onPress={() => compartilhar(a.sessaoId)} hitSlop={12} accessibilityLabel="Compartilhar a conversa">
+                <Pressable accessibilityRole="button" onPress={() => compartilhar(a.sessaoId)} hitSlop={12} accessibilityLabel="Compartilhar a conversa">
                   <Icone name="share-2" size={16} color={palette.textMuted} />
                 </Pressable>
               </View>
@@ -169,7 +169,7 @@ export default function ConversationsScreen({
 
         <Text variant="caption" color={offline ? palette.error : palette.textMuted}>
           {offline
-            ? 'PC fora de alcance — mostrando a cópia local. Sincroniza sozinho quando voltar.'
+            ? 'Sem o PC agora. Esta é a cópia do celular, e ela se acerta quando ele voltar.'
             : 'Ficam as 5 mais recentes e as fixadas com a estrela.'}
         </Text>
 
@@ -198,7 +198,7 @@ export default function ConversationsScreen({
                   style={{ flex: 1, color: palette.text, fontSize: 14, paddingVertical: 0 }}
                 />
               ) : (
-                <Pressable style={{ flex: 1 }} onPress={() => onSelect(session.id)}>
+                <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => onSelect(session.id)}>
                   <Text variant="subheading" numberOfLines={1}>
                     {session.title}
                   </Text>
@@ -229,5 +229,5 @@ export default function ConversationsScreen({
 const styles = StyleSheet.create({
   center: { alignItems: 'center', paddingVertical: 32 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingRight: 4 },
-  busca: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderWidth: StyleSheet.hairlineWidth },
+  busca: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderWidth: StyleSheet.hairlineWidth },
 });

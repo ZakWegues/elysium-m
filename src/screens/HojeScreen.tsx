@@ -16,7 +16,7 @@ import { useMusicaAgora } from '../lib/musicaAgora';
 import { errMessage } from '../lib/errors';
 import { haptica } from '../lib/haptica';
 import { useTheme } from '../theme';
-import { Button, GlassModal, ScreenHeader, SectionHeader, Text, useFolgaDoTopo } from '../components/ui';
+import { Button, Esqueleto, GlassModal, ScreenHeader, SectionHeader, Text, useFolgaDoTopo } from '../components/ui';
 import { estourarNoToque, fogos } from '../components/Estouros';
 import { useAbaAtiva, useAoReativar } from '../components/AbaViva';
 import TarefasScreen from './TarefasScreen';
@@ -192,7 +192,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
         contentContainerStyle={{ padding: tokens.spacing.lg, paddingTop: folgaTopo, gap: tokens.spacing.lg, paddingBottom: Math.max(120, tokens.spacing.lg + folgaDaBarra) }}
         refreshControl={<RefreshControl refreshing={atualizando} onRefresh={puxar} tintColor={palette.primary} colors={[palette.primary]} />}
       >
-        {!painel && !erro && <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />}
+        {!painel && !erro && <View accessibilityLabel="Carregando o Hoje" style={{ gap: 28, paddingTop: 8 }}><Esqueleto linhas={2} /><Esqueleto linhas={4} /><Esqueleto linhas={3} /></View>}
         {/* 13/12: PC fora não é erro vermelho — o Hoje mora no PC e volta com ele. */}
         {erro && !painel && !listaPlanos?.length && (
           <View style={{ alignItems: 'center', gap: 8, marginTop: 48, paddingHorizontal: 24 }}>
@@ -297,7 +297,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                   style={[styles.check, { borderColor: b.feito ? palette.primary : palette.textMuted, backgroundColor: b.feito ? palette.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }]}>
                   {b.feito && <Icone name="check" size={14} color={palette.onPrimary} />}
                 </Pressable>
-                <Pressable onPress={() => onAbrirEstudo?.()} style={{ flex: 1 }} accessibilityRole="button" accessibilityHint="Abre a aba Estudo">
+                <Pressable onPress={() => onAbrirEstudo?.()} hitSlop={{ top: 11, bottom: 11 }} style={{ flex: 1 }} accessibilityRole="button" accessibilityHint="Abre a aba Estudo">
                   <Text variant="body" color={b.feito ? palette.textMuted : palette.text} style={b.feito ? { textDecorationLine: 'line-through' } : undefined}>{b.titulo}</Text>
                 </Pressable>
               </Animated.View>
@@ -322,7 +322,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
           <View style={{ gap: 8 }}>
             <SectionHeader titulo="Planos" acao={{ rotulo: '+ Novo plano', onPress: () => setCriando(true) }} />
             {listaPlanos.length === 0 && (
-              <Text variant="body" color={palette.textMuted}>Diga à Ely o que você quer fazer — "quero ver os filmes do Tim Burton", "comprar o material de matemática" — e ela monta aqui, com tudo.</Text>
+              <Text variant="body" color={palette.textMuted}>Diga à Ely o que você quer fazer, como "comprar o material de matemática", e ela monta aqui.</Text>
             )}
             {listaPlanos.map((p) => {
               const feitos = p.itens.filter((i) => i.feito).length;
@@ -335,7 +335,7 @@ export default function HojeScreen({ pairing, pedidoTarefas = 0, pedidoPlano, on
                   <Desenho emoji={p.emoji} lado={42} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <View style={styles.linha}>
-                      <Text variant="subheading" numberOfLines={1} style={{ flex: 1 }}>{p.titulo}</Text>
+                      <Text variant="subheading" numberOfLines={2} style={{ flex: 1 }}>{p.titulo}</Text>
                       <Text variant="caption" color={palette.textMuted}>{p.itens.length ? `${feitos}/${p.itens.length}` : ''}</Text>
                     </View>
                     <View style={[styles.trilho, { backgroundColor: palette.border }]}>

@@ -272,7 +272,7 @@ export default function TrackpadFullscreen({
               </Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 18 }}>
-              <Pressable accessibilityLabel="Ajustes do trackpad" onPress={() => setEngrenagem(v => !v)} hitSlop={12}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Ajustes do trackpad" onPress={() => setEngrenagem(v => !v)} hitSlop={12}>
                 <Icone name="settings" size={21} color={engrenagem ? palette.primary : palette.textMuted} aceso={!!engrenagem} />
               </Pressable>
               <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={onClose} hitSlop={12}>
@@ -285,11 +285,11 @@ export default function TrackpadFullscreen({
             <View style={[styles.ajustes, { marginHorizontal: tokens.spacing.lg, borderColor: palette.glassBorder, borderRadius: tokens.radii.md, backgroundColor: palette.surface }]}>
               <View style={styles.linhaAjuste}>
                 <Text variant="label" style={{ flex: 1 }}>Sensibilidade</Text>
-                <Pressable accessibilityLabel="Menos sensível" hitSlop={8} onPress={() => mudarAjustes({ sensibilidade: Math.max(SENSIBILIDADE_MIN, Math.round((ajustes.sensibilidade - 0.2) * 10) / 10) })}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Menos sensível" hitSlop={8} onPress={() => mudarAjustes({ sensibilidade: Math.max(SENSIBILIDADE_MIN, Math.round((ajustes.sensibilidade - 0.2) * 10) / 10) })}>
                   <Icone name="minus-circle" size={22} color={palette.primary} />
                 </Pressable>
                 <Text variant="label" style={{ minWidth: 40, textAlign: 'center' }}>{ajustes.sensibilidade.toFixed(1)}</Text>
-                <Pressable accessibilityLabel="Mais sensível" hitSlop={8} onPress={() => mudarAjustes({ sensibilidade: Math.min(SENSIBILIDADE_MAX, Math.round((ajustes.sensibilidade + 0.2) * 10) / 10) })}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Mais sensível" hitSlop={8} onPress={() => mudarAjustes({ sensibilidade: Math.min(SENSIBILIDADE_MAX, Math.round((ajustes.sensibilidade + 0.2) * 10) / 10) })}>
                   <Icone name="plus-circle" size={22} color={palette.primary} />
                 </Pressable>
               </View>
@@ -340,6 +340,7 @@ export default function TrackpadFullscreen({
           <View style={[styles.botoes, { marginHorizontal: tokens.spacing.lg }]}>
             {(['left', 'right'] as const).map(b => (
               <Pressable
+                accessibilityRole="button"
                 key={b}
                 accessibilityLabel={b === 'left' ? 'Clique esquerdo' : 'Clique direito'}
                 onPress={() => { vibrar('leve'); enviar(['c', b]); }}
@@ -353,7 +354,7 @@ export default function TrackpadFullscreen({
           {/* Rodapé: Teclado, Atalhos, Mídia. */}
           <View style={[styles.abas, { marginHorizontal: tokens.spacing.lg }]}>
             {([['teclado', 'Teclado', 'type'], ['atalhos', 'Atalhos', 'command'], ['midia', 'Mídia', 'music']] as const).map(([id, rotulo, icone]) => (
-              <Pressable key={id} onPress={() => setAba(id)} style={[styles.aba, aba === id && { borderBottomColor: palette.primary }]}>
+              <Pressable accessibilityRole="button" key={id} onPress={() => setAba(id)} style={[styles.aba, aba === id && { borderBottomColor: palette.primary }]}>
                 <Icone name={icone} size={15} color={aba === id ? palette.primary : palette.textMuted} aceso={aba === id} />
                 <Text variant="caption" color={aba === id ? palette.primary : palette.textMuted}>{rotulo}</Text>
               </Pressable>
@@ -367,7 +368,7 @@ export default function TrackpadFullscreen({
                 onChangeText={aoDigitar}
                 onSubmitEditing={aoEnter}
                 submitBehavior="submit"
-                placeholder="Digite — vai aparecendo no PC"
+                placeholder="Digite, vai aparecendo no PC"
                 placeholderTextColor={palette.textMuted}
                 autoCorrect={false}
                 style={[styles.input, { borderRadius: tokens.radii.md, borderColor: palette.border, color: palette.text, backgroundColor: palette.surface }]}
@@ -377,6 +378,7 @@ export default function TrackpadFullscreen({
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {ATALHOS.map(a => (
                   <Pressable
+                    accessibilityRole="button"
                     key={a.rotulo}
                     onPress={() => atalho(a)}
                     style={[styles.chip, corChip, armado === a.rotulo && { backgroundColor: palette.error, borderColor: palette.error }]}

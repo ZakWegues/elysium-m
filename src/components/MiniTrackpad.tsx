@@ -51,7 +51,7 @@ export function MiniTrackpad({ pairing, onAbrir }: { pairing: Pairing; onAbrir: 
 
   return (
     <Card glass style={styles.cartao}>
-      <Pressable onPress={() => { void haptica.medio(); onAbrir(); }} accessibilityLabel="Abrir o trackpad em tela cheia"
+      <Pressable accessibilityRole="button" onPress={() => { void haptica.medio(); onAbrir(); }} accessibilityLabel="Abrir o trackpad em tela cheia"
         style={[styles.botao, { borderRadius: tokens.radii.md }, basico && { backgroundColor: palette.primarySoft }]}>
         {basico ? null : <LinearGradient colors={CORES_TECLA.azul} style={StyleSheet.absoluteFill} />}
         <View><SvgXml xml={DESENHOS.cursor} width={44} height={44} /></View>

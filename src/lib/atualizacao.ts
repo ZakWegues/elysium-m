@@ -200,7 +200,7 @@ export async function baixarEInstalar(
   if (!arquivo) throw new Error('o download foi cancelado');
   if (pacote.tamanho && arquivo.size !== pacote.tamanho) {
     try { arquivo.delete(); } catch { /* o cache se limpa */ }
-    throw new Error('o APK chegou incompleto — tente de novo');
+    throw new Error('o APK chegou incompleto, tente de novo');
   }
   // Guarda as notas antes: depois do instalador, este processo nem existe mais.
   try { await AsyncStorage.setItem(CHAVE_NOVIDADES, JSON.stringify({ versao: pacote.versao, notas: notasLimpas(pacote.notas) })); } catch { /* só não mostra */ }

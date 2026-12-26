@@ -3,7 +3,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput,
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Icone } from '../Icone';
 import { comAlfa, useTheme } from '../../theme';
-import { Text } from '../ui';
+import { EmptyState, Text } from '../ui';
 import { haptica } from '../../lib/haptica';
 import { callRpc } from '../../lib/rpc';
 import type { Pairing } from '../../lib/pairing';
@@ -48,9 +48,10 @@ export function GradeAtalhos({ pairing, som, midia, pc, aoUsar, pedirNovo, aoAbr
   const [caixa, setCaixa] = useState({ w: 0, h: 0 });
   const [pagina, setPagina] = useState(0);
 
-  useEffect(() => {
-    callRpc(pairing, 'mesa.atalhos', {}, { timeoutMs: 8000 }).then((r) => setLista(r.atalhos)).catch(() => { if (!ultimaLista) setLista([]); });
-  }, [pairing]);
+  // Sem resposta a lista fica por ler, nunca vazia: um atalho novo por cima de uma lista vazia apagaria os do PC.
+  const [falhou, setFalhou] = useState(false);
+  const ler = () => { setFalhou(false); callRpc(pairing, 'mesa.atalhos', {}, { timeoutMs: 8000 }).then((r) => setLista(r.atalhos)).catch(() => setFalhou(true)); };
+  useEffect(ler, [pairing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (pedirNovo > 0 && lista && lista.length < 24) setEditando('novo'); }, [pedirNovo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function salvar(nova: Atalho[]) {
@@ -90,7 +91,9 @@ export function GradeAtalhos({ pairing, som, midia, pc, aoUsar, pedirNovo, aoAbr
 
   return (
     <View style={{ flex: 1 }} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setCaixa((c) => (c.w === w && c.h === h ? c : { w, h })); }}>
-      {lista === null ? <ActivityIndicator color={palette.primary} style={{ marginTop: 24 }} /> : null}
+      {lista !== null ? null : falhou
+        ? <EmptyState icone="wifi-off" texto="O PC não respondeu." acao={{ rotulo: 'Tentar de novo', onPress: ler }} />
+        : <ActivityIndicator color={palette.primary} style={{ marginTop: 24 }} />}
       {lado > 0 && lista ? (
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEnabled={paginas > 1}
           onMomentumScrollEnd={(e) => setPagina(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, caixa.w)))}>
@@ -151,8 +154,8 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
               <Text variant="subheading">{atalho ? 'Editar atalho' : 'Novo atalho'}</Text>
               {atalho ? (
                 <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <Pressable disabled={posicao <= 0} onPress={() => aoMover(-1)} accessibilityLabel="Mover para trás" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao <= 0 ? 0.3 : 1 }]}><Icone name="chevron-left" size={18} color={palette.text} /></Pressable>
-                  <Pressable disabled={posicao >= total - 1} onPress={() => aoMover(1)} accessibilityLabel="Mover para a frente" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao >= total - 1 ? 0.3 : 1 }]}><Icone name="chevron-right" size={18} color={palette.text} /></Pressable>
+                  <Pressable accessibilityRole="button" disabled={posicao <= 0} onPress={() => aoMover(-1)} accessibilityLabel="Mover para trás" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao <= 0 ? 0.3 : 1 }]}><Icone name="chevron-left" size={18} color={palette.text} /></Pressable>
+                  <Pressable accessibilityRole="button" disabled={posicao >= total - 1} onPress={() => aoMover(1)} accessibilityLabel="Mover para a frente" hitSlop={8} style={[styles.seta, { backgroundColor: comAlfa(palette.text, 0.06), opacity: posicao >= total - 1 ? 0.3 : 1 }]}><Icone name="chevron-right" size={18} color={palette.text} /></Pressable>
                 </View>
               ) : null}
             </View>
@@ -167,7 +170,7 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
             {tipo === 'acao' ? (
               <View style={styles.chips}>
                 {ACOES.map((a) => (
-                  <Pressable key={a.valor} onPress={() => { setValor(a.valor); setIcone(a.icone); if (!rotulo || ACOES.some((x) => x.rotulo === rotulo)) setRotulo(a.rotulo); }}
+                  <Pressable accessibilityRole="button" key={a.valor} onPress={() => { setValor(a.valor); setIcone(a.icone); if (!rotulo || ACOES.some((x) => x.rotulo === rotulo)) setRotulo(a.rotulo); }}
                     style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: valor === a.valor ? palette.primarySoft : comAlfa(palette.text, 0.06) }]}>
                     <SvgXml xml={teclaDe(a.icone).xml} width={20} height={20} />
                     <Text variant="caption">{a.rotulo}</Text>
@@ -181,7 +184,7 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
                 {tipo === 'app' && apps.length ? (
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                     {apps.map((n) => (
-                      <Pressable key={n} onPress={() => { setValor(n); if (!rotulo) setRotulo(n.charAt(0).toUpperCase() + n.slice(1)); }} style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: valor === n ? palette.primarySoft : comAlfa(palette.text, 0.06) }]}>
+                      <Pressable accessibilityRole="button" key={n} onPress={() => { setValor(n); if (!rotulo) setRotulo(n.charAt(0).toUpperCase() + n.slice(1)); }} style={[styles.chip, { borderRadius: tokens.radii.full, backgroundColor: valor === n ? palette.primarySoft : comAlfa(palette.text, 0.06) }]}>
                         <Text variant="caption">{n}</Text>
                       </Pressable>
                     ))}
@@ -192,7 +195,7 @@ function EditorDeAtalho({ pairing, atalho, posicao, total, aoFechar, aoSalvar, a
             <TextInput value={rotulo} onChangeText={setRotulo} placeholder="Nome no botão" placeholderTextColor={palette.textMuted} maxLength={24} style={campo} />
             <View style={styles.chips}>
               {ICONES.map((n) => (
-                <Pressable key={n} onPress={() => setIcone(n)} accessibilityLabel={`Ícone ${n}`} accessibilityState={{ selected: icone === n }}
+                <Pressable accessibilityRole="button" key={n} onPress={() => setIcone(n)} accessibilityLabel={`Ícone ${n}`} accessibilityState={{ selected: icone === n }}
                   style={[styles.icone, { borderRadius: tokens.radii.sm, backgroundColor: icone === n ? palette.primarySoft : 'transparent' }]}>
                   <SvgXml xml={teclaDe(n).xml} width={28} height={28} />
                 </Pressable>

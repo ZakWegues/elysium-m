@@ -189,7 +189,7 @@ export default function MailboxHistorico({
 
         <Text variant="caption" color={offline ? palette.error : palette.textMuted}>
           {offline
-            ? 'PC fora de alcance — mostrando a cópia local. Sincroniza sozinho quando voltar.'
+            ? 'Sem o PC agora. Esta é a cópia do celular, e ela se acerta quando ele voltar.'
             : 'Sincronizado com o PC. As 5 mais recentes ficam guardadas; favoritar tira dessa contagem.'}
         </Text>
 
@@ -206,7 +206,7 @@ export default function MailboxHistorico({
                 style={{ flex: 1, color: palette.text, fontSize: 14, paddingVertical: 0 }}
               />
             ) : (
-              <Pressable style={{ flex: 1 }} onPress={() => abrir(s.id)}>
+              <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => abrir(s.id)}>
                 <Text variant="subheading" numberOfLines={1}>{s.title}</Text>
                 <Text variant="caption" color={palette.textMuted}>
                   {s.count != null ? `${s.count} recado${s.count === 1 ? '' : 's'} · ` : ''}

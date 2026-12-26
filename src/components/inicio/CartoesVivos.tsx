@@ -82,7 +82,7 @@ export function UmaRapida({ pairing, tam, onAbrir }: { pairing: Pairing; tam: Ta
 function Convite({ tam, aberta, onAbrir, children }: { tam: Tam; aberta: boolean; onAbrir: () => void; children: ReactNode }) {
   const { copia, pronto } = useEstudo();
   const materia = useMemo(() => { const q = pronto ? perguntaRapida(copia, 0) : null; return q ? temaDe(q.tema)?.nomeMateria : undefined; }, [pronto, aberta]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lado = tam === 'm' ? 118 : 78, { forte, fraco } = usePele();
+  const lado = tam === 'm' ? 118 : 60, { forte, fraco } = usePele();
   return (
     <>
       <Colorido cores={CORES_DA_CENA.estudo} luz={LUZ_DA_CENA.estudo} onPress={onAbrir} rotulo={`Uma pergunta rápida${materia ? ` de ${materia}` : ''}. Responder`} style={{ justifyContent: 'flex-end', gap: 2 }}
@@ -169,7 +169,7 @@ export function Computador({ frame, online, tam, onAbrir, onAcordar }: { frame: 
       </Vivo>
     );
   }
-  const lado = tam === 'p' ? 62 : tam === 'm' ? 70 : 72;
+  const lado = tam === 'p' || tam === 'm' ? 60 : 72;
   const aneis = <><Anel nome="CPU" v={cpu ?? 0} lado={lado} /><Anel nome="RAM" v={ram ?? 0} lado={lado} /></>;
   return (
     <Vivo cheio onPress={onAbrir} rotulo={`Processador ${cpu ?? 0}%, memória ${ram ?? 0}%${temp === null ? '' : `, ${temp} graus`}. Abrir a aba PC`}

@@ -890,7 +890,7 @@ export default function ChatScreen({
           { id: `file-ok-${ts + 1}`, from: 'reply', text: enviados.length === 1 ? 'Arquivo entregue na caixa do PC.' : `${enviados.length} arquivos entregues na caixa do PC.`, ts: ts + 1 },
         ]);
       }
-      if (grandes.length) Alert.alert(grandes.length === 1 ? 'Arquivo grande demais' : 'Arquivos grandes demais', `Limite de ${Math.round(LIMITE_ENVIO_PARA_O_PC / 1024 / 1024)} MB por anexo — ficou de fora: ${grandes.join(', ')}.`);
+      if (grandes.length) Alert.alert(grandes.length === 1 ? 'Arquivo grande demais' : 'Arquivos grandes demais', `Limite de ${Math.round(LIMITE_ENVIO_PARA_O_PC / 1024 / 1024)} MB por anexo. Ficou de fora: ${grandes.join(', ')}.`);
       if (escolha.assets.length > arquivos.length) Alert.alert('Até 10 de cada vez', `Mandei os 10 primeiros; ${escolha.assets.length - arquivos.length} ficaram para a próxima.`);
     } catch (err) {
       if (err instanceof AuthError) {
@@ -1396,7 +1396,7 @@ export default function ChatScreen({
           22.1: só fundo (sem toque). Chat vazio = ela sozinha no meio, como no PC. */}
       {/* 09/11: o aviso de conexão empurra o campo para cima; a esfera e a saudação sobem junto. */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { bottom: alturaAvisos + Math.max(0, alturaCampo - folgaDaBarra - 70) }]}>
-        <Esfera3D vazio={chatVazio} titulo={nomeDono ? `${saudacao()}, ${nomeDono}.` : `${saudacao()}.`} dica="Pergunte, peça, mande abrir. Segure o microfone para falar."
+        <Esfera3D vazio={chatVazio} titulo={nomeDono ? `${saudacao()}, ${nomeDono}.` : `${saudacao()}.`} dica={barra === null ? 'Pergunte, peça, mande abrir. Segure o microfone para falar.' : undefined}
           giro={giroPlaneta} energia={energiaPlaneta} aoPosicionar={aoPosicionarPlaneta} />
       </View>
       {/* 31/10: "Continuar do PC" — a conversa que acabou de acontecer lá, a um toque. */}
@@ -1519,7 +1519,7 @@ export default function ChatScreen({
               {item.fontes?.length ? (
                 <View style={styles.fontes}>
                   {item.fontes.map((f, i) => (
-                    <Pressable key={f.url} onPress={() => { if (/^https?:\/\//i.test(f.url)) Linking.openURL(f.url).catch(() => avisar('Não consegui abrir o link.')); }}
+                    <Pressable accessibilityRole="button" key={f.url} onPress={() => { if (/^https?:\/\//i.test(f.url)) Linking.openURL(f.url).catch(() => avisar('Não consegui abrir o link.')); }}
                       style={[styles.fonte, { borderColor: palette.border, borderRadius: tokens.radii.lg }]}>
                       <Text variant="caption" color={palette.primary}>{i + 1}</Text>
                       <Text variant="caption" color={palette.textMuted} numberOfLines={1}>{hostDe(f.url)}</Text>
@@ -1601,13 +1601,13 @@ export default function ChatScreen({
       {faixas.includes('barra') && barra !== null && (
         <View style={[styles.starters, { paddingHorizontal: tokens.spacing.md }]}>
           {(modosLista ?? []).filter(m => `modo ${m.nome}`.toLowerCase().includes(barra.trim())).map(m => (
-            <Pressable key={`modo-${m.id}`} onPress={() => escolherModo(m.id)} accessibilityLabel={`Ligar o modo ${m.nome}`}
+            <Pressable accessibilityRole="button" key={`modo-${m.id}`} onPress={() => escolherModo(m.id)} accessibilityLabel={`Ligar o modo ${m.nome}`}
               style={[styles.sugestao, vidroBotao, { borderRadius: tokens.radii.lg }, modo?.id === m.id && { borderColor: palette.primary }]}>
               <Text variant="caption" color={palette.text}>{m.icone} Modo {m.nome}</Text>
             </Pressable>
           ))}
           {(comandosIa ?? []).filter(c => c.nome.toLowerCase().includes(barra.trim())).map(c => (
-            <Pressable key={c.id} onPress={() => setDraft(`/${c.nome} `)}
+            <Pressable accessibilityRole="button" key={c.id} onPress={() => setDraft(`/${c.nome} `)}
               style={[styles.sugestao, vidroBotao, { borderRadius: tokens.radii.lg }]}>
               <Text variant="caption" color={palette.text}>{c.nome}</Text>
             </Pressable>
@@ -1621,10 +1621,10 @@ export default function ChatScreen({
         <View style={[styles.starters, { paddingHorizontal: tokens.spacing.md }]}>
           <View style={[styles.chipModo, vidroBotao, { borderColor: palette.primary, borderRadius: tokens.radii.full }]}>
             <FundoVidro />
-            <Pressable onPress={() => setDraft('/modo ')} accessibilityLabel={`Modo ${modo.nome} ligado. Toque para trocar`}>
+            <Pressable accessibilityRole="button" onPress={() => setDraft('/modo ')} accessibilityLabel={`Modo ${modo.nome} ligado. Toque para trocar`}>
               <Text variant="caption" color={palette.text}>{modo.icone}  Modo {modo.nome}</Text>
             </Pressable>
-            <Pressable onPress={() => escolherModo(null)} hitSlop={10} accessibilityLabel="Sair do modo">
+            <Pressable accessibilityRole="button" onPress={() => escolherModo(null)} hitSlop={10} accessibilityLabel="Sair do modo">
               <Icone name="x" size={14} color={palette.textMuted} />
             </Pressable>
           </View>
@@ -1638,15 +1638,15 @@ export default function ChatScreen({
             {aoVivo === 'conectando' ? 'Ligando o ao vivo…' : aoVivo === 'retomando' ? 'Reconectando…' : aoVivo === 'pausado' ? 'Ao vivo pausado'
               : aoVivoFazendo ? `No PC: ${aoVivoFazendo.replace(/_/g, ' ')}…` : aoVivoMudo ? 'Ao vivo · microfone mudo' : aoVivo === 'falando' ? 'Ao vivo · pode falar por cima' : 'Ao vivo · pode falar'}
           </Text>
-          <Pressable onPress={silenciarAoVivo} hitSlop={10} accessibilityLabel={aoVivoMudo ? 'Ativar o microfone' : 'Silenciar o microfone'}>
+          <Pressable accessibilityRole="button" onPress={silenciarAoVivo} hitSlop={10} accessibilityLabel={aoVivoMudo ? 'Ativar o microfone' : 'Silenciar o microfone'}>
             <Icone name={aoVivoMudo ? 'mic' : 'mic-off'} size={16} color={palette.primary} />
           </Pressable>
           {controleAoVivoRef.current?.pausar && (
-            <Pressable onPress={pausarAoVivo} hitSlop={10} accessibilityLabel={aoVivo === 'pausado' ? 'Continuar' : 'Pausar'}>
+            <Pressable accessibilityRole="button" onPress={pausarAoVivo} hitSlop={10} accessibilityLabel={aoVivo === 'pausado' ? 'Continuar' : 'Pausar'}>
               <Icone name={aoVivo === 'pausado' ? 'play' : 'pause'} size={16} color={palette.primary} />
             </Pressable>
           )}
-          <Pressable onPress={desligarAoVivo} hitSlop={10} accessibilityLabel="Sair do ao vivo">
+          <Pressable accessibilityRole="button" onPress={desligarAoVivo} hitSlop={10} accessibilityLabel="Sair do ao vivo">
             <Icone name="x" size={16} color={palette.primary} />
           </Pressable>
         </View>
@@ -1655,7 +1655,7 @@ export default function ChatScreen({
       {/* 10/12: de onde vem a resposta, só quando não é o de sempre. Tocar troca o modo. */}
       {comChaves && (modoEly !== 'auto' || onlinePc === false) && (
         <View style={[styles.starters, { paddingHorizontal: tokens.spacing.md }]}>
-          <Pressable onPress={() => { haptica.leve(); definirModoEly(proximoModo(modoEly)); }}
+          <Pressable accessibilityRole="button" onPress={() => { haptica.leve(); definirModoEly(proximoModo(modoEly)); }}
             style={[styles.chipModo, vidroBotao, { borderColor: palette.glassBorder, borderRadius: tokens.radii.full }]}
             accessibilityLabel={`Ely: ${ROTULO_MODO[modoEly]}. Toque para trocar`}>
             <FundoVidro />
@@ -1673,7 +1673,7 @@ export default function ChatScreen({
           <Text variant="caption" color={palette.primary} style={{ flex: 1 }}>
             {faseVoz === 'pensando' ? 'Pensando…' : live ? 'Pode falar. "Tchau" sai.' : 'Pode falar o pedido.'}
           </Text>
-          <Pressable onPress={cancelarTurno} hitSlop={10} accessibilityLabel={live ? 'Sair do modo live' : 'Cancelar pedido por voz'}>
+          <Pressable accessibilityRole="button" onPress={cancelarTurno} hitSlop={10} accessibilityLabel={live ? 'Sair do modo live' : 'Cancelar pedido por voz'}>
             <Icone name="x" size={16} color={palette.primary} />
           </Pressable>
         </View>
@@ -1687,7 +1687,7 @@ export default function ChatScreen({
             { rotulo: 'Modos', icone: 'layers', acao: () => setDraft('/modo '), off: false },
             { rotulo: 'Presets', icone: 'zap', acao: () => setPresetsAbertos(true), off: false },
           ] as const).map(o => (
-            <Pressable key={o.rotulo} disabled={o.off} accessibilityLabel={o.rotulo}
+            <Pressable accessibilityRole="button" key={o.rotulo} disabled={o.off} accessibilityLabel={o.rotulo}
               onPress={() => { haptica.leve(); setMaisAberto(false); o.acao(); }}
               style={[styles.itemMais, { borderColor: palette.glassBorder, borderRadius: tokens.radii.lg, backgroundColor: palette.primarySoft, opacity: o.off ? 0.4 : 1 }]}>
               <Icone name={o.icone} size={18} color={palette.primary} />

@@ -304,7 +304,7 @@ export default function MailboxScreen({
         return;
       }
       if (enviados) { setDraft(''); void refresh(); }
-      Alert.alert('Falha ao enviar', enviados ? `${enviados} de ${fila.length} foram. ${errMessage(err)}` : errMessage(err));
+      Alert.alert('Não consegui enviar', enviados ? `${enviados} de ${fila.length} foram. ${errMessage(err)}` : errMessage(err));
     } finally {
       setSending(false);
       setProgresso(null);
@@ -450,6 +450,7 @@ export default function MailboxScreen({
           const isImage = item.attachment?.mimeType.startsWith('image/') ?? false;
           return (
             <Pressable
+              accessibilityRole="button"
               style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%' }}
               onPress={() => {
                 if (item.attachment) handleOpenAttachment(item);

@@ -47,7 +47,7 @@ export function BarraMidia({ pairing, onError, semCartao }: { pairing: Pairing; 
     try {
       await callRpc(pairing, 'volume.set', { level });
     } catch (err) {
-      onError(err, 'Falha ao ajustar o volume');
+      onError(err, 'Não consegui ajustar o volume');
     }
     lerVolume();
   }
@@ -56,7 +56,7 @@ export function BarraMidia({ pairing, onError, semCartao }: { pairing: Pairing; 
   // volta vem ao soltar — reler a cada envio faria o polegar pular para trás no meio do gesto.
   async function arrastou(nivel: number, final: boolean) {
     try { await callRpc(pairing, 'volume.set', { level: nivel }); }
-    catch (err) { if (final) onError(err, 'Falha ao ajustar o volume'); }
+    catch (err) { if (final) onError(err, 'Não consegui ajustar o volume'); }
     if (final) lerVolume();
   }
 

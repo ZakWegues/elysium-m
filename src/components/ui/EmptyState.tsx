@@ -16,7 +16,7 @@ export function EmptyState({ icone, figura, texto, acao }: { icone: NomeDeIcone;
         </View>
       )}
       <Text variant="body" color={palette.textMuted} style={{ textAlign: 'center' }}>{texto}</Text>
-      {acao && <Button title={acao.rotulo} variant="secondary" size="p" onPress={acao.onPress} />}
+      {acao && <Button title={acao.rotulo} variant="secondary" size="g" onPress={acao.onPress} />}
     </View>
   );
 }

@@ -154,8 +154,8 @@ const ENCERRAMENTO: Record<MotivoEncerramento, Pick<Descricao, 'tom' | 'titulo' 
 export function avisoDeSomPc(s: EstadoPc): string | null {
   const som = s.online !== false ? s.app?.som : null;
   if (!som) return null;
-  if (som.virtual) return `Som do PC em "${som.nome}" (virtual) — a voz da Ely não sai`;
-  if (som.mudo) return 'Som do PC no mudo — a voz da Ely não sai';
+  if (som.virtual) return `Som do PC em "${som.nome}" (virtual): a voz da Ely não sai`;
+  if (som.mudo) return 'Som do PC no mudo: a voz da Ely não sai';
   if (som.volume <= 3) return `Volume do PC em ${som.volume}%`;
   return null;
 }
@@ -165,13 +165,13 @@ export function descreverEstadoPc(s: EstadoPc, agora = Date.now()): Descricao {
   if (s.online === false || (s.online === null && s.encerrando)) {
     if (s.encerrando) {
       const e = ENCERRAMENTO[s.encerrando.motivo];
-      const quando = s.encerrando.motivo === 'atualizando' ? `desde ${hora(s.encerrando.em)} — volta sozinho` : `${haQuanto(s.encerrando.em, agora)} (${hora(s.encerrando.em)})`;
+      const quando = s.encerrando.motivo === 'atualizando' ? `desde ${hora(s.encerrando.em)}, volta sozinho` : `${haQuanto(s.encerrando.em, agora)} (${hora(s.encerrando.em)})`;
       return { ...e, detalhe: quando };
     }
     const antes = s.app ? ` · estava ${rotuloJanela(s.app.janela).toLowerCase()}` : '';
     return { tom: 'erro', titulo: 'PC sem resposta', icone: 'wifi-off', detalhe: s.vistoEm ? `visto ${haQuanto(s.vistoEm, agora)}${antes}` : 'ainda não respondeu' };
   }
-  if (!s.app) return { tom: 'ok', titulo: s.online ? 'PC online' : 'Procurando o PC…', icone: 'monitor', detalhe: '' };
+  if (!s.app) return { tom: s.online ? 'ok' : 'neutro', titulo: s.online ? 'PC online' : 'Procurando o PC…', icone: 'monitor', detalhe: '' };
   if (s.app.bloqueado) return { tom: 'calmo', titulo: 'Tela do PC bloqueada', icone: 'lock', detalhe: `${haQuanto(s.app.bloqueadoDesde ?? s.app.janelaDesde, agora)} · o ELYSIUM segue ouvindo` };
   const j = s.app.janela;
   const ocioso = s.app.ociosoMin >= 5 ? ` · PC parado há ${s.app.ociosoMin >= 60 ? `${Math.floor(s.app.ociosoMin / 60)} h` : `${s.app.ociosoMin} min`}` : '';

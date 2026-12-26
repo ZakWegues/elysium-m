@@ -22,6 +22,7 @@ export function VidroSwitch({
   disabled,
   accessibilityLabel,
   cor,
+  polegar,
 }: {
   value: boolean;
   onValueChange?: (v: boolean) => void;
@@ -29,6 +30,8 @@ export function VidroSwitch({
   accessibilityLabel?: string;
   /** A cor de ligada; sem ela, a de destaque do tema (o Lume tem a dele). */
   cor?: string;
+  /** A cor do polegar com ela ligada, quando `cor` é branca (senão some branco no branco). */
+  polegar?: string;
 }) {
   const { palette, familiaResolvida } = useTheme();
   const lente = VIDRO_NATIVO && familiaResolvida !== 'stark';
@@ -65,7 +68,7 @@ export function VidroSwitch({
       <View style={[styles.trilha, { backgroundColor: value ? cor ?? palette.primary : 'rgba(0,0,0,0.28)' }]} />
       <Animated.View pointerEvents="none" style={[styles.polegar, estiloPolegar]}>
         {lente && segurado && <VidroNativo alvo={null} lente={22} perfil={1} brilho={0.6} segueAparelho={false} tinta={[1, 1, 1, 0.06]} reserva={null} />}
-        <Animated.View style={[StyleSheet.absoluteFill, styles.branco, estiloBranco]} />
+        <Animated.View style={[StyleSheet.absoluteFill, styles.branco, value && polegar ? { backgroundColor: polegar } : null, estiloBranco]} />
       </Animated.View>
     </Pressable>
   );

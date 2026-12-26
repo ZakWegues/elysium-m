@@ -72,7 +72,7 @@ function Campo({ campo: c, ocupado, onMudar }: { campo: CampoAjustePc; ocupado: 
 
   const cabeca = (
     <View style={{ flex: 1, gap: 2 }}>
-      <Text variant="subheading">{c.rotulo}</Text>
+      <Text variant="bodyStrong">{c.rotulo}</Text>
       {c.dica ? <Text variant="caption" color={palette.textMuted}>{c.dica}</Text> : null}
     </View>
   );
@@ -127,7 +127,7 @@ function Campo({ campo: c, ocupado, onMudar }: { campo: CampoAjustePc; ocupado: 
         {c.opcoes.map(([valor, rotulo]) => {
           const sel = c.valor === valor;
           return (
-            <Pressable key={valor} disabled={ocupado} onPress={() => { if (!sel) onMudar(valor); }} accessibilityRole="radio" accessibilityState={{ selected: sel }}
+            <Pressable key={valor} disabled={ocupado} onPress={() => { if (!sel) onMudar(valor); }} hitSlop={4} accessibilityRole="radio" accessibilityState={{ selected: sel }}
               style={[styles.opcao, { borderColor: sel ? palette.primary : palette.border, backgroundColor: sel ? palette.primarySoft : 'transparent' }]}>
               <Text variant="caption" color={sel ? palette.text : palette.textMuted}>{rotulo}</Text>
             </Pressable>

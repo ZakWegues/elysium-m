@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
 } from 'react-native-reanimated';
+import { luminancia } from '../../widgets/icones';
 import { useAVista } from '../AbaViva';
 import { useEconomia } from '../../lib/ritmo';
 
@@ -46,6 +47,8 @@ export function GradienteVivo({ fundo, brilho, style, children, duracaoMs = 10_0
     opacity: 0.55 + 0.45 * fase.value,
   }));
 
+  // Em fundo claro a letra é escura: a sombra embaixo só acinzentaria o cartão.
+  const claro = luminancia(fundo[0]) > 0.42;
   const a = (hex: string, alfa: number) => `${hex}${Math.round(Math.max(0, Math.min(1, alfa * forca)) * 255).toString(16).padStart(2, '0')}`;
 
   return (
@@ -63,7 +66,7 @@ export function GradienteVivo({ fundo, brilho, style, children, duracaoMs = 10_0
           start={{ x: 0, y: 0.9 }} end={{ x: 1, y: 0.1 }} style={StyleSheet.absoluteFill}
         />
       </Animated.View>
-      <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.3)']} start={{ x: 0.5, y: 0.35 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', claro ? 'rgba(0,0,0,0.03)' : 'rgba(0,0,0,0.3)']} start={{ x: 0.5, y: 0.35 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
       {children}
     </View>
   );

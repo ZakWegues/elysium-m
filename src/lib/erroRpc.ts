@@ -15,7 +15,7 @@ export function avisarTokenRecusado(agora = Date.now()): boolean {
   ultimoAviso = agora;
   Alert.alert(
     'O PC recusou este celular',
-    'O token deste aparelho não vale mais — acontece quando o QR é gerado de novo no ELYSIUM do PC. Em Ajustes → PCs, toque em "Adicionar PC" e leia o QR novo. Nada daqui é apagado.',
+    'O token deste aparelho não vale mais. Acontece quando o QR é gerado de novo no ELYSIUM do PC. Em Ajustes → PCs, toque em "Adicionar PC" e leia o QR novo. Nada daqui é apagado.',
   );
   return true;
 }

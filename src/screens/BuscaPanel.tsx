@@ -197,7 +197,7 @@ export default function BuscaPanel({
           autoCorrect={false}
           returnKeyType="go"
           onSubmitEditing={() => { const primeiro = visiveis[0]; if (primeiro) executar(primeiro); }}
-          style={{ flex: 1, color: palette.text, fontSize: tokens.fontSize.base, paddingVertical: 0 }}
+          style={{ flex: 1, color: palette.text, fontSize: tokens.fontSize.base, paddingVertical: 12 }}
         />
         {carregando && <ActivityIndicator size="small" color={palette.primary} />}
         {!!consulta && (
@@ -208,7 +208,7 @@ export default function BuscaPanel({
       </View>
 
       <View style={{ marginTop: tokens.spacing.sm }}>
-        {visiveis.length === 0 && (
+        {visiveis.length === 0 && !carregando && (
           <Text variant="caption" color={palette.textMuted} style={{ textAlign: 'center', paddingVertical: tokens.spacing.xl }}>
             Nada com esse nome. Continue escrevendo para perguntar à Ely.
           </Text>
@@ -242,7 +242,7 @@ export default function BuscaPanel({
 }
 
 const styles = StyleSheet.create({
-  campo: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
+  campo: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, paddingHorizontal: 12 },
   grupo: { paddingTop: 12, paddingBottom: 4, paddingHorizontal: 4 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 6 },
   iconeItem: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },

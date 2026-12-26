@@ -125,6 +125,7 @@ export default function AvisoAtualizacao({ pairing, modo }: { pairing: Pairing; 
         </View>
         {modo === 'inicio' && progresso === null && (
           <Pressable
+            accessibilityRole="button"
             hitSlop={10}
             onPress={async () => { await adiar(apk.versao); setEscondido(true); }}
             accessibilityLabel="Agora não"
@@ -148,7 +149,7 @@ export default function AvisoAtualizacao({ pairing, modo }: { pairing: Pairing; 
             <Text variant="caption" color={palette.textMuted} style={{ flex: 1 }}>
               Baixando do PC… {Math.round(progresso * 100)}% — depois o Android pede para confirmar.
             </Text>
-            <Pressable onPress={cancelarDownload} hitSlop={12} accessibilityLabel="Cancelar o download">
+            <Pressable accessibilityRole="button" onPress={cancelarDownload} hitSlop={12} accessibilityLabel="Cancelar o download">
               <Text variant="label" color={palette.textMuted}>Cancelar</Text>
             </Pressable>
           </View>
