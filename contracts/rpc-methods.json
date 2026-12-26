@@ -441,14 +441,6 @@
       "destructive": false
     },
     {
-      "method": "hermes.set",
-      "destructive": false
-    },
-    {
-      "method": "hermes.status",
-      "destructive": false
-    },
-    {
       "method": "hoje.guardarDia",
       "destructive": false
     },
@@ -1166,10 +1158,6 @@
     },
     {
       "method": "tarefas.fundo.parar",
-      "destructive": false
-    },
-    {
-      "method": "tarefas.fundo.responder",
       "destructive": false
     },
     {

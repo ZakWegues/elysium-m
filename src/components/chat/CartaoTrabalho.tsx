@@ -11,15 +11,14 @@ import { useTheme } from '../../theme';
 import { Badge, Button, Card, IconButton, Text } from '../ui';
 
 /**
- * 21/12 — um trabalho do PC no chat: a etapa de agora com "Parar"; a pergunta com Sim/Não quando
- * algo não tem volta; no fim, o resumo e os arquivos, que vêm para a Caixa com um toque.
+ * 21/12 — um trabalho do PC no chat: a etapa de agora com "Parar" e, no fim, o resumo e os arquivos, que vêm para a Caixa com um toque.
  */
 export function CartaoTrabalho({ trabalho: t, pairing }: { trabalho: TrabalhoPc; pairing: Pairing }) {
   const { palette, tokens } = useTheme();
   const [ocupado, setOcupado] = useState<string | null>(null);
   const viva = t.estado === 'fila' || t.estado === 'fazendo';
-  const selo = t.pergunta ? 'Precisa de você' : { fila: 'Na fila do PC', fazendo: 'Trabalhando no PC', pronta: 'Pronto', falhou: 'Não deu', parada: 'Parado' }[t.estado];
-  const tom = t.pergunta ? 'aviso' : ({ fila: 'neutro', fazendo: 'destaque', pronta: 'sucesso', falhou: 'erro', parada: 'neutro' } as const)[t.estado];
+  const selo = { fila: 'Na fila do PC', fazendo: 'Trabalhando no PC', pronta: 'Pronto', falhou: 'Não deu', parada: 'Parado' }[t.estado];
+  const tom = ({ fila: 'neutro', fazendo: 'destaque', pronta: 'sucesso', falhou: 'erro', parada: 'neutro' } as const)[t.estado];
 
   async function fazer(chave: string, acao: () => Promise<void>) {
     if (ocupado) return;
@@ -28,7 +27,6 @@ export function CartaoTrabalho({ trabalho: t, pairing }: { trabalho: TrabalhoPc;
     try { await acao(); } catch (e) { avisar(erroDe('falar com o PC', String((e as Error)?.message ?? e))); }
     setOcupado(null);
   }
-  const responder = (sim: boolean) => fazer(sim ? 'sim' : 'nao', async () => { receberTrabalhos((await callRpc(pairing, 'tarefas.fundo.responder', { id: t.id, sim })).tarefas); });
 
   return (
     <Card style={{ gap: tokens.spacing.sm, padding: tokens.spacing.md }} accessibilityLiveRegion="polite">
@@ -38,15 +36,7 @@ export function CartaoTrabalho({ trabalho: t, pairing }: { trabalho: TrabalhoPc;
         {!viva && <IconButton icone="x" rotulo="Fechar" onPress={() => fecharTrabalho(t.id)} />}
       </View>
       <Text variant="label" numberOfLines={2}>{t.pedido}</Text>
-      {t.pergunta ? (
-        <>
-          <Text variant="body">{t.pergunta}</Text>
-          <View style={styles.linha}>
-            <Button size="p" title="Pode fazer" loading={ocupado === 'sim'} onPress={() => { void responder(true); }} />
-            <Button size="p" variant="secondary" title="Não" loading={ocupado === 'nao'} onPress={() => { void responder(false); }} />
-          </View>
-        </>
-      ) : viva ? (
+      {viva ? (
         <View style={styles.linha}>
           <Text variant="body" color={palette.textMuted} numberOfLines={2} style={{ flex: 1 }}>{t.etapa || 'Esperando a vez…'}</Text>
           <Button size="p" variant="secondary" title="Parar" loading={ocupado === 'parar'}

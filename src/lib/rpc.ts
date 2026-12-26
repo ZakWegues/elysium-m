@@ -62,8 +62,6 @@ export type RpcMethod =
   | 'timers.start'
   | 'timers.cancel'
   | 'perfil.set'
-  | 'hermes.status'
-  | 'hermes.set'
   | 'pc.ajustes'
   | 'pc.ajustes.set'
   | 'groq.modelos'
@@ -100,7 +98,6 @@ export type RpcMethod =
   | 'tarefas.interpretar'
   | 'tarefas.fundo'
   | 'tarefas.fundo.parar'
-  | 'tarefas.fundo.responder'
   | 'tarefas.fundo.arquivo'
   | 'hoje.ideia'
   | 'hoje.ocultar'
@@ -592,15 +589,6 @@ export type Lista = { id: string; nome: string; atualizadaEm: number; itens: { i
 export type TimerPc = { id: string; nome: string; criadoEm: number; fimEm: number; duracaoMs: number };
 
 /** Jeito de responder (bloco 134), guardado na config do PC. */
-/** Fase 21: o cérebro Hermes no PC (Ajustes → IA). */
-export type EstadoHermes = {
-  estado: 'desligado' | 'sem-hermes' | 'subindo' | 'pronto' | 'erro';
-  erro: string | null;
-  modelo: string | null;
-  perfil: string;
-  latenciaMs: number | null;
-  ligado: boolean;
-};
 export type Perfil = { estiloResposta: 'direto' | 'equilibrado' | 'detalhado'; instrucoesPessoais: string; /** Fase 16: como a Ely chama o dono ("chefe"). PC antigo não manda. */ tratamento?: string;
   /** 22/10: respostas rápidas e telas interativas. PC anterior à 2.15 não manda. */
   respostasRapidas?: boolean; respostasProntas?: string[]; respostasInterativas?: 'nunca' | 'pedir' | 'perguntar' | 'priorizar';
@@ -798,7 +786,6 @@ export type RpcResults = {
   'timers.start': { timer: TimerPc };
   'timers.cancel': { timer: TimerPc };
   'perfil.set': Perfil;
-  'hermes.status': EstadoHermes;
   /** 22/10: modelos da Groq (bancada das telas). */
   'groq.modelos': { modelos: string[] };
   /** 10/12: as chaves para a Ely do celular sem o PC (só depois do OK nos Ajustes do PC). */
@@ -815,7 +802,6 @@ export type RpcResults = {
   'aoVivo.testar': { ok: boolean; modelo?: string; msSetup?: number; msPrimeiroAudio?: number; transcricao?: string; erro?: string };
   /** 22/10: gera uma tela inteligente sob pedido (bancada; o chat usa o frame `ui` do stream). */
   'ui.gerar': { tela: { programa: string; tentativas: number; ms: number; provedor: string; modelo: string | null; declaracoes: number } | null; registro: unknown[] };
-  'hermes.set': EstadoHermes;
   /** 12/11: os Ajustes do PC (esquema + valores) e a gravação de um campo. */
   'pc.ajustes': { grupos: GrupoAjustesPc[] };
   'pc.ajustes.set': { grupos: GrupoAjustesPc[] };
@@ -837,10 +823,9 @@ export type RpcResults = {
   'tarefas.editar': { tarefa: Tarefa; tarefas: Tarefa[] };
   'tarefas.adiar': { tarefa: Tarefa; tarefas: Tarefa[]; mensagem: string };
   'tarefas.reagendarAtrasadas': { reagendadas: number; tarefas: Tarefa[] };
-  /** 21/12: os trabalhos do Hermes em segundo plano (lidos por `lerTrabalhos`). */
+  /** 21/12: os documentos feitos em segundo plano (lidos por `lerTrabalhos`). */
   'tarefas.fundo': { tarefas: unknown[] };
   'tarefas.fundo.parar': { ok: boolean; tarefas: unknown[] };
-  'tarefas.fundo.responder': { ok: boolean; tarefas: unknown[] };
   'tarefas.fundo.arquivo': { message?: string };
   'tarefas.interpretar': { texto: string; quando: string | null; semHora?: boolean; passou?: boolean; vespera?: boolean; rotulo?: string | null };
   'hoje.ideia': { ideia: string };

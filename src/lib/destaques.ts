@@ -31,7 +31,7 @@ export const DESTAQUES: readonly Destaque[] = [
   { id: 'controle', desenho: 'celular', cores: ['#17697F', '#0E3550'], titulo: 'O PC na palma da mão',
     texto: 'Veja a tela do computador no celular e use mouse, teclado, programas e energia, em casa ou na rua.', tela: { celular: 'pc', pc: 'ajustes/conexao' } },
   { id: 'trabalhos', desenho: 'maleta', cores: ['#8A4B1C', '#472411'], titulo: 'Ela adianta o trabalho',
-    texto: 'Documento, planilha, apresentação ou pesquisa longa em segundo plano. Ela avisa quando fica pronto.', fala: 'Faz um documento com o resumo da Revolução Francesa', precisa: 'Precisa do Hermes instalado no PC.' },
+    texto: 'Documento do Word, planilha do Excel ou apresentação, prontos enquanto você faz outra coisa.', fala: 'Faz um documento com o resumo da Revolução Francesa' },
   { id: 'aparelhos', desenho: 'aparelhos', cores: ['#1B7360', '#0E3D3F'], titulo: 'A mesma Ely nos dois',
     texto: 'Conversa, planos, estudo e treino começam num e continuam no outro. Com o PC desligado, o celular segue sozinho.', tela: { celular: 'conversas', pc: 'chat' } },
   { id: 'memoria', desenho: 'balao', cores: ['#A83873', '#571B4C'], titulo: 'Ela lembra de você',

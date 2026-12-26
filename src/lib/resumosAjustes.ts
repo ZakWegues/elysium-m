@@ -6,7 +6,7 @@ import type { GrupoAjustesPc } from './rpc';
  * linha. Puras.
  */
 
-/** O rótulo da opção escolhida num campo do PC ("cerebro" → "Hermes (com reserva)"). */
+/** O rótulo da opção escolhida num campo do PC ("vozProvedor" → "Gemini"). */
 export function rotuloDoCampo(grupos: GrupoAjustesPc[] | null, chave: string): string | null {
   for (const g of grupos ?? []) for (const c of g.campos) {
     if (c.chave !== chave) continue;
@@ -19,11 +19,9 @@ export function rotuloDoCampo(grupos: GrupoAjustesPc[] | null, chave: string): s
 
 const curto = (r: string) => r.replace(/\s*[(—–-].*$/, '').trim();
 
-/** "Hermes · sem censura" / "ELYSIUM". */
+/** Uma linha: o que está fora do comum, ou o que tem dentro. */
 export function resumoDoPc(grupos: GrupoAjustesPc[] | null): string {
-  const cerebro = rotuloDoCampo(grupos, 'cerebro');
-  if (!cerebro) return 'Cérebro, voz e sistema do PC';
-  return `${curto(cerebro)}${rotuloDoCampo(grupos, 'semCensura') === 'sim' ? ' · sem censura' : ''}`;
+  return rotuloDoCampo(grupos, 'semCensura') === 'sim' ? 'Modo sem censura ligado' : 'Cérebro, voz e sistema do PC';
 }
 
 /** "Gemini Kore · Equilibrado". */

@@ -4,7 +4,6 @@ import type { GrupoAjustesPc } from '../src/lib/rpc';
 
 const grupos: GrupoAjustesPc[] = [
   { grupo: 'Cérebro', campos: [
-    { chave: 'cerebro', rotulo: 'Cérebro', tipo: 'select', valor: 'hermes', opcoes: [['hermes', 'Hermes (com reserva)'], ['elysium', 'ELYSIUM — Groq e modelo local']] },
     { chave: 'semCensura', rotulo: 'Sem censura', tipo: 'bool', valor: true },
   ] },
   { grupo: 'Voz do PC', campos: [
@@ -15,7 +14,7 @@ const grupos: GrupoAjustesPc[] = [
 
 describe('resumos dos blocos dos Ajustes (09/12)', () => {
   it('cada bloco diz o que está valendo, curto', () => {
-    expect(resumoDoPc(grupos)).toBe('Hermes · sem censura');
+    expect(resumoDoPc(grupos)).toBe('Modo sem censura ligado');
     expect(resumoDoPc(null)).toBe('Cérebro, voz e sistema do PC');
     expect(resumoDaEly(grupos, 'equilibrado')).toBe('Gemini Kore · Equilibrado');
     expect(resumoDaEly(null, null)).toBe('Voz e jeito de responder');

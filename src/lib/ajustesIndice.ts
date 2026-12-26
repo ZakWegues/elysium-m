@@ -49,7 +49,6 @@ export const ITENS: { secao: SecaoAjustes; nome: string; palavras: string[] }[] 
   { secao: 'avisos', nome: 'Avisos do PC', palavras: ['push', 'lembretes', 'saude do pc', 'disco', 'recados'] },
   { secao: 'avisos', nome: 'Ely puxa conversa', palavras: ['iniciativa', 'quantas vezes', 'assuntos que nao quero', 'falar sozinha', 'gostei'] },
   { secao: 'avisos', nome: 'Hyper Island', palavras: ['ilha', 'dynamic island'] },
-  { secao: 'pc', nome: 'Cérebro Hermes', palavras: ['cerebro', 'hermes', 'modelo', 'ia'] },
   { secao: 'pc', nome: 'Ajustes do PC', palavras: ['voz do pc', 'iniciar com o windows', 'atualizacao do pc', 'ollama', 'groq', 'gemini'] },
   { secao: 'conexao', nome: 'PCs pareados', palavras: ['parear', 'pareamento', 'qr', 'outro pc', 'trocar de pc'] },
   { secao: 'conexao', nome: 'Ely sem o PC', palavras: ['so celular', 'offline', 'chaves'] },

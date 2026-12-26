@@ -22,7 +22,7 @@ import { buscarChavesDoPc, definirModoEly, esquecerChaves, ROTULO_MODO, temChave
 import { modoDaIlha } from '../lib/ilha';
 import { resumoDaEly, resumoDaMemoria, resumoDoPareamento, resumoDoPc, resumoDosAvisos } from '../lib/resumosAjustes';
 import type { GrupoAjustesPc, ModoDaLista } from '../lib/rpc';
-import { callRpc, EstadoHermes, Perfil, PushCategory, PushPrefs } from '../lib/rpc';
+import { callRpc, Perfil, PushCategory, PushPrefs } from '../lib/rpc';
 import { pushAvailability, registerForPush } from '../lib/pushNotifications';
 import { errMessage } from '../lib/errors';
 import { erroDe } from '../lib/textos';
@@ -156,7 +156,7 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
       {secao === 'lume' && <SecaoLume pairing={pairing} />}
       {secao === 'aparencia' && <SecaoAparencia pairing={pairing} />}
       {secao === 'avisos' && <SecaoAvisos pairing={pairing} />}
-      {secao === 'pc' && (<><CerebroHermes pairing={pairing} /><SecaoAjustesPc pairing={pairing} /></>)}
+      {secao === 'pc' && <SecaoAjustesPc pairing={pairing} />}
       {secao === 'conexao' && <SecaoConexao pairing={pairing} onTrocarPc={onTrocarPc} onAdicionarPc={onAdicionarPc} />}
       {secao === 'sobre' && <SecaoSobre pairing={pairing} toast={toast} />}
       {secao === 'perigo' && <SecaoPerigo onUnpair={onUnpair} toast={toast} />}
@@ -272,28 +272,6 @@ function SecaoEly({ pairing, toast }: { pairing: Pairing; toast: EstadoDesfazer 
       <SectionHeader titulo="Modos" />
       <SecaoModos pairing={pairing} toast={toast} />
     </View>
-  );
-}
-
-/** O cérebro do PC: com o Hermes ligado ele pensa e age por trás da Ely; fora do ar, responde a reserva. */
-function CerebroHermes({ pairing }: { pairing: Pairing }) {
-  const [h, setH] = useState<EstadoHermes | null>(null);
-  const [mexendo, setMexendo] = useState(false);
-  useEffect(() => { callRpc(pairing, 'hermes.status').then(setH).catch(() => setH(null)); }, [pairing]);
-  if (!h) return null;
-  const rotulo = { pronto: 'No ar', subindo: 'Subindo…', 'sem-hermes': 'Não instalado no PC', erro: 'Fora do ar, a reserva responde', desligado: 'Desligado' }[h.estado];
-  async function alternar(ligar: boolean) {
-    if (mexendo) return;
-    setMexendo(true);
-    try { setH(await callRpc(pairing, 'hermes.set', { cerebro: ligar ? 'hermes' : 'elysium' })); void haptica.leve(); }
-    catch (e) { Alert.alert('Cérebro', erroDe('trocar o cérebro', errMessage(e))); }
-    finally { setMexendo(false); }
-  }
-  return (
-    <ListGroup>
-      <ListRow icone="cpu" area="pc" titulo="Cérebro Hermes" detalhe={`${h.ligado ? rotulo : 'Desligado: Groq e modelo local'}${h.ligado && h.modelo ? ` · ${h.modelo.split('/').pop()}` : ''}`}
-        acessorio="switch" ligado={h.ligado} onToggle={alternar} />
-    </ListGroup>
   );
 }
 
