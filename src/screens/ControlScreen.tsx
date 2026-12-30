@@ -35,6 +35,7 @@ import SpotifyPlayer from './SpotifyPlayer';
 import { FolhaMusica } from '../components/musica/FolhaMusica';
 import { CartaoDaMusica } from '../components/mesa/CartaoDaMusica';
 import { BlocoDoPc, MedidaDoPc } from '../components/pc/BlocosDoPc';
+import { BlocoDoMare } from '../components/pc/BlocoDoMare';
 import { TeclaColorida } from '../components/TeclaColorida';
 import { useMesaAoVivo } from '../lib/mesa';
 import { CORES_TECLA, teclaDe, type CorTecla } from '../lib/teclas';
@@ -186,6 +187,7 @@ export default function ControlScreen({
           <MedidaDoPc nome="RAM" valor={medida(vivo.telemetria?.ram_pct, dados.ram)} />
         </BlocoDoPc>
         <BlocoDoPc icone="gamepad" cor={basico ? 'grafite' : 'rosa'} titulo="Jogos" onPress={() => irPara('jogos')} />
+        <BlocoDoMare pairing={pairing} aVista={aVista} pedido={pedidoPainel?.id === 'mare' ? pedidoPainel.n : 0} aoErro={handleError} />
         <View style={styles.par}>
           <BlocoDoPc icone="hard-drive" cor="azul" titulo={numeros.disco ? 'livres no C:' : 'Armazenamento'} valor={numeros.disco} emPe onPress={() => setPainel('armazenamento')} />
           <BlocoDoPc icone="power" cor="petroleo" titulo="Energia" valor={numeros.ligado} emPe onPress={() => setPainel('energia')} />

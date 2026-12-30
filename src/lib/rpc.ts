@@ -314,6 +314,9 @@ export type RpcMethod =
   // 25/12: Jogos.
   | 'jogos.abrir'
   | 'jogos.abrirPasta'
+  | 'mare.estado'
+  | 'mare.abrir'
+  | 'mare.fechar'
   | 'jogos.buscar'
   | 'jogos.capa'
   | 'jogos.confirmarAchado'
@@ -1018,6 +1021,9 @@ export type RpcResults = {
   'jogos.capa': CapaDoJogo | null;
   'jogos.abrir': { nome: string };
   'jogos.abrirPasta': { nome: string };
+  'mare.estado': EstadoDoMare;
+  'mare.abrir': EstadoDoMare;
+  'mare.fechar': EstadoDoMare;
   'jogos.ofertas': OfertasDeJogos;
   'jogos.buscar': { jogos: JogoAchado[] };
   'jogos.desejar': { desejos: Desejo[] };
@@ -1161,6 +1167,8 @@ export type PlacarDoLume = { partidas: number; vitorias: number; derrotas: numbe
 /** Os botões e o texto da tela do PC (26/12). */
 export interface BotaoDoPc { nome: string; tipo: 'botao' | 'campo' | 'texto'; x: number; y: number }
 export interface TelaDoPc { titulo: string; botoes: BotaoDoPc[]; texto: string; ocupado?: boolean; bloqueada?: boolean; administrador?: boolean }
+/** 30/12: o Maré instalado no PC. `url` é o endereço dele para o celular. */
+export type EstadoDoMare = { instalado: boolean; aberto: boolean; url: string | null };
 export type EstadoDoLume = { vigias?: { id: string; condicao: string; em: number }[]; trabalhando: boolean; pedido: string; agora: string; passos: { texto: string; em: number; voz?: true }[]; pergunta: string; confirma: string; fim: { fim: 'feito' | 'parado' | 'erro'; texto: string } | null };
 export type EventoAgenda = { id: string; titulo: string; inicio: number; fim: number; diaInteiro: boolean; local?: string };
 /** Um trecho achado na busca das conversas do PC. */

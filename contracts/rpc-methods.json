@@ -693,6 +693,18 @@
       "destructive": false
     },
     {
+      "method": "mare.abrir",
+      "destructive": false
+    },
+    {
+      "method": "mare.estado",
+      "destructive": false
+    },
+    {
+      "method": "mare.fechar",
+      "destructive": true
+    },
+    {
       "method": "media.control",
       "destructive": false
     },
