@@ -129,7 +129,7 @@ export type Ouvintes = {
   /** 22/12: o que ela está fazendo no PC agora (o nome da ferramenta) ou null. */
   fazendo?: (nome: string | null) => void;
 };
-export type ControleAoVivo = { parar: () => void; mudo: (m: boolean) => void; pausar: (p: boolean) => void; /** Um texto dele ou um aviso do programa. */ mandar: (texto: string) => void };
+export type ControleAoVivo = { parar: () => void; mudo: (m: boolean) => void; pausar: (p: boolean) => void; /** Um texto dele ou um aviso do programa. */ mandar: (texto: string) => void; /** Uma imagem da tela (JPEG em base64). */ imagem: (jpg: string) => void };
 /** A conversa com o Lume, em vez da Ely. */
 export type ComOLume = {
   /** Ele também mexe nos apps deste celular. */
@@ -186,6 +186,7 @@ export async function iniciarAoVivo(pairing: Pairing, ouvintes: Ouvintes, voz = 
   return {
     parar: () => { subs.forEach((s) => s.remove()); if (encerrarAntiga === encerrar) { encerrarAntiga = null; n.parar(); } },
     mandar: (texto) => { n.mandar(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: texto }] }], turnComplete: true } })); },
+    imagem: (jpg) => { n.mandar(JSON.stringify({ realtimeInput: { video: { data: jpg, mimeType: 'image/jpeg' } } })); },
     mudo: (m) => n.mudo(m),
     pausar: (p) => n.pausar(p),
   };

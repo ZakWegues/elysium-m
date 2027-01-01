@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { modoDaIlha } from './ilha';
 import { iniciarAoVivo, type ControleAoVivo, type EstadoAoVivo } from './liveGemini';
 import { abrirLume, lerEstadoDoLume } from './lume';
-import { espelharAoVivo, lerAcesso, ouvirABolota, pedirNoCelular, tomarPedidoDaBolota } from './lumeFlutuante';
+import { espelharAoVivo, lerAcesso, olharAqui, ouvirABolota, pedirNoCelular, tomarPedidoDaBolota } from './lumeFlutuante';
 import { criarAvisador, pedidoInteiro } from './lumeRegras';
 import { liberarMicrofone, ocuparMicrofone } from './microfone';
 import type { Pairing } from './pairing';
@@ -15,8 +15,9 @@ import { callRpc } from './rpc';
  * pergunta, licença, fim) chega por `aoVivo.avisos` e a voz conta. Nada disso entra no Chat.
  * Continua com o app no fundo: por isso nenhuma espera aqui usa relógio (o Android para os do JS).
  */
-export type VivoDoLume = { estado: '' | 'ligando' | EstadoAoVivo; falas: { de: 'eu' | 'lume'; texto: string }[]; erro: string };
-const DESLIGADO: VivoDoLume = { estado: '', falas: [], erro: '' };
+export type VivoDoLume = { estado: '' | 'ligando' | EstadoAoVivo; falas: { de: 'eu' | 'lume'; texto: string }[]; erro: string; /** A tela que ele está vendo. */ olho: Olho };
+export type Olho = '' | 'pc' | 'celular';
+const DESLIGADO: VivoDoLume = { estado: '', falas: [], erro: '', olho: '' };
 
 let vivo = DESLIGADO, controle: ControleAoVivo | null = null, vez = 0;
 const ouvintes = new Set<() => void>();
@@ -25,10 +26,45 @@ export const useLumeAoVivo = (): VivoDoLume => useSyncExternalStore((f) => { ouv
 export const lumeAoVivoLigado = (): boolean => !!vivo.estado;
 
 function acabar(erro = ''): void {
-  vez++; controle = null;
+  vez++; controle = null; fecharOlho();
   liberarMicrofone('lume-vivo');
   mudar({ estado: '', erro });
   espelharAoVivo('', 'lume', erro);
+}
+let vezDoOlho = 0, parDoOlho: Pairing | null = null;
+function fecharOlho(): void {
+  const era = vivo.olho; vezDoOlho++;
+  if (!era) return;
+  mudar({ olho: '' });
+  if (era === 'celular') void olharAqui(true).catch(() => {});
+  else if (parDoOlho) void callRpc(parDoOlho, 'lume.olhar', { fechar: true }, { timeoutMs: 8000 }).catch(() => {});
+}
+/**
+ * O olho (01/01): ele escolhe qual tela o Lume vê durante a conversa, ou nenhuma. Nunca abre sozinho, e fecha
+ * com a conversa. Só vai imagem quando algo muda; quem espera é o outro lado, não um relógio daqui.
+ */
+export async function mostrarAoLume(pairing: Pairing, olho: Olho): Promise<void> {
+  const era = vivo.olho;
+  if (!controle || olho === era) return;
+  fecharOlho(); parDoOlho = pairing;
+  if (!olho) { controle.mandar('[ele fechou o olho: você não vê mais a tela] Diga só que parou de olhar.'); return; }
+  const minha = vezDoOlho, meu = () => minha === vezDoOlho;
+  mudar({ olho });
+  const bloqueados = olho === 'celular' ? (await callRpc(pairing, 'lume.ajustes', {}, { confirmed: true, timeoutMs: 8000 }).catch(() => null))?.lumeBloqueados ?? null : [];
+  // Sem a lista do que ele não pode ver, não olha.
+  if (!bloqueados) { if (meu()) { mudar({ olho: '' }); controle?.mandar('[não consegui abrir o olho: o PC não respondeu] Conte isso em uma frase.'); } return; }
+  for (let primeira = true, falhas = 0; meu() && falhas < 5;) {
+    try {
+      const v = olho === 'celular' ? await olharAqui(false, bloqueados) : await callRpc(pairing, 'lume.olhar', {}, { timeoutMs: 20_000 }).then((r) => r.olhada?.jpg ?? '');
+      if (!meu()) return;
+      falhas = 0;
+      if (v === 'fechou') break;
+      if (!v || v === 'bloqueada') continue;
+      controle?.imagem(v);
+      if (primeira) { primeira = false; controle?.mandar(`[ele abriu o olho: daqui em diante você vê a tela do ${olho === 'pc' ? 'PC' : 'celular'} dele ao vivo] Diga em poucas palavras que está vendo.`); }
+    } catch { falhas++; }
+  }
+  if (meu()) { fecharOlho(); controle?.mandar('[o olho fechou: você não vê mais a tela] Diga só que parou de olhar.'); }
 }
 export function desligarLumeAoVivo(): void { const c = controle; if (!vivo.estado) return; acabar(); c?.parar(); }
 /** O que ele escreve com a conversa ligada entra nela. */
@@ -41,7 +77,7 @@ export function escreverNoAoVivo(texto: string): void {
 export async function ligarLumeAoVivo(pairing: Pairing): Promise<void> {
   if (vivo.estado) return;
   const minha = ++vez, meu = () => minha === vez;
-  mudar({ estado: 'ligando', falas: [], erro: '' });
+  mudar({ estado: 'ligando', falas: [], erro: '', olho: '' });
   espelharAoVivo('ligando');
   ocuparMicrofone('lume-vivo');
   const avisador = criarAvisador((t) => controle?.mandar(t));

@@ -617,6 +617,10 @@
       "destructive": false
     },
     {
+      "method": "lume.olhar",
+      "destructive": false
+    },
+    {
       "method": "lume.ouvir",
       "destructive": true
     },

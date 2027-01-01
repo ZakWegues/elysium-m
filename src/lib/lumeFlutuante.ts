@@ -23,6 +23,10 @@ type Nativo = {
   onde?(): boolean;
   mudarOnde?(celular: boolean): void;
   noCelular?(pedido: string): Promise<string>;
+  // A partir do 3.0.2: o olho da conversa ao vivo e as chaves na hora.
+  olhar?(fechar: boolean, bloqueados: string[]): Promise<string>;
+  shizuku?(): string;
+  pedirShizuku?(): void;
   // A partir do APK 2.38.0: a bolota do canto pede e o app faz; abrir app pelo nome do ícone.
   tomarPedido?(): string;
   aoVivo?(estado: string, quem: string, texto: string): void;
@@ -43,6 +47,12 @@ export const abrirInfoDoApp = (): void => { try { nativo?.abrirInfoDoApp?.(); } 
 export const mudarOnde = (celular: boolean): void => { try { nativo?.mudarOnde?.(celular); } catch { /* sem a parte nativa */ } };
 /** Começa uma tarefa nos apps daqui: "ok", "conversa" (não é coisa de tela) ou o que deu errado. */
 export const pedirNoCelular = (pedido: string): Promise<string> => nativo?.noCelular?.(pedido) ?? Promise.resolve('Este app precisa ser atualizado para mexer nos apps do celular.');
+
+/** A tela deste celular para a conversa ao vivo. "" = nada novo, "bloqueada", "fechou" ou a imagem. */
+export const olharAqui = (fechar: boolean, bloqueados: string[] = []): Promise<string> => nativo?.olhar?.(fechar, bloqueados) ?? Promise.resolve('fechou');
+/** O Shizuku vira as chaves do Android na hora: "sem", "parado", "pedir", "pronto"; "" = este APK não sabe. */
+export const lerShizuku = (): string => { try { return nativo?.shizuku?.() ?? ''; } catch { return ''; } };
+export const pedirShizuku = (): void => { try { nativo?.pedirShizuku?.(); } catch { /* sem ele */ } };
 
 /** O pedido que abriu o app pela bolota ("aovivo", "tela") ou "". Lido uma vez só. */
 export const tomarPedidoDaBolota = (): string => { try { return nativo?.tomarPedido?.() ?? ''; } catch { return ''; } };

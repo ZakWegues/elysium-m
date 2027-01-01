@@ -6,7 +6,7 @@ import { irPara } from '../../lib/irPara';
 import { abrirLume, lerEstadoDoLume, useAjusteDoLume, usePedidoDeAbrir } from '../../lib/lume';
 import type { Pairing } from '../../lib/pairing';
 import { Text } from '../ui';
-import { BotaoAoVivo, Controles, Redondo } from './Controles';
+import { BotaoAoVivo, Controles, OlhoDoLume, Redondo } from './Controles';
 import { Funcoes } from './Funcoes';
 import { Ceu, Selo, usePeleDoLume } from './pecas';
 import { TelaDoLume } from './TelaDoLume';
@@ -95,6 +95,7 @@ export function LumeDoApp({ pairing, visivel }: { pairing: Pairing; visivel: boo
         {livre && !teclado ? (
           <Funcoes pairing={pairing} pele={pele} pedir={(t) => { void c.mandar(t); }} onVerPc={() => setModo('tela')} onMostrar={() => setEscrito({ texto: 'Mostra como ', n: Date.now() })} onEscrever={(texto) => setEscrito({ texto, n: Date.now() })} vigias={c.estado?.vigias} onJogos={() => { fechar(); irPara('jogos/lume'); }} />
         ) : null}
+        <OlhoDoLume c={c} pele={pele} />
         <Controles key={escrito?.n ?? 0} c={c} pele={pele} focar={!!escrito} inicio={escrito?.texto} />
       </Animated.View>
     </>

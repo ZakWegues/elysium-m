@@ -48,6 +48,26 @@ export function BotaoAoVivo({ c, pele, tamanho }: { c: ConversaDoLume; pele: Pel
   return <Redondo icone="radio" rotulo={c.aoVivo ? 'Desligar a conversa ao vivo' : 'Conversar ao vivo'} pele={pele} cheio={c.aoVivo} tamanho={tamanho} onPress={c.alternarAoVivo} />;
 }
 
+/** Qual tela ele vê durante a conversa. Só existe com ela aberta, e começa sempre em "Nada". */
+export function OlhoDoLume({ c, pele }: { c: ConversaDoLume; pele: PeleDoLume }) {
+  const [acesso] = useState(lerAcesso);
+  if (!c.aoVivo || (!c.podeOlhar && !c.olho)) return null;
+  const lados = ([['', 'Nada'], ['pc', 'PC'], ['celular', 'Celular']] as const).filter(([v]) => v !== 'celular' || acesso.ligado);
+  return (
+    <View style={styles.linha}>
+      <Text color={pele.texto} style={{ fontWeight: '600' }}>Ele vê</Text>
+      <View style={[styles.troca, { backgroundColor: pele.campo }]} accessibilityRole="radiogroup" accessibilityLabel="Qual tela o Lume vê">
+        {lados.map(([v, nome]) => (
+          <Pressable key={nome} onPress={() => c.mostrar(v)} accessibilityRole="radio" accessibilityState={{ selected: c.olho === v }}
+            style={[styles.lado, c.olho === v && { backgroundColor: v ? '#1F8F55' : pele.destaque }]}>
+            <Text color={c.olho === v ? (v ? '#FFFFFF' : pele.sobreDestaque) : pele.texto} style={{ fontWeight: '700' }}>{nome}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export function Redondo({ icone, rotulo, pele, cheio, parar, ocupado, tamanho = 50, onPress }: { icone: NomeDeIcone; rotulo: string; pele: PeleDoLume; cheio?: boolean; parar?: boolean; ocupado?: boolean; tamanho?: number; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} disabled={ocupado} accessibilityRole="button" accessibilityLabel={rotulo} hitSlop={tamanho < 44 ? 6 : 0}
@@ -60,5 +80,7 @@ export function Redondo({ icone, rotulo, pele, cheio, parar, ocupado, tamanho = 
 const styles = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   campo: { flex: 1, height: 50, borderRadius: 25, paddingHorizontal: 18, fontSize: 16 },
+  troca: { flex: 1, flexDirection: 'row', borderRadius: 25, padding: 3 },
+  lado: { flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   botao: { flex: 1, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
 });

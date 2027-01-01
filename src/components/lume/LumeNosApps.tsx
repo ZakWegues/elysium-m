@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { haptica } from '../../lib/haptica';
-import { abrirInfoDoApp, lerAcesso, mudarOnde, pedirAcesso, TEM_LUME_FORA, type AcessoDoLume } from '../../lib/lumeFlutuante';
+import { abrirAppPeloNome, abrirInfoDoApp, lerAcesso, lerShizuku, mudarOnde, pedirAcesso, pedirShizuku, TEM_LUME_FORA, type AcessoDoLume } from '../../lib/lumeFlutuante';
 import type { PeleDoLume } from '../../lib/lumeRegras';
 import { Text } from '../ui';
 
@@ -32,6 +32,7 @@ export function LumeNosApps({ pele }: { pele: PeleDoLume }) {
             ))}
           </View>
           <Text variant="caption" color={pele.fraco}>Dizer "no PC" ou "no celular" no pedido vale mais que a chave. O PC precisa estar ligado, porque é ele que pensa.</Text>
+          <Shizuku pele={pele} />
         </>
       ) : (
         <>
@@ -50,6 +51,35 @@ export function LumeNosApps({ pele }: { pele: PeleDoLume }) {
           </Pressable>
         </>
       )}
+    </View>
+  );
+}
+
+/**
+ * O Shizuku (01/01): com ele, Wi-Fi, brilho, modo escuro e outras chaves viram na hora, sem abrir Configurações.
+ * Opcional. Quem instala e liga é o dono; sem ele, o Lume toca na tela como sempre.
+ */
+function Shizuku({ pele }: { pele: PeleDoLume }) {
+  const [s, setS] = useState(lerShizuku);
+  useEffect(() => {
+    const ler = () => setS(lerShizuku()), a = AppState.addEventListener('change', (v) => { if (v === 'active') { ler(); setTimeout(ler, 800); } });
+    return () => a.remove();
+  }, []);
+  if (!s) return null;
+  const passo = ({
+    sem: ['Com o app gratuito Shizuku, ele liga e desliga Wi-Fi, Bluetooth, brilho e modo escuro na hora.', 'Ver o Shizuku', () => { void Linking.openURL('https://shizuku.rikka.app/download/'); }],
+    parado: ['O Shizuku está instalado e parado. Abra ele e toque em Iniciar. Depois de reiniciar o celular, é preciso iniciar de novo.', 'Abrir o Shizuku', () => { void abrirAppPeloNome('Shizuku', ['moe.shizuku.privileged.api']); }],
+    pedir: ['Falta só você permitir.', 'Permitir', () => { pedirShizuku(); setTimeout(() => setS(lerShizuku()), 4000); }],
+  } as Record<string, [string, string, () => void]>)[s];
+  return (
+    <View style={{ gap: 12 }}>
+      <Text color={pele.texto} style={styles.titulo}>Chaves na hora</Text>
+      <Text color={pele.fraco}>{passo ? passo[0] : 'Ligado. Diga "liga o Wi-Fi" ou "brilho em 40%".'}</Text>
+      {passo ? (
+        <Pressable onPress={passo[2]} accessibilityRole="button" style={({ pressed }) => [styles.botao, { backgroundColor: pele.campo, opacity: pressed ? 0.85 : 1 }]}>
+          <Text color={pele.texto} style={{ fontWeight: '700' }}>{passo[1]}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

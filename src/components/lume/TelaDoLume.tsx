@@ -10,7 +10,7 @@ import { Text } from '../ui';
 import { AjustesDoLume } from './AjustesDoLume';
 import { BotoesDoPc } from './BotoesDoPc';
 import { LumeNosApps } from './LumeNosApps';
-import { BotaoAoVivo, Controles, Redondo } from './Controles';
+import { BotaoAoVivo, Controles, OlhoDoLume, Redondo } from './Controles';
 import { Ceu, Selo } from './pecas';
 import type { ConversaDoLume } from './useConversaDoLume';
 
@@ -74,6 +74,7 @@ function Dentro({ pairing, c, pele, onRecolher, onFechar }: Props) {
           {c.linha ? (
             <View style={styles.passo}><Selo tamanho={26} pele={pele} ativo /><Text color={pele.texto} style={{ flex: 1, fontWeight: '600' }} numberOfLines={2}>{c.linha}</Text></View>
           ) : null}
+          <OlhoDoLume c={c} pele={pele} />
           <Controles c={c} pele={pele} />
         </KeyboardAvoidingView>
       )}

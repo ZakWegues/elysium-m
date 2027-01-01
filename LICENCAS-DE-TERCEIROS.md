@@ -89,3 +89,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+## Shizuku-API (MIT)
+
+`dev.rikka.shizuku:api` e `dev.rikka.shizuku:provider` 13.1.5, de https://github.com/RikkaApps/Shizuku-API. Copyright (c) 2021 RikkaW. Mesmo texto da licença MIT acima.

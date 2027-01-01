@@ -341,6 +341,7 @@ export type RpcMethod =
   | 'lume.celular'
   | 'lume.tela'
   | 'lume.tocar'
+  | 'lume.olhar'
   | 'lume.vigia'
   | 'chat.search'
   | 'comandos.save'
@@ -1037,6 +1038,8 @@ export type RpcResults = {
   /** Quem chama é a parte nativa (TarefaNoCelular.kt): as ordens do PC para os apps daqui. */
   'lume.celular': unknown;
   'lume.tela': TelaDoPc;
+  /** A tela do PC na conversa ao vivo; null = nada mudou. */
+  'lume.olhar': { olhada: { jpg?: string; bloqueada?: boolean } | null };
   'lume.tocar': { fim: 'feito' | 'parado' | 'erro'; texto: string };
   'lume.vigia': { ok: boolean };
   'lume.estado': EstadoDoLume;

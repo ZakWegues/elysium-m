@@ -61,7 +61,7 @@ class LumeAcesso : AccessibilityService() {
   override fun onServiceConnected() { atual = this }
   override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
   override fun onInterrupt() {}
-  override fun onUnbind(i: Intent?): Boolean { interromper("a permissão foi desligada", "parar", "permissao"); desmontar(); if (atual === this) atual = null; return super.onUnbind(i) }
+  override fun onUnbind(i: Intent?): Boolean { interromper("a permissão foi desligada", "parar", "permissao"); fecharOlho(); desmontar(); if (atual === this) atual = null; return super.onUnbind(i) }
 
   fun interromper(porQue: String, parado: String, motivo: String) { if (TarefaNoCelular.rodando) interrompido = Falha(porQue, parado, motivo) }
 
@@ -160,14 +160,15 @@ class LumeAcesso : AccessibilityService() {
   private fun tituloDe(r: AccessibilityNodeInfo): String = runCatching { r.window?.title?.toString() }.getOrNull().orEmpty()
   private fun ehBloqueado(r: AccessibilityNodeInfo): Boolean {
     val p = r.packageName?.toString().orEmpty()
-    return Bloqueio.vale(p, "${Apps.nome(this, p)} | ${tituloDe(r)} | ${enderecoDoNavegador(r, p).orEmpty()}", bloqueados)
+    return Bloqueio.vale(p, "${Apps.nome(this, p)} | ${tituloDe(r)} | ${enderecoDoNavegador(r, p).orEmpty()}", bloqueados + bloqueadosDoOlho)
   }
 
   private fun janela(): JSONObject {
     val r = raiz() ?: return JSONObject().put("titulo", "").put("processo", "").put("elementos", JSONArray())
     val p = r.packageName?.toString().orEmpty(); val nome = Apps.nome(this, p)
     if (ehBloqueado(r)) return JSONObject().put("titulo", "").put("processo", nome).put("elementos", JSONArray()).put("bloqueada", true)
-    return JSONObject().put("titulo", tituloDe(r).ifEmpty { nome }).put("processo", nome).put("elementos", Olhos.json(Olhos.ler(r, tela())))
+    val t = tela()
+    return JSONObject().put("titulo", tituloDe(r).ifEmpty { nome }).put("processo", nome).put("elementos", Olhos.json(Olhos.ler(r, t))).put("tela", JSONObject().put("w", t.width()).put("h", t.height()))
   }
 
   private fun ponto(x: Int, y: Int): JSONObject {
@@ -211,7 +212,7 @@ class LumeAcesso : AccessibilityService() {
 
   // ── a foto ───────────────────────────────────────────────────────────────
 
-  private fun foto(d: JSONObject): JSONObject {
+  @Synchronized private fun foto(d: JSONObject): JSONObject {
     val t = tela()
     // O cursor não sai na foto; a pílula é pintada por cima.
     naTela { camada?.cursor?.esconder(true) }; Thread.sleep(45)
@@ -230,7 +231,7 @@ class LumeAcesso : AccessibilityService() {
     val mini = Bitmap.createScaledBitmap(menor, 36, 64, true); val px = IntArray(36 * 64); mini.getPixels(px, 0, 36, 0, 0, 36, 64)
     val cinza = ByteArray(px.size) { if (it < 36 * 3) 0 else Color.green(px[it]).toByte() }
     if (mini !== menor) mini.recycle(); menor.recycle()
-    return JSONObject().put("jpg", Base64.encodeToString(jpg, Base64.NO_WRAP)).put("mini", Base64.encodeToString(cinza, Base64.NO_WRAP)).put("w", w).put("h", h)
+    return JSONObject().put("jpg", Base64.encodeToString(jpg, Base64.NO_WRAP)).put("mini", Base64.encodeToString(cinza, Base64.NO_WRAP)).put("w", w).put("h", h).put("vazia", cheia == null)
   }
   /** Null quando o Android não deixa (versão antiga, app protegido): o motor segue só com a lista. */
   private fun capturar(): Bitmap? {
@@ -253,6 +254,67 @@ class LumeAcesso : AccessibilityService() {
       if (erro != ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) return null
     }
     return null
+  }
+
+  // ── o olho da conversa ao vivo (01/01) ───────────────────────────────────
+
+  private var bloqueadosDoOlho: List<String> = emptyList()
+  @Volatile private var olhoAberto = false
+  @Volatile private var vezDoOlho = 0
+  private var vistoEm = 0L; private var visto = ByteArray(0)
+  private var aviso: android.view.View? = null
+
+  /**
+   * A próxima imagem para a conversa: espera a tela mudar, no máximo uma por segundo. "" = nada novo em 8 s;
+   * "bloqueada" = app que ele não vê; "fechou" = ele tocou no aviso, a tela apagou ou a permissão saiu.
+   */
+  internal fun olhar(fechar: Boolean, dele: List<String>): String {
+    val minha = ++vezDoOlho // a pergunta mais nova vale; a que ficou esperando sai
+    if (fechar) { fecharOlho(); vistoEm = 0; return "fechou" }
+    bloqueadosDoOlho = dele
+    // Ele fechou pelo aviso entre uma pergunta e outra: a próxima conta isso em vez de abrir de novo.
+    if (!olhoAberto) { if (vistoEm != 0L) { vistoEm = 0; return "fechou" }; olhoAberto = true; visto = ByteArray(0); naTela { porAviso() } }
+    val ate = SystemClock.uptimeMillis() + 8000
+    while (true) {
+      // No meio de uma tarefa as mãos também fotografam: o olho vai mais devagar.
+      val falta = vistoEm + (if (TarefaNoCelular.rodando) 2500 else 1000) - SystemClock.uptimeMillis()
+      if (falta > 0) Thread.sleep(falta)
+      if (getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) fecharOlho()
+      if (minha != vezDoOlho) return "fechou"
+      if (!olhoAberto) { vistoEm = 0; return "fechou" }
+      vistoEm = SystemClock.uptimeMillis()
+      val apps = aVista()
+      if (apps.isEmpty() || apps.any { ehBloqueado(it) }) { visto = ByteArray(0); return "bloqueada" }
+      val senhas = JSONArray(); apps.forEach { r -> Olhos.ler(r, tela()).filter { e -> e.senha }.forEach { e -> senhas.put(e.json(0)) } }
+      val f = foto(JSONObject().put("largura", 720).put("cobrir", senhas))
+      val mini = Base64.decode(f.getString("mini"), Base64.NO_WRAP)
+      val mudou = mini.size != visto.size || mini.indices.count { kotlin.math.abs((mini[it].toInt() and 255) - (visto[it].toInt() and 255)) > 10 } >= 3
+      // O app pode ter trocado no meio da foto.
+      if (aVista().let { it.isEmpty() || it.any { r -> ehBloqueado(r) } }) { visto = ByteArray(0); return "bloqueada" }
+      if (mudou && !f.optBoolean("vazia")) { visto = mini; return f.getString("jpg") }
+      if (SystemClock.uptimeMillis() > ate) return ""
+    }
+  }
+  /** Todos os apps que aparecem na foto: com a tela dividida são dois. Vazio: não deu para saber, e aí não se olha. */
+  private fun aVista(): List<AccessibilityNodeInfo> {
+    val apps = runCatching { windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION } }.getOrDefault(emptyList())
+    val raizes = apps.mapNotNull { runCatching { it.root }.getOrNull() }
+    return if (raizes.size < apps.size) emptyList() else raizes.ifEmpty { listOfNotNull(daFrente()) }
+  }
+  private fun fecharOlho() { olhoAberto = false; principal.post { aviso?.let { v -> runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }; aviso = null } }
+  /** Aceso enquanto ele vê, por cima de qualquer app: um toque fecha. */
+  private fun porAviso() {
+    if (aviso != null) return
+    fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    val v = android.widget.TextView(this).apply {
+      text = "Lume vendo  ✕"; setTextColor(Color.WHITE); textSize = 13f; setPadding(dp(14), dp(8), dp(14), dp(8)); contentDescription = "O Lume está vendo a tela. Toque para parar"
+      background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(Color.parseColor("#1F8F55")) }
+      setOnClickListener { fecharOlho() }
+    }
+    val p = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, android.graphics.PixelFormat.TRANSLUCENT)
+    p.gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL; p.y = dp(6)
+    runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v, p); aviso = v }.onFailure { olhoAberto = false }
   }
 
   // ── as mãos ──────────────────────────────────────────────────────────────
@@ -348,6 +410,7 @@ class LumeAcesso : AccessibilityService() {
     val som = getSystemService(android.media.AudioManager::class.java); val midia = android.media.AudioManager.STREAM_MUSIC
     return when {
       acao == "voltar" -> performGlobalAction(GLOBAL_ACTION_BACK)
+      acao.startsWith("chave_") -> Shizu.virar(this, acao.removePrefix("chave_"))
       acao == "inicio" -> performGlobalAction(GLOBAL_ACTION_HOME)
       acao == "recentes" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
       acao == "notificacoes" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)

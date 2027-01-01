@@ -6,7 +6,7 @@ import { prepararGravador } from '../../lib/gravador';
 import { haptica } from '../../lib/haptica';
 import { lerEstadoDoLume, pararLume, pedirAoLume, recadoAoLume, responderAoLume, useEstadoDoLume } from '../../lib/lume';
 import { lerAcesso, pedirNoCelular } from '../../lib/lumeFlutuante';
-import { desligarLumeAoVivo, escreverNoAoVivo, ligarLumeAoVivo, lumeAoVivoLigado, useLumeAoVivo } from '../../lib/lumeAoVivo';
+import { desligarLumeAoVivo, escreverNoAoVivo, ligarLumeAoVivo, lumeAoVivoLigado, mostrarAoLume, useLumeAoVivo, type Olho } from '../../lib/lumeAoVivo';
 import { ehMarcaNoPc, ehNoCelular, limparResposta, linhaDoLume, paraFalar } from '../../lib/lumeRegras';
 import { liberarMicrofone, ocuparMicrofone } from '../../lib/microfone';
 import type { Pairing } from '../../lib/pairing';
@@ -136,13 +136,16 @@ export function useConversaDoLume(pairing: Pairing | null, aberto: boolean) {
     } catch { semPc(); } finally { setFase('parada'); }
   }
 
-  const doVivo = !vivo.estado ? '' : vivo.estado === 'ouvindo' ? 'Ao vivo, pode falar' : vivo.estado === 'falando' ? 'Falando' : vivo.estado === 'pausado' ? 'Pausado' : 'Ligando a conversa';
+  const doVivo = !vivo.estado ? '' : vivo.estado === 'ouvindo' ? (vivo.olho ? `Vendo a tela do ${vivo.olho === 'pc' ? 'PC' : 'celular'}` : 'Ao vivo, pode falar') : vivo.estado === 'falando' ? 'Falando' : vivo.estado === 'pausado' ? 'Pausado' : 'Ligando a conversa';
   // Desligou: o que foi dito fica à vista.
   useEffect(() => { if (!vivo.estado && (vivo.falas.length || vivo.erro)) setFalas((l) => [...l, ...vivo.falas, ...(vivo.erro ? [{ de: 'lume' as const, texto: vivo.erro }] : [])].slice(-30)); }, [vivo.estado]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     estado, trabalhando, falas: vivo.estado ? [...falas, ...vivo.falas] : falas, fase, mandar,
-    aoVivo: !!vivo.estado,
+    aoVivo: !!vivo.estado, olho: vivo.olho,
+    /** Só com a conversa já aberta. */
+    podeOlhar: vivo.estado === 'ouvindo' || vivo.estado === 'falando',
+    mostrar: (olho: Olho) => { void haptica.tique(); if (pairing) void mostrarAoLume(pairing, olho); },
     alternarAoVivo: () => { void haptica.medio(); if (vivo.estado) desligarLumeAoVivo(); else if (pairing) { largarMicrofone(); pararDeFalar(); void ligarLumeAoVivo(pairing); } },
     linha: linhaDoLume(estado) || doVivo || (fase === 'ouvindo' ? 'Ouvindo. Toque para mandar' : fase === 'pensando' ? 'Pensando' : ''),
     microfone: () => { if (fase === 'ouvindo') void terminarDeOuvir(); else if (fase === 'parada') void ouvir(); },

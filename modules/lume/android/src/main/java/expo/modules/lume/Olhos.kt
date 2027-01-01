@@ -37,7 +37,8 @@ internal object Olhos {
           val nome = nomeDe(no)
           // Um fundo tocável do tamanho da tela não é botão.
           val fundoDaTela = r.width() >= tela.width() * 0.95 && r.height() >= tela.height() * 0.7
-          if (!no.isEditable && (nome.isEmpty() || fundoDaTela)) { if (!fundoDaTela && no.childCount == 0) sai += item(no, "Button", "botão sem nome", r) }
+          // Ícone sem nome entra do mesmo jeito: o motor diz ao cérebro o que há escrito perto dele. Grande e mudo é moldura, não botão.
+          if (!no.isEditable && (nome.isEmpty() || fundoDaTela)) { if (!fundoDaTela && (no.childCount == 0 || r.width() < tela.width() * 0.35 && r.height() < tela.height() * 0.2)) { sai += item(no, "Button", "botão sem nome", r); aqui = true } }
           else { sai += item(no, tipoDe(no), nome, r); if (!no.isEditable) aqui = true }
         } else if (cabe && !dentroDeBotao) {
           val t = (no.text ?: no.contentDescription)?.toString()?.trim().orEmpty()

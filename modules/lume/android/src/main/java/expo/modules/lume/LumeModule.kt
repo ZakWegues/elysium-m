@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -80,6 +81,14 @@ class LumeModule : Module() {
     /** Android 13+: app instalado por fora só pode ser ligado depois de "Permitir configurações restritas", no menu desta tela. */
     Function("abrirInfoDoApp") {
       runCatching { contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${contexto.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    }
+    Function("shizuku") { Shizu.estado(contexto) }
+    Function("pedirShizuku") { Shizu.pedir() }
+    // 01/01: a tela deste celular na conversa ao vivo. Espera mudar; no máximo uma imagem por segundo.
+    // Em fio próprio: a espera não pode segurar as outras chamadas do app.
+    AsyncFunction("olhar") { fechar: Boolean, bloqueados: List<String>, resposta: Promise ->
+      val a = LumeAcesso.atual
+      if (a == null) resposta.resolve("fechou") else Thread { resposta.resolve(runCatching { a.olhar(fechar, bloqueados) }.getOrDefault("fechou")) }.start()
     }
     Function("onde") { Config.noCelular(contexto) }
     Function("mudarOnde") { celular: Boolean -> Config.noCelular(contexto, celular) }
