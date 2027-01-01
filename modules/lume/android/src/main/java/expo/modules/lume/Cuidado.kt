@@ -11,6 +11,11 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.PermissionInfo
+import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.audiofx.LoudnessEnhancer
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -81,11 +86,73 @@ internal object Cuidado {
     .groupBy({ it.groupValues[2] }, { it.groupValues[1].toFloatOrNull() ?: 0f }).mapValues { it.value.sum() }
 
   // ── arrumar: só o que dá para desfazer ───────────────────────────────────
-  private val FRASE = Regex("\\b(bateria|carga)\\b.*\\b(acab\\w*|gast\\w*|dura\\w*|descarreg\\w*|dren\\w*|rapido|ruim|econom\\w*|indo embora)\\b|\\b(acab\\w*|gast\\w*|comendo|sugando|econom\\w*|poup\\w*) .{0,24}\\b(bateria|carga)\\b|\\b(celular|telefone|aparelho|tele)\\b.*\\b(esquent\\w*|quente|ferv\\w*|pegando fogo|superaquec\\w*|travand\\w*|lento|lerdo)\\b|\\b(esquent\\w*|esfri\\w*) .{0,16}\\b(celular|telefone|aparelho)\\b")
+  private val FRASE = Regex("\\b(bateria|carga)\\b.*\\b(acab\\w*|gast\\w*|dura\\w*|descarreg\\w*|dren\\w*|rapido|ruim|econom\\w*|indo embora)\\b|\\b(acab\\w*|gast\\w*|comendo|sugando|econom\\w*|poup\\w*) .{0,24}\\b(bateria|carga)\\b|\\b(celular|telefone|aparelho|tele)\\b.*\\b(esquent\\w*|quente|ferv\\w*|pegando fogo|superaquec\\w*|travand\\w*|lento|lerdo)\\b|\\b(esquent\\w*|esfri\\w*) .{0,16}\\b(celular|telefone|aparelho)\\b|\\b(ajeit\\w*|arrum\\w*|otimiz\\w*) (o |do )?(meu )?(celular|telefone|aparelho)\\b")
+  private val SOM = Regex("\\b(som|volume|audio|alto.falante)\\b( \\w+){0,4} (baix(o|inho)|frac(o|inho)|abafado)\\b")
+  /** "Deixa o som baixo" é ordem, não reclamação. */
+  private val MANDA = Regex("\\b(bot\\w*|coloc\\w*|deix\\w*|poe|ponh\\w*|abaix\\w*|diminu\\w*|quero)\\b")
   private val FORA = Regex("\\b(pc|computador|notebook|relogio|fone|controle|mouse|teclado)\\b|\\b(lembr\\w*|me avis\\w*|pesquis\\w*|escrev\\w*|manda|mensagem)\\b")
   /** "Minha bateria tá acabando rápido", "meu celular tá esquentando". Pura. */
-  fun ehPedido(texto: String): Boolean { val t = Bloqueio.norm(texto); return t.length < 140 && FRASE.containsMatchIn(t) && !FORA.containsMatchIn(t) }
-  fun ehDesfazer(texto: String): Boolean = Regex("\\b(desfaz\\w*|volta\\w*)\\b.*\\b(bateria|celular|economia)\\b").containsMatchIn(Bloqueio.norm(texto))
+  fun ehPedido(texto: String): Boolean { val t = Bloqueio.norm(texto); return t.length < 200 && FRASE.containsMatchIn(t) && !FORA.containsMatchIn(t) }
+  /** "O som do celular tá baixo", "volume fraco demais". Pura. */
+  fun ehSom(texto: String): Boolean { val t = Bloqueio.norm(texto); return t.length < 200 && SOM.containsMatchIn(t) && !MANDA.containsMatchIn(t) && !FORA.containsMatchIn(t) }
+  fun ehDesfazer(texto: String): Boolean = Regex("\\b(desfaz\\w*|volta\\w*)\\b.*\\b(bateria|celular|economia|som|volume)\\b").containsMatchIn(Bloqueio.norm(texto))
+
+  /** O pedido é de arrumar o celular? Faz e conta. "" = é outra coisa. */
+  fun atender(c: Context, pedido: String): String = when {
+    ehSom(pedido) -> arrumarSom(c)
+    ehPedido(pedido) -> arrumar(c)
+    ehDesfazer(pedido) -> desfazer(c, "")
+    else -> ""
+  }
+
+  // ── som baixo ────────────────────────────────────────────────────────────
+  private val NO_OUVIDO = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID)
+  private fun noAltoFalante(a: AudioManager): Boolean {
+    val saidas = if (Build.VERSION.SDK_INT >= 33) a.getAudioDevicesForAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()) else a.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
+    return saidas.none { it.type in NO_OUVIDO }
+  }
+  /** Volume no máximo, os dois lados iguais e um reforço por cima do volume. Em fone não reforça: machuca o ouvido. */
+  @Synchronized fun arrumarSom(c: Context): String {
+    val a = c.getSystemService(AudioManager::class.java); val teto = a.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+    val antes = a.getStreamVolume(AudioManager.STREAM_MUSIC); val fiz = mutableListOf<String>(); val voltas = JSONArray()
+    Shizu.ler(c, listOf("settings", "get", "system", "master_balance")).trim().toFloatOrNull()?.takeIf { it < -0.05f || it > 0.05f }?.let {
+      if (Shizu.mandar(c, listOf("settings", "put", "system", "master_balance", "0.0"))) { fiz.add("igualei os dois lados do som"); voltas.put("equilibrio:$it") }
+    }
+    if (!noAltoFalante(a)) {
+      if (fiz.isNotEmpty()) guardar(c, "${juntar(fiz).replaceFirstChar { it.uppercase() }}.", voltas)
+      return listOf(if (fiz.isNotEmpty()) "${juntar(fiz).replaceFirstChar { it.uppercase() }}." else "", "O som está saindo por um fone ou caixa, com o celular em ${antes * 100 / teto}%. Aumente no botão dele também. Reforço eu só faço no alto-falante, para não machucar seu ouvido.").filter { it.isNotEmpty() }.joinToString(" ")
+    }
+    if (antes < teto) { runCatching { a.setStreamVolume(AudioManager.STREAM_MUSIC, teto, 0) }; if (a.getStreamVolume(AudioManager.STREAM_MUSIC) > antes) { fiz.add("subi o volume de ${antes * 100 / teto}% para o máximo"); voltas.put("volume:$antes") } }
+    val tinha = Reforco.nivel(c); val novo = if (tinha == 0) 600 else 900
+    val limite = tinha >= 900
+    if (!limite) { if (Reforco.por(c, novo)) { fiz.add(if (tinha == 0) "reforcei o som do alto-falante" else "reforcei mais um pouco"); voltas.put("reforco:$tinha") } else Reforco.por(c, tinha) }
+    val texto = listOf(
+      if (antes >= teto) "O volume já estava no máximo." else "",
+      if (fiz.isNotEmpty()) "${juntar(fiz).replaceFirstChar { it.uppercase() }}." else if (limite) "O reforço já está no limite seguro. Se ainda está baixo, pode ser sujeira na grade do alto-falante: passe um pincel seco e macio." else "O Android não deixou reforçar o som.",
+      if (!limite && Reforco.nivel(c) > tinha) "Se chiar, diga \"desfaz o som\"." else "",
+    ).filter { it.isNotEmpty() }.joinToString(" ")
+    if (fiz.isNotEmpty()) guardar(c, texto, voltas)
+    return texto
+  }
+  /** O som acima do máximo do Android, só no alto-falante: pôs um fone, desliga na hora. Em centésimos de decibel. */
+  object Reforco {
+    private var efeito: LoudnessEnhancer? = null
+    private var deOlho = false
+    fun nivel(c: Context) = p(c).getInt("reforco", 0)
+    @Synchronized fun por(c: Context, n: Int): Boolean { p(c).edit().putInt("reforco", n).apply(); return aplicar(c.applicationContext) }
+    @Synchronized fun aplicar(casa: Context): Boolean {
+      val n = nivel(casa); val a = casa.getSystemService(AudioManager::class.java)
+      if (n > 0 && !deOlho) {
+        deOlho = true
+        a.registerAudioDeviceCallback(object : AudioDeviceCallback() {
+          override fun onAudioDevicesAdded(l: Array<out AudioDeviceInfo>) { aplicar(casa) }
+          override fun onAudioDevicesRemoved(l: Array<out AudioDeviceInfo>) { aplicar(casa) }
+        }, Handler(Looper.getMainLooper()))
+      }
+      if (n == 0 || !noAltoFalante(a)) { efeito?.release(); efeito = null; return n == 0 }
+      return runCatching { (efeito ?: LoudnessEnhancer(0).also { efeito = it }).let { it.setTargetGain(n); it.enabled = true; it.enabled && it.hasControl() } }.getOrDefault(false).also { if (!it) { efeito?.release(); efeito = null } }
+    }
+  }
 
   @Synchronized fun arrumar(c: Context): String {
     val s = saude(c); val graus = "%.0f".format(s.graus)
@@ -145,8 +212,9 @@ internal object Cuidado {
   /** Volta um item do histórico (ou o último que ainda dá). Devolve o que dizer. */
   @Synchronized fun desfazer(c: Context, id: String): String {
     val l = historico(c); val i = (0 until l.length()).firstOrNull { l.getJSONObject(it).let { h -> (id.isEmpty() || h.optString("id") == id) && !h.optBoolean("desfeito") && (h.optJSONArray("voltas")?.length() ?: 0) > 0 } } ?: return "Não há nada para desfazer."
-    if (Shizu.estado(c) != "pronto") return "Para desfazer, o Shizuku precisa estar ligado."
     val h = l.getJSONObject(i); val v = h.getJSONArray("voltas")
+    // Volume e reforço são do próprio app: voltam sem o Shizuku.
+    if (Shizu.estado(c) != "pronto" && (0 until v.length()).any { !Regex("(volume|reforco):\\d+").matches(v.getString(it)) }) return "Para desfazer, o Shizuku precisa estar ligado."
     val falhou = (0 until v.length()).count { !voltar(c, v.getString(it)) }
     if (falhou == v.length()) return "Não consegui desfazer agora. Tente de novo."
     h.put("desfeito", true); p(c).edit().putString("historico", l.toString()).apply()
@@ -156,6 +224,9 @@ internal object Cuidado {
     val q = v.split(":"); val pacote = q.getOrElse(1) { "" }
     return when (q[0]) {
       "economia" -> Shizu.virar(c, "economia_0")
+      "volume" -> runCatching { c.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_MUSIC, pacote.toInt(), 0) }.isSuccess
+      "reforco" -> Reforco.por(c, pacote.toIntOrNull() ?: 0) || pacote == "0"
+      "equilibrio" -> pacote.toFloatOrNull()?.let { Shizu.mandar(c, listOf("settings", "put", "system", "master_balance", it.coerceIn(-1f, 1f).toString())) } == true
       "brilho" -> { val n = q[1].toFloatOrNull()?.coerceIn(0f, 1f) ?: return false
         Shizu.mandar(c, listOf("cmd", "display", "set-brightness", n.toString())).also { if (q.getOrNull(2) == "1") Shizu.mandar(c, listOf("settings", "put", "system", "screen_brightness_mode", "1")) } }
       "fundo" -> segurar(c, pacote, false) != null && (q.getOrNull(2)?.takeIf { it in BALDES.values && it != "active" }?.let { Shizu.mandar(c, listOf("am", "set-standby-bucket", pacote, it)) } ?: true)
@@ -297,6 +368,7 @@ internal object Cuidado {
     fun comecar(c: Context) {
       if (ligado) return
       ligado = true; val casa = c.applicationContext
+      if (Reforco.nivel(casa) > 0) Reforco.aplicar(casa)
       Handler(Looper.getMainLooper()).post { runCatching { casa.registerReceiver(ouvinte, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.onFailure { ligado = false } }
     }
   }

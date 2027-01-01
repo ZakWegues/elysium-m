@@ -6,6 +6,8 @@ import { CHEIAS } from '../lib/formasDosIcones';
 import { Icone, useColorido } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { getActiveSessionId, setActiveSessionId } from '../lib/mailboxStore';
+import { mutarEly, useElyMuda } from '../lib/falar';
+import { haptica } from '../lib/haptica';
 import { MOV } from '../lib/motion';
 import { useTheme } from '../theme';
 import { GlassCircle, ScreenHeader, Text, useVidroBotao } from '../components/ui';
@@ -66,6 +68,7 @@ export default function ChatHub({
 }) {
   const { palette, tokens } = useTheme();
   const [modo, setModo] = useState<'ia' | 'pc'>(modoInicial ?? 'ia');
+  const muda = useElyMuda();
   const ativa = useAbaAtiva();
   // 23/11 (o dono: "se eu troco para PC, ela para de pensar"): o lado que sai fica montado e
   // escondido. Antes a troca desmontava o Chat, que fechava a conexão e o PC descartava a resposta.
@@ -143,6 +146,11 @@ export default function ChatHub({
           </GlassCircle>
         }
         center={<SwitchModo modo={modo} onTroca={setModo} temNovidade={(naoLidos ?? 0) > 0} novidadeIa={respondeuFora} />}
+        right={modo === 'ia' && (
+          <GlassCircle size={40} onPress={() => { haptica.leve(); mutarEly(!muda); }} accessibilityLabel={muda ? 'Ely no mudo. Toque para ela voltar a falar' : 'Mutar a Ely'}>
+            <Icone name={muda ? 'volume-x' : 'volume-2'} size={17} color={muda ? palette.error : palette.textMuted} />
+          </GlassCircle>
+        )}
       />
 
       {/* As duas telas continuam inteiras e vivas; muda qual delas está à vista, e nenhuma desenha
@@ -275,7 +283,7 @@ function SwitchModo({
 }
 
 const styles = StyleSheet.create({
-  switch: { flexDirection: 'row', padding: 3, borderWidth: StyleSheet.hairlineWidth, minWidth: 150 },
+  switch: { flexDirection: 'row', padding: 3, borderWidth: StyleSheet.hairlineWidth, minWidth: 136 },
   polegar: { position: 'absolute', top: 3, bottom: 3, left: 3 },
   lado: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
   pontinho: { width: 6, height: 6, borderRadius: 3 },

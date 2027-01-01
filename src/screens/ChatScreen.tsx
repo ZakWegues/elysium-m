@@ -14,7 +14,9 @@ import AnimatedReanimated, {
   FadeInDown, ReduceMotion, runOnJS, useAnimatedStyle, useSharedValue, withDecay, withDelay, withRepeat, withSequence, withSpring, withTiming,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { abrirFalaAntecipada, falaAntecipadaLigada, falar, FalaAntecipada, lerRespostasEscritas, pararDeFalar } from '../lib/falar';
+import { alvoDoCuidado, pedidoPeloShizuku } from '../lib/cuidarNoChat';
+import { cuidarDoCelular, ehCuidado, pedirNoCelular } from '../lib/lumeFlutuante';
+import { abrirFalaAntecipada, elyMuda, falaAntecipadaLigada, falar, FalaAntecipada, falarSozinha, lerRespostasEscritas, pararDeFalar } from '../lib/falar';
 import { definirFaseDaBolota, nivelDaBolota } from '../lib/bolota';
 import { CICLO_PENSANDO_MS } from '../lib/esferaLogica';
 import { Esfera3D } from '../components/Esfera3D';
@@ -503,7 +505,7 @@ export default function ChatScreen({
 
   function speakReply(reply: string) {
     // A voz neural do PC quando der; a do aparelho quando não (bloco 85).
-    falar(reply, pairing);
+    void falarSozinha(reply, pairing);
   }
 
   // Bloco 191: a pergunta do card "A Ely quer saber" vira a bolha da Ely; o PC já guardou
@@ -528,7 +530,7 @@ export default function ChatScreen({
       try {
         const res = await callRpc(pairing, 'vision.ask', { imageBase64: img.base64, question: img.pergunta }, { timeoutMs: 90000 });
         setMessages((prev) => [...prev, { id: `reply-${ts + 1}`, from: 'reply', text: res.answer, ts: Date.now() }]);
-        lerRespostasEscritas().then((ler) => { if (ler) falar(res.answer, pairing); });
+        lerRespostasEscritas().then((ler) => { if (ler) void falarSozinha(res.answer, pairing); });
       } catch (err) {
         setMessages((prev) => [...prev, { id: `err-${ts + 1}`, from: 'error', text: `Não consegui olhar a imagem: ${errMessage(err)}`, ts: Date.now() }]);
       } finally { setSending(false); }
@@ -694,6 +696,17 @@ export default function ChatScreen({
     finally { setSending(false); }
   }
 
+  /** O que ele já pediu nesta conversa: "faz você" é o pedido de antes. */
+  const pedidosDeAntes = (agora: string) => messages.filter((m) => m.from === 'me' && m.text !== agora).slice(-3).map((m) => m.text);
+  const doCelular = (t: string) => !!alvoDoCuidado(t, pedidosDeAntes(t), ehCuidado) || !!pedidoPeloShizuku(t, pedidosDeAntes(t));
+  /** Arruma este celular (bateria, calor, som) ou passa o pedido ao Lume. null = era só conversa. */
+  async function fazerNoCelular(t: string): Promise<string | null> {
+    const cuidado = alvoDoCuidado(t, pedidosDeAntes(t), ehCuidado);
+    if (cuidado) return (await cuidarDoCelular(cuidado)) || 'Não consegui olhar o celular agora.';
+    const r = await pedirNoCelular(pedidoPeloShizuku(t, pedidosDeAntes(t)) ?? t).catch(() => 'Não consegui mexer no celular agora.');
+    return r === 'ok' ? 'Deixa comigo, já estou mexendo no celular.' : r === 'conversa' ? null : r;
+  }
+
   async function handleSend(texto?: string, opcoes: { refazer?: boolean; /** 27/11: "Tentar de novo" — o mesmo pedido. */ id?: string } = {}) {
     const text = (texto ?? draft).trim();
     if (!text || enviandoRef.current) return;
@@ -718,6 +731,24 @@ export default function ChatScreen({
       haptica.leve();
       setTimeout(() => irPara(pagina.tela), 350);
       return;
+    }
+    // 01/01: arrumar este celular é aqui mesmo, sem PC e sem modelo. Antes virava lista de dicas.
+    if (doCelular(text)) {
+      setDraft('');
+      coladoNoFim.current = true;
+      ultimoEnvio.current = Date.now();
+      if (!opcoes.refazer && !opcoes.id) setMessages((prev) => [...prev, { id: `me-${Date.now()}`, from: 'me', text, ts: Date.now() }]);
+      setSending(true);
+      let r: string | null = null;
+      try { r = await fazerNoCelular(text); } finally { setSending(false); }
+      if (r) {
+        const dito = r;
+        setMessages((prev) => [...prev, { id: `reply-${Date.now()}`, from: 'reply', text: dito, ts: Date.now() }]);
+        if (await lerRespostasEscritas()) speakReply(dito);
+        return;
+      }
+      // Não era coisa de tela: segue a conversa de sempre, com a pergunta já na lista.
+      opcoes = { ...opcoes, id: opcoes.id ?? novoIdDePedido() };
     }
     setDraft('');
     pulsoNoPlaneta(2400);
@@ -983,7 +1014,7 @@ export default function ChatScreen({
    */
   function falarResposta(r: { reply: string; fala: FalaAntecipada | null; jaFalado: string }): Promise<void> {
     if (r.fala) return r.fala.fechar(restoParaFalar(r.reply, r.jaFalado));
-    return falar(r.reply, pairing);
+    return falarSozinha(r.reply, pairing);
   }
 
   /**
@@ -1015,7 +1046,8 @@ export default function ChatScreen({
     const idAudio = `me-audio-${Date.now()}`;
     setMessages((prev) => [...prev, { id: idAudio, from: 'me', text: '🎤 (áudio)', ts: Date.now(), voz: true }]);
     let transcricao = '';
-    const fala = (await falaAntecipadaLigada()) ? abrirFalaAntecipada(pairing) : null;
+    let noCelular: Promise<string | null> | null = null;
+    const fala = (await falaAntecipadaLigada()) && !(await elyMuda()) ? abrirFalaAntecipada(pairing) : null;
     const ant = antecipador(fala);
     try {
       const conn = await ensureVoiceConnection();
@@ -1023,11 +1055,15 @@ export default function ChatScreen({
       bolhaAtualRef.current = bolha;
       // A transcrição chega ANTES do primeiro pedaço, então a bolha "me" entra na ordem
       // certa — antes da resposta que vai começar a ser escrita logo depois.
-      const { reply, rapidas, id, desfazer, memoria, musicas, plano } = await conn.sendAudio(uri, (parcial) => { setPensandoVoz(false); bolha.onChunk(parcial); ant.aoPedaco(parcial); }, (transcript) => {
+      const { reply, rapidas, id, desfazer, memoria, musicas, plano } = await conn.sendAudio(uri, (parcial) => { if (noCelular) return; setPensandoVoz(false); bolha.onChunk(parcial); ant.aoPedaco(parcial); }, (transcript) => {
         transcricao = transcript;
+        // O pedido de arrumar o celular é feito aqui; a resposta do PC não conta.
+        if (doCelular(transcript)) noCelular = fazerNoCelular(transcript);
         setMessages((prev) => prev.map((m) => (m.id === idAudio ? { ...m, text: transcript } : m)));
       }, setEtapa);
+      const feito = await (noCelular as Promise<string | null> | null);
       if (paradoRef.current) { fala?.abortar(); return null; }
+      if (feito) { bolha.fechar(feito, undefined, false); return { reply: feito, transcricao, fala, jaFalado: '' }; }
       // Com o id, a tela que o PC mandar depois (pedido de tela por voz) acha esta bolha.
       bolha.fechar(reply, undefined, false, rapidas, id, desfazer, memoria, false, musicas, plano);
       return { reply, transcricao, fala, jaFalado: ant.jaFalado() };
@@ -1183,12 +1219,14 @@ export default function ChatScreen({
   async function enviarTextoFalado(texto: string): Promise<{ reply: string; fala: FalaAntecipada | null; jaFalado: string } | null> {
     setSending(true);
     setMessages((prev) => [...prev, { id: `me-voz-${Date.now()}`, from: 'me', text: texto, ts: Date.now(), voz: true }]);
-    const fala = (await falaAntecipadaLigada()) ? abrirFalaAntecipada(pairing) : null;
+    const fala = (await falaAntecipadaLigada()) && !(await elyMuda()) ? abrirFalaAntecipada(pairing) : null;
     const ant = antecipador(fala);
     try {
       const conn = await ensureVoiceConnection();
       const bolha = bolhaEmPedacos();
       bolhaAtualRef.current = bolha;
+      const feito = doCelular(texto) ? await fazerNoCelular(texto) : null;
+      if (feito) { bolha.fechar(feito, undefined, false); return { reply: feito, fala, jaFalado: '' }; }
       const { reply, rapidas, musicas } = await conn.sendText(texto, (parcial) => { bolha.onChunk(parcial); ant.aoPedaco(parcial); });
       if (paradoRef.current) { fala?.abortar(); return null; }
       bolha.fechar(reply, undefined, false, rapidas, undefined, undefined, undefined, false, musicas);
@@ -1782,7 +1820,7 @@ export default function ChatScreen({
             { id: `me-${ts}`, from: 'me', text: `📷 ${question}`, ts },
             { id: `reply-${ts + 1}`, from: 'reply', text: answer, ts: ts + 1 },
           ]);
-          lerRespostasEscritas().then((ler) => { if (ler) falar(answer, pairing); });
+          lerRespostasEscritas().then((ler) => { if (ler) void falarSozinha(answer, pairing); });
         }}
       />
     </View>

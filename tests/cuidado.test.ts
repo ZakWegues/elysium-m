@@ -21,6 +21,15 @@ describe("cuidado do celular", () => {
   it("não toma para si recado, lembrete nem o PC", () => {
     for (const t of ["manda pra Ana que minha bateria tá acabando", "me lembra de comprar bateria quando acabar", "meu pc tá esquentando", "abre o YouTube", "quanto de bateria eu tenho"]) expect(pede(t), t).toBe(false);
   });
+  it("entende som baixo e não confunde com ordem de abaixar", () => {
+    const som = pegar("private val SOM"), manda = pegar("private val MANDA"), pedeSom = (t: string) => som.test(norm(t)) && !manda.test(norm(t)) && !fora.test(norm(t));
+    for (const t of ["To sentindo meu celular com o som meio baixo, mesmo estando no dolby atmos, e volume no máximo. Tem como me ajudar a resolver?", "o som do celular tá muito baixo", "volume do celular fraco demais", "o áudio tá abafado"]) expect(pedeSom(t), t).toBe(true);
+    for (const t of ["deixa o som baixo", "abaixa o volume", "bota o volume do celular baixinho", "o som do pc tá baixo", "aumenta o volume", "que som é esse?"]) expect(pedeSom(t), t).toBe(false);
+  });
+  it("entende 'ajeita meu celular'", () => {
+    for (const t of ["ajeita meu celular", "otimiza o celular aí", "arruma o meu celular"]) expect(pede(t), t).toBe(true);
+    for (const t of ["arruma meu quarto", "ajeita o texto do trabalho"]) expect(pede(t), t).toBe(false);
+  });
   it("lê quem gastou no relatório do Android novo e no do antigo", () => {
     const t = "  Estimated power use (mAh):\n    Capacity: 6000, Computed drain: 1200\n    UID u0a245: 312.5 fg: 200 bg: 100 ( screen=10 cpu=5 )\n    UID 1000: 80.1 ( cpu=80 )\n    Uid u0a12: 4.25 ( cpu=4.25 )\n  u0a245:\n    Wake lock x";
     const l = [...t.matchAll(pegar("fun lerBateria", "g"))].map((m) => [m[1] ? Number(m[1]) + 10000 : Number(m[2]), parseFloat(m[3])]);

@@ -39,6 +39,9 @@ type Nativo = {
   instalarSozinho?(caminho: string): Promise<boolean>;
   poder?(qual: string, sim: boolean): void;
   limparCuidado?(): void;
+  // A partir do 3.1.1.
+  ehCuidado?(pedido: string): boolean;
+  mutar?(sim: boolean): void;
   // A partir do APK 2.38.0: a bolota do canto pede e o app faz; abrir app pelo nome do ícone.
   tomarPedido?(): string;
   aoVivo?(estado: string, quem: string, texto: string): void;
@@ -89,6 +92,10 @@ export const mudarPoder = (qual: Poder, sim: boolean): void => { try { nativo?.p
 export const limparCuidado = (): void => { try { nativo?.limparCuidado?.(); } catch { /* sem a parte nativa */ } };
 /** "Minha bateria tá acabando", "tá esquentando": faz aqui mesmo e conta. "" = o pedido é outra coisa. */
 export const cuidarDoCelular = async (pedido: string): Promise<string> => { try { return (await nativo?.cuidar?.(pedido)) ?? ''; } catch { return ''; } };
+/** O pedido é de arrumar este celular (bateria, calor, som baixo)? Só reconhece, não faz. */
+export const ehCuidado = (pedido: string): boolean => { try { return nativo?.ehCuidado?.(pedido) ?? false; } catch { return false; } };
+/** A Ely no mudo também vale na bolota, que fala por conta própria. */
+export const mutarBolota = (sim: boolean): void => { try { nativo?.mutar?.(sim); } catch { /* sem a parte nativa */ } };
 /** Instala a versão nova sem a tela do Android. false = não deu, e o caminho é o instalador de sempre. */
 export const instalarSozinho = async (caminho: string): Promise<boolean> => { try { return (await nativo?.instalarSozinho?.(caminho)) ?? false; } catch { return false; } };
 

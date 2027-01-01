@@ -820,7 +820,7 @@ class LumeServico : Service() {
     principal.postDelayed(ilha, 3000)
     fio.execute {
       // Bateria e calor deste celular: aqui mesmo, com ou sem o PC.
-      val cuidado = if (mostrarComo != null) "" else if (Cuidado.ehPedido(t)) { principal.post { if (meu == pedidoAtual) status?.text = "Olhando o celular" }; Cuidado.arrumar(this) } else if (Cuidado.ehDesfazer(t)) Cuidado.desfazer(this, "") else ""
+      val cuidado = if (mostrarComo != null) "" else { if (Cuidado.ehPedido(t) || Cuidado.ehSom(t)) principal.post { if (meu == pedidoAtual) status?.text = "Olhando o celular" }; Cuidado.atender(this, t) }
       if (cuidado.isNotEmpty()) {
         principal.post { principal.removeCallbacks(ilha); ilha(false); if (meu == pedidoAtual) { icone?.energia = 0f; status?.text = ""; mostrar(cuidado); base?.let { falar(it, token, cuidado, meu) } } }
         return@execute
@@ -1046,6 +1046,7 @@ class LumeServico : Service() {
 
   /** A resposta na voz neural do PC (nunca a voz do Android: "só a voz neural"). */
   private fun falar(base: String, token: String, texto: String, meu: Int) {
+    if (Config.muda(this)) return
     buscandoFala = true
     fio.execute {
       val arq = Rede.voz(base, token, texto, File(cacheDir, "lume.audio"))

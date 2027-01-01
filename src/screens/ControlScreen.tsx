@@ -7,7 +7,7 @@ import {
   ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, TextInput, View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { falar } from '../lib/falar';
+import { falarSozinha } from '../lib/falar';
 import { Icone, type NomeDeIcone } from '../components/Icone';
 import { Pairing } from '../lib/pairing';
 import { AuthError } from '../lib/api';
@@ -278,7 +278,7 @@ function MirrorPanel({ pairing, previa, onError, printando, aoPrint, aoTelaCheia
       const res = await callRpc(pairing, 'vision.screen', {}, { timeoutMs: 90000 });
       setAnswer(res.answer);
       haptica.sucesso();
-      falar(res.answer, pairing);
+      void falarSozinha(res.answer, pairing);
     } catch (err) {
       onError(err, 'Não consegui interpretar a tela');
     } finally {

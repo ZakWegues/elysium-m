@@ -6,6 +6,7 @@ import { File, Paths } from 'expo-file-system';
 import { baseUrl, Pairing } from './pairing';
 import { fetchWithTimeout } from './http';
 import { liberarMicrofone, ocuparMicrofone } from './microfone';
+import { mutarBolota } from './lumeFlutuante';
 import { partesDaFala, trechoParaMostrar } from './divisaoFala';
 
 /**
@@ -58,6 +59,32 @@ export async function lerRespostasEscritas(): Promise<boolean> {
 export async function ligarLerRespostasEscritas(ligar: boolean): Promise<void> {
   lerEscritas = ligar;
   try { await AsyncStorage.setItem(CHAVE_LER, ligar ? '1' : '0'); } catch { /* fica só na memória */ }
+}
+
+/**
+ * A Ely no mudo (01/01): nada é falado sozinho, e o PC nem gera o áudio. "Ouvir" continua valendo,
+ * porque é um toque do dono.
+ */
+const CHAVE_MUDA = 'elysium_ely_muda_v1';
+let muda = false;
+const ouvintesDoMudo = new Set<(v: boolean) => void>();
+const mudaLida = AsyncStorage.getItem(CHAVE_MUDA).then((v) => { muda = v === '1'; ouvintesDoMudo.forEach((f) => f(muda)); }).catch(() => {});
+export async function elyMuda(): Promise<boolean> { await mudaLida; return muda; }
+export function mutarEly(sim: boolean): void {
+  muda = sim;
+  ouvintesDoMudo.forEach((f) => f(sim));
+  if (sim) pararDeFalar();
+  mutarBolota(sim);
+  AsyncStorage.setItem(CHAVE_MUDA, sim ? '1' : '0').catch(() => { /* fica só na memória */ });
+}
+export function useElyMuda(): boolean {
+  const [v, setV] = useState(muda);
+  useEffect(() => { ouvintesDoMudo.add(setV); setV(muda); return () => { ouvintesDoMudo.delete(setV); }; }, []);
+  return v;
+}
+/** A fala que ninguém pediu com um toque: respeita o mudo. */
+export async function falarSozinha(texto: string, pairing: Pairing | null): Promise<void> {
+  if (!(await elyMuda())) await falar(texto, pairing);
 }
 
 /**

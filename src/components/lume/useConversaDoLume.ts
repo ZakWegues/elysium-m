@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, ToastAndroid } from 'react-native';
 import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder } from 'expo-audio';
-import { falar, pararDeFalar } from '../../lib/falar';
+import { falarSozinha, pararDeFalar } from '../../lib/falar';
 import { prepararGravador } from '../../lib/gravador';
 import { haptica } from '../../lib/haptica';
 import { lerEstadoDoLume, pararLume, pedirAoLume, recadoAoLume, responderAoLume, useEstadoDoLume } from '../../lib/lume';
@@ -39,7 +39,7 @@ export function useConversaDoLume(pairing: Pairing | null, aberto: boolean) {
   const narrar = async () => {
     if (narrando.current || lumeAoVivoLigado()) return;
     narrando.current = true;
-    for (let p = paraFalar(atual.current, dita.current); p && !ouvindo.current; p = paraFalar(atual.current, dita.current)) { dita.current = p.em; await falar(p.texto, pairing).catch(() => {}); }
+    for (let p = paraFalar(atual.current, dita.current); p && !ouvindo.current; p = paraFalar(atual.current, dita.current)) { dita.current = p.em; await falarSozinha(p.texto, pairing).catch(() => {}); }
     narrando.current = false;
   };
   useEffect(() => { void narrar(); }, [estado?.passos]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -57,7 +57,7 @@ export function useConversaDoLume(pairing: Pairing | null, aberto: boolean) {
   useEffect(() => {
     if ((antes.current || esperando.current) && !trabalhando && estado?.fim && !vivo.estado) {
       dizer('lume', estado.fim.texto);
-      if (porVoz.current) void falar(estado.fim.texto, pairing).catch(() => {});
+      if (porVoz.current) void falarSozinha(estado.fim.texto, pairing).catch(() => {});
       porVoz.current = esperando.current = false;
     }
     antes.current = trabalhando;

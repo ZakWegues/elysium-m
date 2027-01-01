@@ -100,7 +100,11 @@ class LumeModule : Module() {
     AsyncFunction("gastos") { resposta: Promise -> fora(resposta, "[]") { JSONArray(Cuidado.gastos(contexto).map { JSONObject().put("pacote", it.pacote).put("nome", it.nome).put("bateria", it.bateria).put("processador", it.processador) }).toString() } }
     AsyncFunction("arrumar") { resposta: Promise -> fora(resposta, "Não consegui olhar o celular agora.") { Cuidado.arrumar(contexto) } }
     /** "Minha bateria tá acabando": faz e conta. "" = o pedido é outra coisa. */
-    AsyncFunction("cuidar") { pedido: String, resposta: Promise -> fora(resposta, "") { if (Cuidado.ehPedido(pedido)) Cuidado.arrumar(contexto) else if (Cuidado.ehDesfazer(pedido)) Cuidado.desfazer(contexto, "") else "" } }
+    AsyncFunction("cuidar") { pedido: String, resposta: Promise -> fora(resposta, "") { Cuidado.atender(contexto, pedido) } }
+    /** Só reconhece, na hora: a conversa da Ely pergunta antes de mandar ao PC. */
+    Function("ehCuidado") { pedido: String -> Cuidado.ehSom(pedido) || Cuidado.ehPedido(pedido) || Cuidado.ehDesfazer(pedido) }
+    /** A Ely no mudo: a bolota responde só escrito. */
+    Function("mutar") { sim: Boolean -> Config.muda(contexto, sim) }
     AsyncFunction("desfazerCuidado") { id: String, resposta: Promise -> fora(resposta, "Não consegui desfazer agora.") { Cuidado.desfazer(contexto, id) } }
     AsyncFunction("appsDoPainel") { resposta: Promise -> fora(resposta, "[]") { Cuidado.apps(contexto).toString() } }
     AsyncFunction("mudarApp") { pacote: String, oque: String, sim: Boolean, resposta: Promise -> fora(resposta, "Não consegui mudar agora.") { Cuidado.mudar(contexto, pacote, oque, sim) } }
@@ -141,6 +145,8 @@ internal object Config {
   fun cor(c: Context, chave: String): Int =
     runCatching { android.graphics.Color.parseColor(p(c).getString("cor_$chave", null)) }.getOrDefault(android.graphics.Color.parseColor(NOITE.getValue(chave)))
   /** Onde o Lume mexe quando o pedido não diz: nos apps do celular ou no PC. */
+  fun muda(c: Context) = p(c).getBoolean("muda", false)
+  fun muda(c: Context, v: Boolean) { p(c).edit().putBoolean("muda", v).apply() }
   fun noCelular(c: Context) = p(c).getBoolean("no_celular", false)
   fun noCelular(c: Context, v: Boolean) { p(c).edit().putBoolean("no_celular", v).apply() }
   /** "No PC" ou "no celular" dito na frase manda; sem dizer, vale a chave. Sem a permissão, é o PC. Pura. */
