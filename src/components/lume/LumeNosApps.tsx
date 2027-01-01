@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { haptica } from '../../lib/haptica';
-import { abrirAppPeloNome, abrirInfoDoApp, lerAcesso, lerShizuku, mudarOnde, pedirAcesso, pedirShizuku, TEM_LUME_FORA, type AcessoDoLume } from '../../lib/lumeFlutuante';
+import { irPara } from '../../lib/irPara';
+import { abrirAppPeloNome, abrirInfoDoApp, lerAcesso, lerShizuku, mudarOnde, pedirAcesso, pedirShizuku, TEM_LUME_FORA, TEM_PAINEL_SHIZUKU, type AcessoDoLume } from '../../lib/lumeFlutuante';
 import type { PeleDoLume } from '../../lib/lumeRegras';
 import { Text } from '../ui';
 
@@ -32,7 +33,6 @@ export function LumeNosApps({ pele }: { pele: PeleDoLume }) {
             ))}
           </View>
           <Text variant="caption" color={pele.fraco}>Dizer "no PC" ou "no celular" no pedido vale mais que a chave. O PC precisa estar ligado, porque é ele que pensa.</Text>
-          <Shizuku pele={pele} />
         </>
       ) : (
         <>
@@ -51,6 +51,7 @@ export function LumeNosApps({ pele }: { pele: PeleDoLume }) {
           </Pressable>
         </>
       )}
+      <Shizuku pele={pele} />
     </View>
   );
 }
@@ -78,6 +79,11 @@ function Shizuku({ pele }: { pele: PeleDoLume }) {
       {passo ? (
         <Pressable onPress={passo[2]} accessibilityRole="button" style={({ pressed }) => [styles.botao, { backgroundColor: pele.campo, opacity: pressed ? 0.85 : 1 }]}>
           <Text color={pele.texto} style={{ fontWeight: '700' }}>{passo[1]}</Text>
+        </Pressable>
+      ) : null}
+      {TEM_PAINEL_SHIZUKU ? (
+        <Pressable onPress={() => irPara('ajustes/shizuku')} accessibilityRole="button" style={({ pressed }) => [styles.botao, { backgroundColor: passo ? 'transparent' : pele.campo, opacity: pressed ? 0.85 : 1 }]}>
+          <Text color={pele.texto} style={{ fontWeight: '700' }}>Bateria, calor e permissões</Text>
         </Pressable>
       ) : null}
     </View>

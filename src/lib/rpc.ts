@@ -336,6 +336,8 @@ export type RpcMethod =
   | 'lume.provas'
   | 'voz.medir'
   | 'lume.ajustes'
+  | 'lume.caminhos'
+  | 'lume.sugestoes'
   | 'lume.dados'
   | 'lume.tarefas'
   | 'lume.celular'
@@ -1033,6 +1035,9 @@ export type RpcResults = {
   'jogos.placarDoLume': { placares: Partial<Record<JogoDoLume, PlacarDoLume>> };
   'lume.pedir': { ok: true; lume?: boolean };
   'lume.ajustes': AjustesDoLume;
+  'lume.caminhos': CaminhoDoLume[];
+  /** Só o nativo usa (a bolota, com o app de baixo). */
+  'lume.sugestoes': { app: string; pedidos: string[] };
   'lume.dados': DadosDoLume;
   'lume.tarefas': { id: string; nome: string }[];
   /** Quem chama é a parte nativa (TarefaNoCelular.kt): as ordens do PC para os apps daqui. */
@@ -1143,7 +1148,8 @@ export type SyncedChatSession = {
 
 /** Compromisso do Google Agenda (só leitura) — `agenda.ts` do desktop. */
 /** 24/12: o que o Lume está fazendo no PC (`lume.ts` do desktop). */
-export type AjustesDoLume = { lumeVelocidade: number; lumeFalaNoJogo?: boolean; lumeCor: string; lumeBloqueados: string[] };
+export type AjustesDoLume = { lumeVelocidade: number; lumeFalaNoJogo?: boolean; lumeCor: string; lumeBloqueados: string[]; /** A partir do PC 3.1.0. */ lumeAprende?: boolean; lumePesquisa?: boolean; lumeResgata?: boolean };
+export type CaminhoDoLume = { app: string; pedido: string; passos: string[]; vezes: number };
 export type FichaDoLume = { conferida: boolean; campos: Record<string, string>; outros: { nome: string; valor: string }[] };
 export type DadosDoLume = { ficha: FichaDoLume; campos: [string, string][]; sugestoes: Record<string, string> };
 /** Jogos (25/12): o retrato que o PC manda, igual para a aba dele e para a tela daqui. */

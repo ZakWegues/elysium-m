@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { modoDaIlha } from './ilha';
 import { iniciarAoVivo, type ControleAoVivo, type EstadoAoVivo } from './liveGemini';
 import { abrirLume, lerEstadoDoLume } from './lume';
-import { espelharAoVivo, lerAcesso, olharAqui, ouvirABolota, pedirNoCelular, tomarPedidoDaBolota } from './lumeFlutuante';
+import { cuidarDoCelular, espelharAoVivo, lerAcesso, olharAqui, ouvirABolota, pedirNoCelular, tomarPedidoDaBolota } from './lumeFlutuante';
 import { criarAvisador, pedidoInteiro } from './lumeRegras';
 import { liberarMicrofone, ocuparMicrofone } from './microfone';
 import type { Pairing } from './pairing';
@@ -114,6 +114,8 @@ export async function ligarLumeAoVivo(pairing: Pairing): Promise<void> {
     }, 'Kore', modoDaIlha() === 'desligado' ? 'simples' : modoDaIlha(), {
       celular: lerAcesso().ligado,
       noCelular: async (pedido, ouvido) => {
+        const cuidado = await cuidarDoCelular(pedido);
+        if (cuidado) return cuidado;
         const r = await pedirNoCelular(pedidoInteiro(pedido, ouvido));
         return r === 'ok' ? 'Comecei no celular; ele está vendo o cursor. Diga só que está fazendo e siga a conversa.' : r === 'conversa' ? null : r;
       },

@@ -16,6 +16,7 @@ O [ELYSIUM](https://github.com/ZakWegues/elysium) no Android. Converse com a Ely
 - **Academia e Estudo**: ficha, descanso, recordes, cartões de revisão e questões.
 - **PC**: ver a tela, usar como touchpad e teclado, controlar música e volume, trocar arquivos.
 - **Lume**: peça pelo celular e ele faz no computador, ou nos próprios apps do Android com a acessibilidade ligada.
+- **Bateria, calor e permissões**: com o app gratuito [Shizuku](https://shizuku.rikka.app/), vê quem está gastando, segura o que dá para desfazer e mostra as permissões de cada app. Opcional.
 - **Tela inicial do Android**: widgets de música, clima, Hoje e PC.
 
 ## Instalar

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Binder
 import android.os.IBinder
 import android.os.Parcel
+import android.os.ParcelFileDescriptor
 import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -84,6 +85,28 @@ internal object Shizu {
     t.await(4, TimeUnit.SECONDS)
     return mao?.takeIf { it.pingBinder() }
   }
+  /** Só o `Cuidado` monta estes, com o nome do app conferido. */
+  fun mandar(c: Context, comando: List<String>): Boolean = estado(c) == "pronto" && rodar(c, comando)
+  /** O que um comando de leitura respondeu, já peneirado do outro lado. "" quando não deu. */
+  fun ler(c: Context, comando: List<String>): String {
+    val b = (if (estado(c) == "pronto") mao(c) else null) ?: return ""
+    val vai = Parcel.obtain(); val volta = Parcel.obtain()
+    return try { vai.writeStringList(comando); b.transact(MaoDoShizuku.LER, vai, volta, 0); volta.readString().orEmpty() } catch (_: Exception) { "" } finally { vai.recycle(); volta.recycle() }
+  }
+  /**
+   * O processo do Shizuku não enxerga a pasta do app, então o arquivo vai por um cano que ele abre.
+   * Dando certo, o Android fecha este app no meio da resposta: quem volta daqui é porque não deu.
+   */
+  fun instalar(c: Context, f: java.io.File): Boolean {
+    val b = mao(c) ?: return false
+    val vai = Parcel.obtain(); val volta = Parcel.obtain(); val fim = Parcel.obtain()
+    return try {
+      vai.writeLong(f.length()); vai.writeString(c.packageName)
+      if (!b.transact(MaoDoShizuku.INSTALAR, vai, volta, 0) || volta.readInt() != 1) return false
+      ParcelFileDescriptor.AutoCloseOutputStream(ParcelFileDescriptor.CREATOR.createFromParcel(volta)).use { para -> f.inputStream().use { it.copyTo(para, 1 shl 16) } }
+      b.transact(MaoDoShizuku.INSTALOU, Parcel.obtain(), fim, 0) && fim.readInt() == 1
+    } catch (_: Exception) { false } finally { vai.recycle(); volta.recycle(); fim.recycle() }
+  }
   private fun rodar(c: Context, comando: List<String>): Boolean {
     val b = mao(c) ?: return false
     val vai = Parcel.obtain(); val volta = Parcel.obtain()
@@ -100,8 +123,29 @@ internal class MaoDoShizuku : Binder() {
       val certo = p.waitFor(4, TimeUnit.SECONDS) && p.exitValue() == 0 && !Regex("(?i)exception|unknown command|error:").containsMatchIn(dito)
       reply?.writeInt(if (certo) 1 else 0); true
     }
+    LER -> {
+      val comando = data.createStringArrayList().orEmpty(); val t = StringBuilder()
+      val p = ProcessBuilder(comando).redirectErrorStream(true).start()
+      // O relatório da bateria tem milhares de linhas: só voltam as que interessam.
+      p.inputStream.bufferedReader().useLines { l -> for (x in l) { if (comando.first() != "dumpsys" || INTERESSA.containsMatchIn(x)) t.append(x.take(200)).append('\n'); if (t.length > 60_000) break } }
+      p.destroy(); reply?.writeString(t.toString()); true
+    }
+    INSTALAR -> run {
+      val tamanho = data.readLong(); val pacote = data.readString().orEmpty()
+      if (!Regex("[a-z][a-z0-9_.]+").matches(pacote)) { reply?.writeInt(0); return@run true }
+      // Trocar o app derruba o app: quem abre ele de novo é a mesma linha, que continua viva.
+      val p = ProcessBuilder("sh", "-c", "cmd package install -r -S $tamanho && { sleep 1; monkey -p $pacote -c android.intent.category.LAUNCHER 1; } >/dev/null 2>&1").redirectErrorStream(true).start()
+      instalando = p
+      val cano = ParcelFileDescriptor.createPipe()
+      Thread { runCatching { ParcelFileDescriptor.AutoCloseInputStream(cano[0]).use { de -> p.outputStream.use { de.copyTo(it, 1 shl 16) } } } }.start()
+      reply?.writeInt(1); reply?.let { cano[1].writeToParcel(it, android.os.Parcelable.PARCELABLE_WRITE_RETURN_VALUE) }; true
+    }
+    INSTALOU -> { reply?.writeInt(if (instalando?.inputStream?.bufferedReader()?.readText()?.contains("Success") == true) 1 else 0); instalando = null; true }
     ENCERRAR -> { System.exit(0); true }
     else -> super.onTransact(code, data, reply, flags)
   }
-  companion object { const val RODAR = 1; /** O código que o Shizuku usa para mandar sair. */ const val ENCERRAR = 16777115 }
+  private var instalando: Process? = null
+  companion object { const val RODAR = 1; const val LER = 2; const val INSTALAR = 3; const val INSTALOU = 4
+    private val INTERESSA = Regex("(?i)^\\s*uid [u\\d]|^\\s*\\+?[\\d.]+% \\d+/|resumedactivity")
+    /** O código que o Shizuku usa para mandar sair. */ const val ENCERRAR = 16777115 }
 }

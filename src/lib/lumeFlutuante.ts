@@ -27,6 +27,18 @@ type Nativo = {
   olhar?(fechar: boolean, bloqueados: string[]): Promise<string>;
   shizuku?(): string;
   pedirShizuku?(): void;
+  // A partir do 3.1.0: bateria, calor e permissões pelo Shizuku.
+  painel?(): Promise<string>;
+  gastos?(): Promise<string>;
+  arrumar?(): Promise<string>;
+  cuidar?(pedido: string): Promise<string>;
+  desfazerCuidado?(id: string): Promise<string>;
+  appsDoPainel?(): Promise<string>;
+  mudarApp?(pacote: string, oque: string, sim: boolean): Promise<string>;
+  iconeDoApp?(pacote: string): Promise<string>;
+  instalarSozinho?(caminho: string): Promise<boolean>;
+  poder?(qual: string, sim: boolean): void;
+  limparCuidado?(): void;
   // A partir do APK 2.38.0: a bolota do canto pede e o app faz; abrir app pelo nome do ícone.
   tomarPedido?(): string;
   aoVivo?(estado: string, quem: string, texto: string): void;
@@ -53,6 +65,32 @@ export const olharAqui = (fechar: boolean, bloqueados: string[] = []): Promise<s
 /** O Shizuku vira as chaves do Android na hora: "sem", "parado", "pedir", "pronto"; "" = este APK não sabe. */
 export const lerShizuku = (): string => { try { return nativo?.shizuku?.() ?? ''; } catch { return ''; } };
 export const pedirShizuku = (): void => { try { nativo?.pedirShizuku?.(); } catch { /* sem ele */ } };
+
+/** O painel do Shizuku (01/01): o que ele pode, o que fez e cada app com as permissões. */
+export type Poder = 'fundo' | 'permissoes' | 'congelar' | 'atualizar' | 'avisar';
+export type FeitoNoCelular = { id: string; em: number; texto: string; voltas: string[]; desfeito?: boolean };
+export type PainelDoShizuku = {
+  estado: string; poderes: Record<Poder, boolean>; historico: FeitoNoCelular[]; segurados: number; congelados: number; vigia: boolean;
+  saude: { nivel: number; graus: number; carregando: boolean; economia: boolean };
+};
+export type GastoDoApp = { pacote: string; nome: string; bateria: number; processador: number };
+export type AppDoPainel = { pacote: string; nome: string; fixo: boolean; nunca: boolean; segurado: boolean; congelado: boolean; permissoes: Record<string, boolean> };
+export const TEM_PAINEL_SHIZUKU = !!nativo?.painel;
+const lerJson = async <T,>(p: Promise<string> | undefined, senao: T): Promise<T> => { try { const t = await p; return t ? (JSON.parse(t) as T) : senao; } catch { return senao; } };
+export const lerPainel = () => lerJson<PainelDoShizuku | null>(nativo?.painel?.(), null);
+export const lerGastos = () => lerJson<GastoDoApp[]>(nativo?.gastos?.(), []);
+export const lerAppsDoPainel = () => lerJson<AppDoPainel[]>(nativo?.appsDoPainel?.(), []);
+export const iconeDoApp = (pacote: string): Promise<string> => nativo?.iconeDoApp?.(pacote).catch(() => '') ?? Promise.resolve('');
+export const arrumarCelular = (): Promise<string> => nativo?.arrumar?.() ?? Promise.resolve('Este app precisa ser atualizado para cuidar do celular.');
+export const desfazerCuidado = (id: string): Promise<string> => nativo?.desfazerCuidado?.(id) ?? Promise.resolve('');
+/** "" = deu certo; senão, o motivo. */
+export const mudarAppDoPainel = (pacote: string, oque: string, sim: boolean): Promise<string> => nativo?.mudarApp?.(pacote, oque, sim) ?? Promise.resolve('Este app precisa ser atualizado.');
+export const mudarPoder = (qual: Poder, sim: boolean): void => { try { nativo?.poder?.(qual, sim); } catch { /* sem a parte nativa */ } };
+export const limparCuidado = (): void => { try { nativo?.limparCuidado?.(); } catch { /* sem a parte nativa */ } };
+/** "Minha bateria tá acabando", "tá esquentando": faz aqui mesmo e conta. "" = o pedido é outra coisa. */
+export const cuidarDoCelular = async (pedido: string): Promise<string> => { try { return (await nativo?.cuidar?.(pedido)) ?? ''; } catch { return ''; } };
+/** Instala a versão nova sem a tela do Android. false = não deu, e o caminho é o instalador de sempre. */
+export const instalarSozinho = async (caminho: string): Promise<boolean> => { try { return (await nativo?.instalarSozinho?.(caminho)) ?? false; } catch { return false; } };
 
 /** O pedido que abriu o app pela bolota ("aovivo", "tela") ou "". Lido uma vez só. */
 export const tomarPedidoDaBolota = (): string => { try { return nativo?.tomarPedido?.() ?? ''; } catch { return ''; } };

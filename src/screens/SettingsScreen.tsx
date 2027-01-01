@@ -46,10 +46,11 @@ import { LumeNosApps } from '../components/lume/LumeNosApps';
 import { AjustesDoLume } from '../components/lume/AjustesDoLume';
 import { ligarBarraVidro, useBarraVidro } from '../lib/barraVidro';
 import { DesignsDosLugares } from '../components/ajustes/DesignsDosLugares';
-import { ligarLumeFora, TEM_LUME_FORA, useLumeFora } from '../lib/lumeFlutuante';
+import { lerShizuku, ligarLumeFora, TEM_LUME_FORA, TEM_PAINEL_SHIZUKU, useLumeFora } from '../lib/lumeFlutuante';
 import { ligarEconomia, useEconomia } from '../lib/ritmo';
 import { BARRA_VIDRO } from '../components/BarraVidro';
 import { SecaoNotificacoes } from './ajustes/SecaoNotificacoes';
+import { SecaoShizuku } from './ajustes/SecaoShizuku';
 import { SecaoElyPuxa } from './ajustes/SecaoElyPuxa';
 import { SecaoConexoes } from './ajustes/SecaoConexoes';
 import { VIDRO_NATIVO } from '../components/vidro/VidroNativo';
@@ -103,6 +104,7 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
     aparencia: cor.rotulo.startsWith(ROTULO_FAMILIA[familiaResolvida]) ? cor.rotulo.replace(' — ', ' · ') : `${ROTULO_FAMILIA[familiaResolvida]} · ${cor.rotulo}`,
     avisos: resumoDosAvisos(avisos, modoDaIlha() !== 'desligado'),
     lume: lume.ligado || (TEM_LUME_FORA && fora.ligada) ? 'Mexe no PC para você' : 'Botão desligado',
+    shizuku: ({ sem: 'Não instalado', parado: 'Parado', pedir: 'Falta permitir', pronto: 'Ligado' } as Record<string, string>)[lerShizuku()] ?? '',
     pc: resumoDoPc(ajustesPc),
     conexao: resumoDoPareamento(estadoPc.online, pairing.activeIp === IP_DA_PONTE, nPcs),
     sobre: `Versão ${versaoInstalada()}`,
@@ -136,7 +138,7 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
           ) : <Text variant="caption" style={{ textAlign: 'center' }}>Nada com "{busca.trim()}".</Text>
         ) : (
           <>
-            {grupo(['voce', 'ely', 'lume', 'aparencia', 'avisos'])}
+            {grupo(['voce', 'ely', 'lume', ...(TEM_PAINEL_SHIZUKU ? ['shizuku' as const] : []), 'aparencia', 'avisos'])}
             {grupo(['pc', 'conexao', 'sobre'])}
             {grupo(['perigo'])}
             <ListGroup>
@@ -154,6 +156,7 @@ export default function SettingsScreen({ pairing, onUnpair, onTrocarPc, onAdicio
       {secao === 'voce' && <SecaoVoce pairing={pairing} toast={toast} />}
       {secao === 'ely' && <SecaoEly pairing={pairing} toast={toast} />}
       {secao === 'lume' && <SecaoLume pairing={pairing} />}
+      {secao === 'shizuku' && <SecaoShizuku />}
       {secao === 'aparencia' && <SecaoAparencia pairing={pairing} />}
       {secao === 'avisos' && <SecaoAvisos pairing={pairing} />}
       {secao === 'pc' && <SecaoAjustesPc pairing={pairing} />}

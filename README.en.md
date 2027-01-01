@@ -14,6 +14,7 @@ ELYSIUM-M is the Android companion app for [ELYSIUM](https://github.com/ZakWegue
 - Study cards and questions, workout plans, rest timers, and records.
 - PC controls including screen viewing, touchpad and keyboard input, music and volume control, and file transfers.
 - Lume, an on-screen helper: ask from the phone and it works on the computer, or in Android apps when the accessibility service is enabled.
+- Battery, heat, and permissions: with the free [Shizuku](https://shizuku.rikka.app/) app it finds what is draining the phone, holds back apps in ways you can undo, and shows each app's permissions. Optional.
 - Android home-screen widgets for music, weather, Today, and PC status.
 
 ## Install

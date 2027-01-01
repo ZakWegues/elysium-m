@@ -605,6 +605,10 @@
       "destructive": true
     },
     {
+      "method": "lume.caminhos",
+      "destructive": true
+    },
+    {
       "method": "lume.celular",
       "destructive": true
     },
@@ -643,6 +647,10 @@
     {
       "method": "lume.responder",
       "destructive": true
+    },
+    {
+      "method": "lume.sugestoes",
+      "destructive": false
     },
     {
       "method": "lume.tarefas",

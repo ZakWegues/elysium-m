@@ -6,7 +6,7 @@ import { erroDe } from '../../lib/textos';
 import { haptica } from '../../lib/haptica';
 import { CORES_DO_CURSOR, nomeDaVelocidade, type PeleDoLume } from '../../lib/lumeRegras';
 import type { Pairing } from '../../lib/pairing';
-import { callRpc, type AjustesDoLume as Ajustes, type DadosDoLume, type FichaDoLume } from '../../lib/rpc';
+import { callRpc, type AjustesDoLume as Ajustes, type CaminhoDoLume, type DadosDoLume, type FichaDoLume } from '../../lib/rpc';
 import SliderVolume from '../SliderVolume';
 import { Text } from '../ui';
 import { VidroSwitch } from '../ui/VidroSwitch';
@@ -52,6 +52,17 @@ export function AjustesDoLume({ pairing, pele }: { pairing: Pairing; pele: PeleD
         <View style={{ flex: 1, gap: 2 }}><Titulo pele={pele}>Explicar os jogos em voz alta</Titulo><Text variant="caption" color={pele.fraco}>Por escrito ele sempre explica.</Text></View>
         <VidroSwitch value={a.lumeFalaNoJogo !== false} onValueChange={(v) => gravar({ lumeFalaNoJogo: v })} accessibilityLabel="Explicar os jogos em voz alta" cor={pele.destaque} polegar={pele.destaque === '#FFFFFF' ? pele.sobreDestaque : undefined} />
       </View>
+      {a.lumeAprende === undefined ? null : ([
+        ['lumePesquisa', 'Pesquisar quando não souber', 'Vai à internet só com o nome do app. Nada da sua tela sai daqui.'],
+        ['lumeResgata', 'Pegar o jogo grátis da semana', 'Na Epic, com o PC parado e só se custar R$ 0,00.'],
+        ['lumeAprende', 'Aprender com o uso', 'Guarda só os botões que deram certo, no seu PC.'],
+      ] as const).map(([chave, nome, nota]) => (
+        <View key={chave} style={styles.linha}>
+          <View style={{ flex: 1, gap: 2 }}><Titulo pele={pele}>{nome}</Titulo><Text variant="caption" color={pele.fraco}>{nota}</Text></View>
+          <VidroSwitch value={a[chave] !== false} onValueChange={(v) => gravar({ [chave]: v })} accessibilityLabel={nome} cor={pele.destaque} polegar={pele.destaque === '#FFFFFF' ? pele.sobreDestaque : undefined} />
+        </View>
+      ))}
+      {a.lumeAprende === undefined ? null : <Aprendidos pairing={pairing} pele={pele} />}
       <View style={{ gap: 12 }}>
         <Titulo pele={pele}>Programas que ele não vê nem toca</Titulo>
         {a.lumeBloqueados.length ? (
@@ -68,6 +79,28 @@ export function AjustesDoLume({ pairing, pele }: { pairing: Pairing; pele: PeleD
       </View>
       <MeusDados pairing={pairing} pele={pele} />
       {erro ? <Text color={pele.texto}>{erro}</Text> : null}
+    </View>
+  );
+}
+
+/** O que ele aprendeu em cada app, com um toque para esquecer. */
+function Aprendidos({ pairing, pele }: { pairing: Pairing; pele: PeleDoLume }) {
+  const [aberta, setAberta] = useState(false);
+  const [l, setL] = useState<CaminhoDoLume[] | null>(null);
+  const pedir = (apagar?: string) => { callRpc(pairing, 'lume.caminhos', apagar ? { apagar } : {}, SIM).then(setL).catch(() => setL((x) => x ?? [])); };
+  return (
+    <View style={{ gap: 12 }}>
+      <Pressable onPress={() => { setAberta(!aberta); if (!aberta) pedir(); }} accessibilityRole="button" accessibilityState={{ expanded: aberta }} style={[styles.linha, { minHeight: 44 }]}>
+        <Titulo pele={pele}>O que ele aprendeu</Titulo><Icone name={aberta ? 'chevron-up' : 'chevron-down'} size={20} color={pele.fraco} />
+      </Pressable>
+      {aberta && !l ? <ActivityIndicator color={pele.destaque} /> : null}
+      {aberta && l && !l.length ? <Text color={pele.fraco}>Nada ainda. Ele guarda depois que uma tarefa dá certo.</Text> : null}
+      {aberta && l ? l.map((c) => (
+        <View key={`${c.app}|${c.pedido}`} style={styles.linha}>
+          <View style={{ flex: 1 }}><Text color={pele.texto}>{c.pedido}</Text><Text variant="caption" color={pele.fraco}>{c.app}</Text></View>
+          <Pressable onPress={() => { void haptica.leve(); pedir(`${c.app}|${c.pedido}`); }} accessibilityRole="button" accessibilityLabel={`Esquecer ${c.pedido}`} hitSlop={8}><Text color={pele.destaque} style={{ fontWeight: '700' }}>Esquecer</Text></Pressable>
+        </View>
+      )) : null}
     </View>
   );
 }

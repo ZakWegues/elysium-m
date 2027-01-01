@@ -123,6 +123,7 @@ class LumeServico : Service() {
     atual = this
     pele = Pele(this)
     primeiroPlano()
+    Cuidado.Vigia.comecar(this)
     mostrarCanto()
   }
 
@@ -397,7 +398,7 @@ class LumeServico : Service() {
     cartao.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).setInterpolator(OvershootInterpolator(0.9f)).start()
 
     painel = raiz; painelParams = p; resposta = resp; status = st; onda = on; campo = ed; acao = ac; icone = ic; anexos = an; simNao = sn; linha = li; funcoes = fu; vivo = vi
-    montarFuncoes(); arrumar()
+    ideias = emptyList(); montarFuncoes(); arrumar(); sugerir()
     if (!voz) focarCampo() else if (!ocupado()) ouvir()
     if (aoVivo.isNotEmpty()) aoVivoMudou(aoVivo, "", "")
     // Aberto, mostra o que ele já estiver fazendo no PC (pedido por outro lugar também).
@@ -688,6 +689,10 @@ class LumeServico : Service() {
       l.addView(tecla(R.drawable.lume_repetir, "Repetir", "#8FE8B4", "#1F9E68") { abrirLista("tarefas") })
       l.addView(tecla(R.drawable.lume_olho, "Mostrar", "#D9B3FF", "#7B45D6") { campo?.setText("Mostra como "); campo?.setSelection(campo?.text?.length ?: 0); focarCampo() })
       f.addView(l, LinearLayout.LayoutParams(cheio, dp(78f).toInt()))
+      if (ideias.isNotEmpty()) {
+        val i = linha(); ideias.forEach { t -> i.addView(pilula(t, pele.campo, pele.texto) { enviar(t, false) }.apply { textSize = 13f; setPadding(dp(14f).toInt(), 0, dp(14f).toInt(), 0) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40f).toInt()).apply { marginEnd = dp(8f).toInt() }) }
+        f.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(i) }, 0, LinearLayout.LayoutParams(cheio, dp(40f).toInt()).apply { bottomMargin = dp(10f).toInt() })
+      }
       // PC ou celular: só aparece depois que ele liga a permissão.
       if (LumeAcesso.atual != null) f.addView(troca("No PC", "No celular", Config.noCelular(this)) { Config.noCelular(this, it); arrumar() }, LinearLayout.LayoutParams(cheio, dp(46f).toInt()).apply { topMargin = dp(10f).toInt() })
       return
@@ -723,6 +728,18 @@ class LumeServico : Service() {
         r.forEach { nome -> dentro.addView(pilula(nome, pele.campo, pele.texto) { abrirLista(""); enviar(nome, false) }, abaixo(48f)) }
         f.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(dentro) }, LinearLayout.LayoutParams(cheio, dp(56f * min(r.size, 4)).toInt()))
       }
+    }
+  }
+
+  /** Três pedidos que combinam com o app aberto. Vai ao PC só o nome do app, nunca o que está na tela. */
+  private var ideias: List<String> = emptyList()
+  private fun sugerir() {
+    val f = funcoes ?: return
+    olho.execute {
+      val q = runCatching { LumeAcesso.atual?.daFrente()?.packageName?.toString() }.getOrNull() ?: return@execute
+      val nome = Apps.nome(this, q); if (q == packageName || Bloqueio.vale(q, nome, emptyList())) return@execute
+      val r = Rede.rpc(Config.enderecos(this), Config.token(this), "lume.sugestoes", JSONObject().put("processo", q).put("titulo", nome), quem = base)?.first?.optJSONArray("pedidos") ?: return@execute
+      principal.post { if (funcoes === f && lista.isEmpty() && !ocupado() && r.length() > 0) { ideias = (0 until r.length()).map { r.optString(it) }; montarFuncoes() } }
     }
   }
 
@@ -802,6 +819,12 @@ class LumeServico : Service() {
     val ilha = Runnable { ilha(true) }
     principal.postDelayed(ilha, 3000)
     fio.execute {
+      // Bateria e calor deste celular: aqui mesmo, com ou sem o PC.
+      val cuidado = if (mostrarComo != null) "" else if (Cuidado.ehPedido(t)) { principal.post { if (meu == pedidoAtual) status?.text = "Olhando o celular" }; Cuidado.arrumar(this) } else if (Cuidado.ehDesfazer(t)) Cuidado.desfazer(this, "") else ""
+      if (cuidado.isNotEmpty()) {
+        principal.post { principal.removeCallbacks(ilha); ilha(false); if (meu == pedidoAtual) { icone?.energia = 0f; status?.text = ""; mostrar(cuidado); base?.let { falar(it, token, cuidado, meu) } } }
+        return@execute
+      }
       val falta = enderecos.isEmpty() || token.isEmpty()
       if (mostrarComo == null && Config.ehNoCelular(t, Config.noCelular(this), LumeAcesso.atual != null)) {
         val r = TarefaNoCelular.comecar(this, t, base)

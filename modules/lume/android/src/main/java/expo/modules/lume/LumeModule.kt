@@ -9,6 +9,8 @@ import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * O Lume por cima dos outros apps (24/12, no lugar da Ely flutuante). O JS liga, desliga e manda a
@@ -25,6 +27,9 @@ class LumeModule : Module() {
       return runCatching { m.sendEvent("pedido", mapOf("tipo" to tipo, "texto" to texto)) }.isSuccess
     }
   }
+
+  /** Comando do Shizuku espera resposta: em fio próprio, para não segurar o app. */
+  private fun fora(r: Promise, senao: Any, f: () -> Any) { Thread { r.resolve(runCatching(f).getOrDefault(senao)) }.start() }
 
   private val contexto: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -90,6 +95,20 @@ class LumeModule : Module() {
       val a = LumeAcesso.atual
       if (a == null) resposta.resolve("fechou") else Thread { resposta.resolve(runCatching { a.olhar(fechar, bloqueados) }.getOrDefault("fechou")) }.start()
     }
+    // ── o painel do Shizuku: bateria, calor e permissões (01/01) ──
+    AsyncFunction("painel") { resposta: Promise -> fora(resposta, "") { Cuidado.painel(contexto) } }
+    AsyncFunction("gastos") { resposta: Promise -> fora(resposta, "[]") { JSONArray(Cuidado.gastos(contexto).map { JSONObject().put("pacote", it.pacote).put("nome", it.nome).put("bateria", it.bateria).put("processador", it.processador) }).toString() } }
+    AsyncFunction("arrumar") { resposta: Promise -> fora(resposta, "Não consegui olhar o celular agora.") { Cuidado.arrumar(contexto) } }
+    /** "Minha bateria tá acabando": faz e conta. "" = o pedido é outra coisa. */
+    AsyncFunction("cuidar") { pedido: String, resposta: Promise -> fora(resposta, "") { if (Cuidado.ehPedido(pedido)) Cuidado.arrumar(contexto) else if (Cuidado.ehDesfazer(pedido)) Cuidado.desfazer(contexto, "") else "" } }
+    AsyncFunction("desfazerCuidado") { id: String, resposta: Promise -> fora(resposta, "Não consegui desfazer agora.") { Cuidado.desfazer(contexto, id) } }
+    AsyncFunction("appsDoPainel") { resposta: Promise -> fora(resposta, "[]") { Cuidado.apps(contexto).toString() } }
+    AsyncFunction("mudarApp") { pacote: String, oque: String, sim: Boolean, resposta: Promise -> fora(resposta, "Não consegui mudar agora.") { Cuidado.mudar(contexto, pacote, oque, sim) } }
+    AsyncFunction("iconeDoApp") { pacote: String, resposta: Promise -> fora(resposta, "") { Cuidado.icone(contexto, pacote) } }
+    AsyncFunction("instalarSozinho") { caminho: String, resposta: Promise -> fora(resposta, false) { Cuidado.instalar(contexto, caminho) } }
+    Function("poder") { qual: String, sim: Boolean -> Cuidado.poder(contexto, qual, sim) }
+    Function("limparCuidado") { Cuidado.limparHistorico(contexto) }
+
     Function("onde") { Config.noCelular(contexto) }
     Function("mudarOnde") { celular: Boolean -> Config.noCelular(contexto, celular) }
     AsyncFunction("noCelular") { pedido: String -> TarefaNoCelular.comecar(contexto, pedido) }

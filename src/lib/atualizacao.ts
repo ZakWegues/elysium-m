@@ -3,6 +3,7 @@ import { cabecalhoAssinado } from './assinatura';
 import * as Application from 'expo-application';
 import { File, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
+import { instalarSozinho } from './lumeFlutuante';
 import type { Pairing } from './pairing';
 import { callRpc, type PacoteAtualizacao } from './rpc';
 
@@ -204,6 +205,8 @@ export async function baixarEInstalar(
   }
   // Guarda as notas antes: depois do instalador, este processo nem existe mais.
   try { await AsyncStorage.setItem(CHAVE_NOVIDADES, JSON.stringify({ versao: pacote.versao, notas: notasLimpas(pacote.notas) })); } catch { /* só não mostra */ }
+  // Com o Shizuku e a chave ligada no painel, entra sem a tela do Android: o app fecha e abre de novo.
+  if (await instalarSozinho(arquivo.uri)) return 'nao-instalou';
   // FLAG_GRANT_READ_URI_PERMISSION (1): o instalador do sistema precisa ler o arquivo do
   // nosso cache pelo content://, que é o único jeito permitido desde o Android 7.
   await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {

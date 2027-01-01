@@ -5,12 +5,13 @@
  * Aparência). Os ids antigos (de antes da reorganização, que a Ely ainda pode mandar em
  * `ajustes/<id>`) caem no grupo novo certo.
  */
-export type SecaoAjustes = 'voce' | 'ely' | 'lume' | 'aparencia' | 'avisos' | 'pc' | 'conexao' | 'sobre' | 'perigo';
+export type SecaoAjustes = 'voce' | 'ely' | 'lume' | 'shizuku' | 'aparencia' | 'avisos' | 'pc' | 'conexao' | 'sobre' | 'perigo';
 
 export const SECOES: { id: SecaoAjustes; titulo: string; icone: string; area: 'ely' | 'hoje' | 'pc' | 'planos' | 'clima' | null }[] = [
   { id: 'voce', titulo: 'Você', icone: 'user', area: 'ely' },
   { id: 'ely', titulo: 'Ely', icone: 'message-circle', area: 'ely' },
   { id: 'lume', titulo: 'Lume', icone: 'navigation', area: 'pc' },
+  { id: 'shizuku', titulo: 'Shizuku', icone: 'shield', area: 'planos' },
   { id: 'aparencia', titulo: 'Aparência', icone: 'droplet', area: 'clima' },
   { id: 'avisos', titulo: 'Notificações', icone: 'bell', area: 'hoje' },
   { id: 'pc', titulo: 'PC', icone: 'cpu', area: 'pc' },
@@ -39,6 +40,11 @@ export const ITENS: { secao: SecaoAjustes; nome: string; palavras: string[] }[] 
   { secao: 'lume', nome: 'Cor do cursor', palavras: ['mouse', 'cor do mouse', 'cor do lume'] },
   { secao: 'lume', nome: 'Programas que ele não vê nem toca', palavras: ['bloquear', 'bloqueados', 'privacidade'] },
   { secao: 'lume', nome: 'Meus dados', palavras: ['formulario', 'preencher', 'endereco', 'escola', 'cpf', 'telefone'] },
+  { secao: 'lume', nome: 'O que o Lume aprendeu', palavras: ['aprender', 'memoria do lume', 'esquecer', 'caminhos'] },
+  { secao: 'lume', nome: 'Jogo grátis da semana', palavras: ['epic', 'resgatar', 'jogo gratis'] },
+  { secao: 'shizuku', nome: 'Bateria e calor', palavras: ['esquentando', 'quente', 'temperatura', 'gastando', 'bateria acabando'] },
+  { secao: 'shizuku', nome: 'Permissões dos apps', palavras: ['camera', 'microfone', 'localizacao', 'permissao', 'privacidade'] },
+  { secao: 'shizuku', nome: 'Congelar ou remover apps', palavras: ['desativar', 'desinstalar', 'congelar', 'segurar'] },
   { secao: 'aparencia', nome: 'Estilo', palavras: ['tema', 'basico', 'glass', 'vidro', 'stark'] },
   { secao: 'aparencia', nome: 'Claro ou escuro', palavras: ['modo escuro', 'modo claro', 'noite', 'brilho'] },
   { secao: 'aparencia', nome: 'Cor de destaque', palavras: ['cor', 'cores', 'dourado', 'elisio', 'mare', 'neon'] },

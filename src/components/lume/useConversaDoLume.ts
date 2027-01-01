@@ -5,7 +5,7 @@ import { falar, pararDeFalar } from '../../lib/falar';
 import { prepararGravador } from '../../lib/gravador';
 import { haptica } from '../../lib/haptica';
 import { lerEstadoDoLume, pararLume, pedirAoLume, recadoAoLume, responderAoLume, useEstadoDoLume } from '../../lib/lume';
-import { lerAcesso, pedirNoCelular } from '../../lib/lumeFlutuante';
+import { cuidarDoCelular, lerAcesso, pedirNoCelular } from '../../lib/lumeFlutuante';
 import { desligarLumeAoVivo, escreverNoAoVivo, ligarLumeAoVivo, lumeAoVivoLigado, mostrarAoLume, useLumeAoVivo, type Olho } from '../../lib/lumeAoVivo';
 import { ehMarcaNoPc, ehNoCelular, limparResposta, linhaDoLume, paraFalar } from '../../lib/lumeRegras';
 import { liberarMicrofone, ocuparMicrofone } from '../../lib/microfone';
@@ -86,8 +86,11 @@ export function useConversaDoLume(pairing: Pairing | null, aberto: boolean) {
   async function mandar(texto: string, falado = false) {
     const t = texto.trim();
     if (!t) return;
+    if (pairing && vivo.estado) { escreverNoAoVivo(t); return; }
+    // Bateria e calor são daqui: valem até sem o PC.
+    const cuidado = await cuidarDoCelular(t);
+    if (cuidado) { dizer('eu', t); dizer('lume', cuidado); return; }
     if (!pairing) { dizer('lume', 'Pareie o celular com o PC primeiro.'); return; }
-    if (vivo.estado) { escreverNoAoVivo(t); return; }
     dizer('eu', t);
     porVoz.current = falado;
     try {

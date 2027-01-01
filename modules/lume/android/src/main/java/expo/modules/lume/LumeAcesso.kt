@@ -58,7 +58,7 @@ class LumeAcesso : AccessibilityService() {
     override fun onReceive(c: Context, i: Intent) { interromper("a tela foi bloqueada", "parar", "tela") }
   }
 
-  override fun onServiceConnected() { atual = this }
+  override fun onServiceConnected() { atual = this; Cuidado.Vigia.comecar(this) }
   override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
   override fun onInterrupt() {}
   override fun onUnbind(i: Intent?): Boolean { interromper("a permissão foi desligada", "parar", "permissao"); fecharOlho(); desmontar(); if (atual === this) atual = null; return super.onUnbind(i) }
@@ -141,7 +141,7 @@ class LumeAcesso : AccessibilityService() {
     return null
   }
   /** O app da frente. A pílula e o painel do Lume, quando pegam o foco, não contam. */
-  private fun daFrente(): AccessibilityNodeInfo? {
+  internal fun daFrente(): AccessibilityNodeInfo? {
     val r = rootInActiveWindow ?: return null
     if (r.packageName != packageName || r.window?.type == AccessibilityWindowInfo.TYPE_APPLICATION) return r
     return runCatching { windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }?.root }.getOrNull()
@@ -410,6 +410,8 @@ class LumeAcesso : AccessibilityService() {
     val som = getSystemService(android.media.AudioManager::class.java); val midia = android.media.AudioManager.STREAM_MUSIC
     return when {
       acao == "voltar" -> performGlobalAction(GLOBAL_ACTION_BACK)
+      // O PC pediu: olha, arruma e conta no aviso deste celular.
+      acao == "chave_cuidar" -> { Thread { Cuidado.arrumarEAvisar(applicationContext) }.start(); true }
       acao.startsWith("chave_") -> Shizu.virar(this, acao.removePrefix("chave_"))
       acao == "inicio" -> performGlobalAction(GLOBAL_ACTION_HOME)
       acao == "recentes" -> performGlobalAction(GLOBAL_ACTION_RECENTS)

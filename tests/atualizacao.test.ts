@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("expo-application", () => ({ nativeApplicationVersion: "1.4.0", nativeBuildVersion: "13" }));
 vi.mock("expo-intent-launcher", () => ({ startActivityAsync: async () => ({}) }));
 vi.mock("expo-file-system", () => ({ File: class {}, Paths: {} }));
+vi.mock("../src/lib/lumeFlutuante", () => ({ instalarSozinho: async () => false }));
 
 import { compararVersoes, versaoInstalada } from "../src/lib/atualizacao";
 
