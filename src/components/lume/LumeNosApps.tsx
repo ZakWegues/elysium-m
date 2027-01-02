@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { haptica } from '../../lib/haptica';
 import { irPara } from '../../lib/irPara';
-import { abrirAppPeloNome, abrirInfoDoApp, lerAcesso, lerShizuku, mudarOnde, pedirAcesso, pedirShizuku, TEM_LUME_FORA, TEM_PAINEL_SHIZUKU, type AcessoDoLume } from '../../lib/lumeFlutuante';
+import { abrirAppPeloNome, abrirInfoDoApp, lerAcesso, lerShizuku, mudarOnde, pedirAcesso, pedirShizuku, SITE_DO_SHIZUKU, TEM_LUME_FORA, TEM_PAINEL_SHIZUKU, type AcessoDoLume } from '../../lib/lumeFlutuante';
 import type { PeleDoLume } from '../../lib/lumeRegras';
 import { Text } from '../ui';
 
@@ -68,7 +68,7 @@ function Shizuku({ pele }: { pele: PeleDoLume }) {
   }, []);
   if (!s) return null;
   const passo = ({
-    sem: ['Com o app gratuito Shizuku, ele liga e desliga Wi-Fi, Bluetooth, brilho e modo escuro na hora.', 'Ver o Shizuku', () => { void Linking.openURL('https://shizuku.rikka.app/download/'); }],
+    sem: ['Com o app gratuito Shizuku, ele liga e desliga Wi-Fi, Bluetooth, brilho e modo escuro na hora.', 'Ver o Shizuku', () => { void Linking.openURL(SITE_DO_SHIZUKU); }],
     parado: ['O Shizuku está instalado e parado. Abra ele e toque em Iniciar. Depois de reiniciar o celular, é preciso iniciar de novo.', 'Abrir o Shizuku', () => { void abrirAppPeloNome('Shizuku', ['moe.shizuku.privileged.api']); }],
     pedir: ['Falta só você permitir.', 'Permitir', () => { pedirShizuku(); setTimeout(() => setS(lerShizuku()), 4000); }],
   } as Record<string, [string, string, () => void]>)[s];

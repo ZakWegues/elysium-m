@@ -38,7 +38,7 @@ class LumeModule : Module() {
     Name("Lume")
     // O que ele tocou na bolota e quem faz é o app: "aovivo", "parar", "texto" e "tela".
     Events("pedido")
-    OnCreate { vivo = this@LumeModule }
+    OnCreate { vivo = this@LumeModule; runCatching { Shizu.ouvir { avisar("shizuku") } } }
     OnDestroy { if (vivo === this@LumeModule) vivo = null }
     /** O pedido que abriu o app (a bolota, com o app fechado). Lido uma vez só. */
     Function("tomarPedido") { val p = pendente; pendente = ""; p }
@@ -89,6 +89,16 @@ class LumeModule : Module() {
     }
     Function("shizuku") { Shizu.estado(contexto) }
     Function("pedirShizuku") { Shizu.pedir() }
+    /** Testa cada função do Shizuku sem mudar nada. */
+    AsyncFunction("testarShizuku") { resposta: Promise -> fora(resposta, "[]") { Shizu.testar(contexto).toString() } }
+    /** O Shizuku só fala com quem abriu depois dele: fecha por completo e abre de novo. */
+    Function("reabrir") {
+      val casa = contexto.applicationContext
+      casa.packageManager.getLaunchIntentForPackage(casa.packageName)?.component?.let { casa.startActivity(Intent.makeRestartActivityTask(it)); Runtime.getRuntime().exit(0) }
+    }
+    /** "Liga o Wi-Fi do celular": reconhece na hora; quem faz é `virarChaves`. */
+    Function("ehChave") { pedido: String -> Chaves.entender(pedido).isNotEmpty() }
+    AsyncFunction("virarChaves") { pedido: String, resposta: Promise -> fora(resposta, "Não consegui mexer no celular agora.") { Aparelho.virar(contexto, pedido) } }
     // 01/01: a tela deste celular na conversa ao vivo. Espera mudar; no máximo uma imagem por segundo.
     // Em fio próprio: a espera não pode segurar as outras chamadas do app.
     AsyncFunction("olhar") { fechar: Boolean, bloqueados: List<String>, resposta: Promise ->

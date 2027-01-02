@@ -6,7 +6,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { luminancia } from '../../widgets/icones';
 import { useAVista } from '../AbaViva';
-import { useEconomia } from '../../lib/ritmo';
+import { useOcioso } from '../../lib/ritmo';
 
 /**
  * 09/12 — o gradiente vivo (o dono: "um gradiente indo e voltando, como na Hyper Island, na música
@@ -15,7 +15,7 @@ import { useEconomia } from '../../lib/ritmo';
  * Três camadas: o fundo em diagonal com os tons fundos, duas faixas de brilho largas (220% da
  * largura) que vão e voltam em sentidos opostos devagar (~10 s), e uma sombra embaixo que dá
  * profundidade e segura o texto. Só transform e opacidade, na thread de UI — nada de shader nem
- * blur. Para fora da tela, com "reduzir movimento" e com a economia de bateria.
+ * blur. Para fora da tela, com "reduzir movimento" com a economia de bateria e depois de 20 s sem toque, ele para.
  */
 export function GradienteVivo({ fundo, brilho, style, children, duracaoMs = 10_000, forca = 1, ativo = true }: {
   fundo: readonly [string, string, string, string];
@@ -29,11 +29,11 @@ export function GradienteVivo({ fundo, brilho, style, children, duracaoMs = 10_0
   ativo?: boolean;
 }) {
   const aVista = useAVista();
-  const economia = useEconomia();
+  const ocioso = useOcioso();
   const reduzir = useReducedMotion();
   const fase = useSharedValue(0);
   const [largura, setLargura] = useState(0);
-  const anda = ativo && aVista && !economia && !reduzir;
+  const anda = ativo && aVista && !ocioso && !reduzir;
 
   useEffect(() => {
     if (!anda) { cancelAnimation(fase); return; }

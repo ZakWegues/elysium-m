@@ -1,0 +1,75 @@
+package expo.modules.lume
+
+import java.text.Normalizer
+
+/** Uma chave do celular: a ordem ("chave_wifi_1"), o que contar quando deu certo e a página de Configurações dela. */
+internal data class Chave(val acao: String, val fala: String, val pagina: String, val nome: String)
+
+/**
+ * "Liga o Wi-Fi do celular", "acende a lanterna", "brilho em 40%" (02/01): entendido aqui mesmo, sem PC e sem IA.
+ * Antes ia ao PC e voltava pela permissão de tocar na tela; faltando um dos dois, não acontecia nada. Pura.
+ */
+internal object Chaves {
+  private class Regra(val nome: Regex, val chave: String, val fala: String, val pagina: String, /** um PC não tem: vale sem dizer "celular" */ val soAqui: Boolean = false)
+  private val REGRAS = listOf(
+    Regra(Regex("modo aviao"), "aviao", "o modo avião", "AIRPLANE_MODE", true),
+    Regra(Regex("dados(?: moveis)?|internet movel|4g|5g"), "dados", "os dados móveis", "NETWORK_OPERATOR", true),
+    Regra(Regex("nfc"), "nfc", "o NFC", "NFC", true),
+    Regra(Regex("rotacao(?: automatica)?(?: da tela)?|giro automatico"), "giro", "a rotação automática", "DISPLAY", true),
+    Regra(Regex("wi-?fi|internet do wi-?fi"), "wifi", "o Wi-Fi", "WIFI"),
+    Regra(Regex("bluetooth|blutooth|blutuf"), "bluetooth", "o Bluetooth", "BLUETOOTH"),
+    Regra(Regex("localizacao|gps"), "local", "a localização", "LOCATION_SOURCE"),
+    Regra(Regex("(?:modo |tema )?(?:escuro|noturno)"), "escuro", "o modo escuro", "DISPLAY"),
+    Regra(Regex("(?:modo )?(?:de )?economia(?: de (?:bateria|energia))?"), "economia", "a economia de bateria", "BATTERY_SAVER"),
+    Regra(Regex("(?:modo )?nao (?:perturbe|incomode)"), "silencio", "o Não perturbe", "ZEN_MODE"),
+  )
+  private val NORMAL = Regex("[\\u0300-\\u036f]")
+  private val DAQUI = Regex("\\b(?:aqui )?(?:no|do|pelo|neste|nesse|deste|desse) (?:meu )?(?:celular|telefone|aparelho)\\b")
+  private val DO_PC = Regex("\\b(?:pc|computador|notebook)\\b")
+  private val VIA = Regex("\\b(?:via|pelo|com|usa|use|usando)(?: o)? (?:sh?|x)i[mn]?[zs]u[kc][uo]\\b")
+  private val RODEIO = Regex("^(?:(?:lume|ely|ei|o|oi|agora|ai|por favor|pode|mano|cara|entao|tem como|voce pode|vc pode|consegue|da pra|eu quero que voce|quero que voce)[, ]+)+")
+  /** "Coloca o celular no modo avião": o aparelho no meio da frase não muda o pedido. */
+  private val APARELHO = Regex("^(\\w+) (?:o )?(?:meu )?(?:celular|telefone) (?=(?:no|em|do) )")
+  private val RABO = Regex("(?:[, ]+(?:ai|agora|por favor|pra mim|para mim|mano|cara))+$")
+  private val LIGA = Regex("(?:lig|ativ|habilit|acend|coloc|bot|deix|poe|ponh)\\w*(?: (?:no|em|n?[oa]s?))? (.+)")
+  private val DESLIGA = Regex("(?:deslig|desativ|desabilit|apag|tir|sai)\\w*(?: (?:d?[oa]s?))? (.+)")
+  private val BRILHO = Regex("(?:(?:bot|coloc|deix|poe|ponh|mud)\\w* )?(?:o )?brilho (?:da tela )?(?:no|na|em|a|pra|para) (maximo|talo|minimo|metade|\\d{1,3})(?: ?%| por cento)?")
+  private val VOLUME = Regex("(?:(?:bot|coloc|deix|poe|ponh|mud)\\w* )?(?:o )?(?:volume|som) (?:no|na|em|a|pra|para) (maximo|talo|ultimo|metade|\\d{1,3})(?: ?%| por cento)?")
+
+  private fun norm(t: String) = Normalizer.normalize(t, Normalizer.Form.NFD).replace(NORMAL, "").lowercase().replace(Regex("\\s+"), " ").trim()
+  private fun quanto(t: String, menor: Int) = when (t) { "maximo", "talo", "ultimo" -> 100; "metade" -> 50; "minimo" -> menor; else -> t.toInt().coerceIn(menor, 100) }
+
+  /** As chaves pedidas, na ordem. Vazio: é outra coisa, ou não dá para saber se é deste celular. `aqui`: o Lume está no modo celular. */
+  fun entender(pedido: String, aqui: Boolean = false): List<Chave> {
+    var t = norm(pedido)
+    if (t.length > 160 || DO_PC.containsMatchIn(t)) return emptyList()
+    val meu = aqui || DAQUI.containsMatchIn(t) || VIA.containsMatchIn(t)
+    t = t.replace(VIA, " ").replace(DAQUI, " ").replace(Regex("[.!?]+$"), "").replace(Regex("\\s+"), " ").trim().replace(RODEIO, "").replace(APARELHO, "$1 ").replace(RABO, "").trim()
+    val partes = t.split(Regex(",? e (?:depois |tambem )?|, ")).map { it.trim().trimEnd(',') }.filter { it.isNotEmpty() }
+    var verbo: Boolean? = null
+    return partes.map { p ->
+      // "Liga o Wi-Fi e o Bluetooth": o verbo vale para a lista toda.
+      val c = uma(p, meu, null) ?: verbo?.let { uma(p.replace(Regex("^(?:o|a|os|as) "), ""), meu, it) } ?: return emptyList()
+      if (c.acao.startsWith("chave_") && !c.acao.startsWith("chave_brilho")) verbo = c.acao.endsWith("_1")
+      c
+    }
+  }
+  private fun uma(p: String, meu: Boolean, verbo: Boolean?): Chave? {
+    if (Regex("(?:lig|acend)\\w* (?:a )?(?:lanterna|luz do flash|flash)").matches(p)) return Chave("lanterna", "Liguei a lanterna.", "", "a lanterna")
+    if (Regex("(?:deslig|apag)\\w* (?:a )?(?:lanterna|luz do flash|flash)").matches(p)) return Chave("sem_lanterna", "Desliguei a lanterna.", "", "a lanterna")
+    if (meu) {
+      BRILHO.matchEntire(p)?.let { val n = quanto(it.groupValues[1], 1); return Chave("chave_brilho_$n", "Brilho em $n%.", "DISPLAY", "o brilho") }
+      VOLUME.matchEntire(p)?.let { val n = quanto(it.groupValues[1], 0); return Chave("volume_$n", "Volume em $n%.", "", "o volume") }
+      if (Regex("(?:aument|sob)\\w* (?:o )?(?:volume|som)").matches(p)) return Chave("volume_mais", "Aumentei o volume.", "", "o volume")
+      if (Regex("(?:diminu|abaix|baix)\\w* (?:o )?(?:volume|som)").matches(p)) return Chave("volume_menos", "Abaixei o volume.", "", "o volume")
+    }
+    val sim: Boolean; val alvo: String
+    if (verbo != null) { sim = verbo; alvo = p }
+    else {
+      val d = DESLIGA.matchEntire(p); val l = if (d == null) LIGA.matchEntire(p) else null
+      sim = l != null; alvo = (d ?: l ?: return null).groupValues[1]
+    }
+    val r = REGRAS.firstOrNull { it.nome.matches(alvo) && (meu || it.soAqui) } ?: return null
+    return Chave("chave_${r.chave}_${if (sim) 1 else 0}", "${if (sim) "Liguei" else "Desliguei"} ${r.fala}.", r.pagina, r.fala)
+  }
+}

@@ -6,8 +6,9 @@ import { haQuanto } from '../../components/conexao/IndicadorConexao';
 import { haptica } from '../../lib/haptica';
 import {
   abrirAppPeloNome, abrirInfoDoApp, arrumarCelular, atualizarLumeFora, desfazerCuidado, iconeDoApp, lerAcesso, lerAppsDoPainel, lerGastos, lerPainel, limparCuidado, ligarLumeFora, mudarAppDoPainel, mudarPoder,
-  pedirAcesso, pedirShizuku, TEM_PAINEL_SHIZUKU, useLumeFora, type AppDoPainel, type GastoDoApp, type PainelDoShizuku, type Poder,
+  ouvirABolota, pedirAcesso, pedirShizuku, reabrirApp, SITE_DO_SHIZUKU, TEM_PAINEL_SHIZUKU, TEM_TESTE_SHIZUKU, testarShizuku, useLumeFora, type AppDoPainel, type GastoDoApp, type PainelDoShizuku, type PassoDoTeste, type Poder,
 } from '../../lib/lumeFlutuante';
+import { diagTela } from '../../lib/telaDiag';
 import { comAlfa, useTheme } from '../../theme';
 
 const PODERES: [Poder, string, string][] = [
@@ -19,7 +20,7 @@ const PODERES: [Poder, string, string][] = [
 ];
 const PASSO: Record<string, { titulo: string; texto: string; botao: string }> = {
   sem: { titulo: 'Shizuku não instalado', texto: 'É um app gratuito. Com ele, o Lume mexe no celular na hora.', botao: 'Ver o Shizuku' },
-  parado: { titulo: 'Shizuku parado', texto: 'Abra o Shizuku e toque em Iniciar. Depois de reiniciar o celular, precisa iniciar de novo.', botao: 'Abrir o Shizuku' },
+  parado: { titulo: 'O Shizuku não respondeu', texto: 'Abra ele e toque em Iniciar. Depois de reiniciar o celular, precisa iniciar de novo.', botao: 'Abrir o Shizuku' },
   pedir: { titulo: 'Falta a sua permissão', texto: 'O Shizuku está ligado. Falta deixar o ELYSIUM usar.', botao: 'Permitir' },
 };
 
@@ -35,6 +36,8 @@ export function SecaoShizuku() {
   const [cuidando, setCuidando] = useState(false);
   const [disse, setDisse] = useState('');
   const [aberto, setAberto] = useState<string | null>(null);
+  const [testando, setTestando] = useState(false);
+  const [teste, setTeste] = useState<PassoDoTeste[] | null>(null);
   const ler = useCallback(() => {
     setAcesso(lerAcesso()); atualizarLumeFora();
     void lerPainel().then((x) => { setP(x); if (x?.estado === 'pronto') void lerGastos().then(setGastos); else setGastos([]); });
@@ -43,18 +46,28 @@ export function SecaoShizuku() {
   useEffect(() => {
     ler();
     const s = AppState.addEventListener('change', (v) => { if (v === 'active') { ler(); setTimeout(ler, 900); } });
-    return () => s.remove();
+    // Ligou, caiu ou foi permitido: o nativo avisa.
+    const largar = ouvirABolota((tipo) => { if (tipo === 'shizuku') ler(); });
+    return () => { s.remove(); largar(); };
   }, [ler]);
 
   if (!TEM_PAINEL_SHIZUKU) return <Text color={palette.textMuted}>Este painel chega com a próxima versão do app neste celular.</Text>;
   if (!p) return <Esqueleto linhas={3} />;
   const pronto = p.estado === 'pronto', passo = PASSO[p.estado];
   const resolver = () => {
-    if (p.estado === 'sem') void Linking.openURL('https://shizuku.rikka.app/download/');
+    if (p.estado === 'sem') void Linking.openURL(SITE_DO_SHIZUKU);
     else if (p.estado === 'parado') void abrirAppPeloNome('Shizuku', ['moe.shizuku.privileged.api']);
     else { pedirShizuku(); setTimeout(ler, 4000); }
   };
   const cuidar = async () => { setCuidando(true); setDisse(''); setDisse(await arrumarCelular()); setCuidando(false); void haptica.leve(); ler(); };
+  const testar = async () => {
+    setTestando(true); setTeste(null);
+    const l = await testarShizuku();
+    setTeste(l); setTestando(false); void haptica.leve(); ler();
+    // Só o nome do teste e o motivo: é o que dá para consertar de longe.
+    diagTela(`shizuku ${p?.versao ?? ''}: ${l.filter((x) => x.certo).length} de ${l.length}`);
+    for (const x of l) if (!x.certo || x.nome.startsWith('Caminho')) diagTela(`shizuku ${x.certo ? 'ok' : 'falhou'} · ${x.nome}: ${x.texto}`);
+  };
   const voltar = async (id: string) => { const t = await desfazerCuidado(id); if (t) toast.mostrar(t); ler(); };
   const mudar = async (a: AppDoPainel, oque: string, sim: boolean): Promise<boolean> => {
     const erro = await mudarAppDoPainel(a.pacote, oque, sim);
@@ -89,7 +102,40 @@ export function SecaoShizuku() {
             {disse ? <Text variant="body">{disse}</Text> : null}
           </>
         ) : <Button title={passo?.botao ?? 'Ver de novo'} size="g" largo onPress={resolver} />}
+        {p.estado === 'parado' && TEM_TESTE_SHIZUKU ? (
+          <View style={{ gap: 6 }}>
+            <Text variant="caption">Lá já está ligado? Então é só reabrir o ELYSIUM: o Shizuku só fala com quem abriu depois dele.</Text>
+            <Button title="Reabrir o ELYSIUM" variant="secondary" onPress={reabrirApp} />
+          </View>
+        ) : null}
       </Card>
+
+      {p.velho ? (
+        <Card style={{ gap: 10 }}>
+          <Text variant="subheading">Seu Shizuku é antigo</Text>
+          <Text variant="body">A versão {p.versao?.split('.r')[0]} parou em 2025 e falha no Android 17. O Shizuku-Next continua o projeto e funciona com os mesmos apps.</Text>
+          <Text variant="caption">Remova o antigo, instale o novo, toque em Iniciar e volte aqui. Ele é de código aberto, mas não é dos autores originais, e quem usa o Shizuku ganha muito poder no celular.</Text>
+          <Button title="Ver o Shizuku-Next" variant="secondary" largo onPress={() => void Linking.openURL(SITE_DO_SHIZUKU)} />
+        </Card>
+      ) : null}
+
+      {TEM_TESTE_SHIZUKU && p.estado !== 'sem' ? (
+        <View style={{ gap: tokens.spacing.sm }}>
+          <SectionHeader titulo="Testar o Shizuku" />
+          <Text variant="caption">Confere cada função sem mudar nada no celular.</Text>
+          <Button title={testando ? 'Testando' : 'Testar agora'} variant="secondary" largo loading={testando} onPress={() => void testar()} />
+          {teste ? (
+            <ListGroup>
+              {teste.map((x, i) => (
+                <ListRow key={x.nome} titulo={x.nome} detalhe={x.texto} divisor={i > 0} direita={<Icone name={x.certo ? 'check' : 'x'} size={20} color={x.certo ? palette.success : palette.error} />} />
+              ))}
+            </ListGroup>
+          ) : null}
+          {teste?.some((x) => !x.certo && /security|permission|denied|not allowed/i.test(x.texto)) ? (
+            <Text variant="caption">No Xiaomi e no POCO, ligue "Depuração USB (configurações de segurança)" nas opções do desenvolvedor e teste de novo.</Text>
+          ) : null}
+        </View>
+      ) : null}
 
       {pronto && gastos?.length ? (
         <View style={{ gap: tokens.spacing.sm }}>

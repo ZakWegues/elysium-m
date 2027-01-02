@@ -14,8 +14,8 @@ import AnimatedReanimated, {
   FadeInDown, ReduceMotion, runOnJS, useAnimatedStyle, useSharedValue, withDecay, withDelay, withRepeat, withSequence, withSpring, withTiming,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { alvoDoCuidado, pedidoPeloShizuku } from '../lib/cuidarNoChat';
-import { cuidarDoCelular, ehCuidado, pedirNoCelular } from '../lib/lumeFlutuante';
+import { alvoDoCuidado, pedidoPeloShizuku, pediuPeloShizuku } from '../lib/cuidarNoChat';
+import { cuidarDoCelular, ehChave, ehCuidado, pedirNoCelular, virarChaves } from '../lib/lumeFlutuante';
 import { abrirFalaAntecipada, elyMuda, falaAntecipadaLigada, falar, FalaAntecipada, falarSozinha, lerRespostasEscritas, pararDeFalar } from '../lib/falar';
 import { definirFaseDaBolota, nivelDaBolota } from '../lib/bolota';
 import { CICLO_PENSANDO_MS } from '../lib/esferaLogica';
@@ -698,9 +698,13 @@ export default function ChatScreen({
 
   /** O que ele já pediu nesta conversa: "faz você" é o pedido de antes. */
   const pedidosDeAntes = (agora: string) => messages.filter((m) => m.from === 'me' && m.text !== agora).slice(-3).map((m) => m.text);
-  const doCelular = (t: string) => !!alvoDoCuidado(t, pedidosDeAntes(t), ehCuidado) || !!pedidoPeloShizuku(t, pedidosDeAntes(t));
+  /** "Desliga o Bluetooth do celular", ou "faz via Shizuku" depois de pedir isso: uma chave que vira aqui mesmo. */
+  const chaveDaqui = (t: string): string | null => [t, `${pedidoPeloShizuku(t, pedidosDeAntes(t)) ?? t} via Shizuku`].find((x, i) => (!i || pediuPeloShizuku(t)) && ehChave(x)) ?? null;
+  const doCelular = (t: string) => !!chaveDaqui(t) || !!alvoDoCuidado(t, pedidosDeAntes(t), ehCuidado) || !!pedidoPeloShizuku(t, pedidosDeAntes(t));
   /** Arruma este celular (bateria, calor, som) ou passa o pedido ao Lume. null = era só conversa. */
   async function fazerNoCelular(t: string): Promise<string | null> {
+    const chave = chaveDaqui(t);
+    if (chave) return (await virarChaves(chave)) || 'Não consegui mexer no celular agora.';
     const cuidado = alvoDoCuidado(t, pedidosDeAntes(t), ehCuidado);
     if (cuidado) return (await cuidarDoCelular(cuidado)) || 'Não consegui olhar o celular agora.';
     const r = await pedirNoCelular(pedidoPeloShizuku(t, pedidosDeAntes(t)) ?? t).catch(() => 'Não consegui mexer no celular agora.');

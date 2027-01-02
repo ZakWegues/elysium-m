@@ -112,7 +112,9 @@ export async function subirLembrancas(pairing: Pairing): Promise<number> {
   for (const t of novos) {
     try { await callRpc(pairing, 'memory.add', { text: t }); subiu++; } catch { break; }
   }
-  await AsyncStorage.setItem(CHAVE_NOVOS, JSON.stringify(novos.slice(subiu)));
+  // Relê: o que foi anotado enquanto estas subiam não pode sumir.
+  const agora = JSON.parse((await AsyncStorage.getItem(CHAVE_NOVOS)) ?? '[]') as string[];
+  await AsyncStorage.setItem(CHAVE_NOVOS, JSON.stringify(agora.slice(subiu)));
   return subiu;
 }
 

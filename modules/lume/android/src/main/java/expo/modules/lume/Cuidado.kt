@@ -294,7 +294,7 @@ internal object Cuidado {
       oque.startsWith("perm:") && pode(c, "permissoes") -> { val g = oque.removePrefix("perm:"); if (permissao(c, pacote, g, sim)) (if (sim) "Dei $g para $nome." else "Tirei $g de $nome.") to (if (sim) "tirar:$pacote:$g" else "dar:$pacote:$g") else null }
       else -> return "Esse poder está desligado no painel."
     }
-    feito ?: return "O Android não deixou mudar isso em $nome." + if (Build.MANUFACTURER.equals("xiaomi", true)) " No Xiaomi e no POCO, ligue \"Depuração USB (configurações de segurança)\" nas opções do desenvolvedor." else ""
+    feito ?: return "O Android não deixou mudar isso em $nome." + (if (Shizu.motivo.isEmpty()) "" else " (${Shizu.motivo})") + Aparelho.dicaXiaomi()
     guardar(c, feito.first, JSONArray().apply { feito.second?.let { put(it) } })
     return ""
   }
@@ -315,7 +315,7 @@ internal object Cuidado {
 
   fun painel(c: Context): String {
     val s = saude(c); val poderes = JSONObject(); PODERES.forEach { poderes.put(it, pode(c, it)) }
-    return JSONObject().put("estado", Shizu.estado(c)).put("poderes", poderes).put("historico", historico(c)).put("segurados", segurados(c).size).put("congelados", congelados(c).size)
+    return JSONObject().put("estado", Shizu.estado(c)).put("versao", Shizu.versao(c)).put("velho", Shizu.velho(c)).put("poderes", poderes).put("historico", historico(c)).put("segurados", segurados(c).size).put("congelados", congelados(c).size)
       .put("vigia", Vigia.ligado).put("saude", JSONObject().put("nivel", s.nivel).put("graus", s.graus.toDouble()).put("carregando", s.carregando).put("economia", s.economia)).toString()
   }
 

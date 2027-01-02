@@ -1,5 +1,6 @@
 import { requireOptionalNativeModule } from 'expo';
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 import type { Pairing } from './pairing';
 import { enderecosDe } from './notificacoesLidas';
 import type { PeleDoLume } from './lumeRegras';
@@ -42,6 +43,11 @@ type Nativo = {
   // A partir do 3.1.1.
   ehCuidado?(pedido: string): boolean;
   mutar?(sim: boolean): void;
+  // A partir do 3.2.0: testar o Shizuku e virar as chaves daqui, sem PC.
+  testarShizuku?(): Promise<string>;
+  reabrir?(): void;
+  ehChave?(pedido: string): boolean;
+  virarChaves?(pedido: string): Promise<string>;
   // A partir do APK 2.38.0: a bolota do canto pede e o app faz; abrir app pelo nome do ícone.
   tomarPedido?(): string;
   aoVivo?(estado: string, quem: string, texto: string): void;
@@ -67,13 +73,15 @@ export const pedirNoCelular = (pedido: string): Promise<string> => nativo?.noCel
 export const olharAqui = (fechar: boolean, bloqueados: string[] = []): Promise<string> => nativo?.olhar?.(fechar, bloqueados) ?? Promise.resolve('fechou');
 /** O Shizuku vira as chaves do Android na hora: "sem", "parado", "pedir", "pronto"; "" = este APK não sabe. */
 export const lerShizuku = (): string => { try { return nativo?.shizuku?.() ?? ''; } catch { return ''; } };
+/** O oficial parou em 2025 e falha a partir do Android 17; o Shizuku-Next continua o projeto. */
+export const SITE_DO_SHIZUKU = Platform.OS === 'android' && Number(Platform.Version) >= 37 ? 'https://github.com/rushiranpise/Shizuku-Next/releases/latest' : 'https://shizuku.rikka.app/download/';
 export const pedirShizuku = (): void => { try { nativo?.pedirShizuku?.(); } catch { /* sem ele */ } };
 
 /** O painel do Shizuku (01/01): o que ele pode, o que fez e cada app com as permissões. */
 export type Poder = 'fundo' | 'permissoes' | 'congelar' | 'atualizar' | 'avisar';
 export type FeitoNoCelular = { id: string; em: number; texto: string; voltas: string[]; desfeito?: boolean };
 export type PainelDoShizuku = {
-  estado: string; poderes: Record<Poder, boolean>; historico: FeitoNoCelular[]; segurados: number; congelados: number; vigia: boolean;
+  estado: string; /** do app Shizuku */ versao?: string; /** o oficial, que falha no Android 17 */ velho?: boolean; poderes: Record<Poder, boolean>; historico: FeitoNoCelular[]; segurados: number; congelados: number; vigia: boolean;
   saude: { nivel: number; graus: number; carregando: boolean; economia: boolean };
 };
 export type GastoDoApp = { pacote: string; nome: string; bateria: number; processador: number };
@@ -94,6 +102,15 @@ export const limparCuidado = (): void => { try { nativo?.limparCuidado?.(); } ca
 export const cuidarDoCelular = async (pedido: string): Promise<string> => { try { return (await nativo?.cuidar?.(pedido)) ?? ''; } catch { return ''; } };
 /** O pedido é de arrumar este celular (bateria, calor, som baixo)? Só reconhece, não faz. */
 export const ehCuidado = (pedido: string): boolean => { try { return nativo?.ehCuidado?.(pedido) ?? false; } catch { return false; } };
+/** "Liga o Wi-Fi do celular", "acende a lanterna": só reconhece. Quem faz é `virarChaves`, aqui mesmo, e conta. */
+export const ehChave = (pedido: string): boolean => { try { return nativo?.ehChave?.(pedido) ?? false; } catch { return false; } };
+export const virarChaves = async (pedido: string): Promise<string> => { try { return (await nativo?.virarChaves?.(pedido)) ?? ''; } catch { return ''; } };
+/** Cada passo do teste do Shizuku. Nada muda no celular. null = este APK não tem. */
+export type PassoDoTeste = { nome: string; certo: boolean; texto: string };
+export const TEM_TESTE_SHIZUKU = !!nativo?.testarShizuku;
+export const testarShizuku = () => lerJson<PassoDoTeste[]>(nativo?.testarShizuku?.(), []);
+/** Fecha o app por completo e abre de novo: o Shizuku só fala com quem abriu depois dele. */
+export const reabrirApp = (): void => { try { nativo?.reabrir?.(); } catch { /* sem a parte nativa */ } };
 /** A Ely no mudo também vale na bolota, que fala por conta própria. */
 export const mutarBolota = (sim: boolean): void => { try { nativo?.mutar?.(sim); } catch { /* sem a parte nativa */ } };
 /** Instala a versão nova sem a tela do Android. false = não deu, e o caminho é o instalador de sempre. */

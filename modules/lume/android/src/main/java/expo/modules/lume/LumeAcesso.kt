@@ -407,7 +407,6 @@ class LumeAcesso : AccessibilityService() {
 
   /** O que o Android faz sozinho: voltar, notificações, print, lanterna, volume, uma página das Configurações. */
   private fun sistema(acao: String): Boolean {
-    val som = getSystemService(android.media.AudioManager::class.java); val midia = android.media.AudioManager.STREAM_MUSIC
     return when {
       acao == "voltar" -> performGlobalAction(GLOBAL_ACTION_BACK)
       // O PC pediu: olha, arruma e conta no aviso deste celular.
@@ -419,16 +418,7 @@ class LumeAcesso : AccessibilityService() {
       acao == "rapidos" -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
       acao == "bloquear" -> Build.VERSION.SDK_INT >= 28 && performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
       acao == "print" -> Build.VERSION.SDK_INT >= 28 && performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
-      acao == "lanterna" || acao == "sem_lanterna" -> runCatching {
-        val c = getSystemService(android.hardware.camera2.CameraManager::class.java)
-        val id = c.cameraIdList.first { c.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
-        c.setTorchMode(id, acao == "lanterna")
-      }.isSuccess
-      acao == "volume_mais" || acao == "volume_menos" -> { val para = if (acao == "volume_mais") android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER; repeat(3) { som.adjustStreamVolume(midia, para, android.media.AudioManager.FLAG_SHOW_UI) }; true }
-      acao.startsWith("volume_") -> { val n = acao.removePrefix("volume_").toIntOrNull()?.coerceIn(0, 100) ?: return false; som.setStreamVolume(midia, Math.round(som.getStreamMaxVolume(midia) * n / 100f), android.media.AudioManager.FLAG_SHOW_UI); true }
-      acao.startsWith("ajustes_") && Regex("ajustes_[A-Z_]{3,40}").matches(acao) ->
-        listOf("android.settings.${acao.removePrefix("ajustes_")}_SETTINGS", "android.settings.SETTINGS").any { runCatching { startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
-      else -> false
+      else -> Aparelho.fazer(this, acao)
     }
   }
 

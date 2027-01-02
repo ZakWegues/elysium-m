@@ -820,7 +820,7 @@ class LumeServico : Service() {
     principal.postDelayed(ilha, 3000)
     fio.execute {
       // Bateria e calor deste celular: aqui mesmo, com ou sem o PC.
-      val cuidado = if (mostrarComo != null) "" else { if (Cuidado.ehPedido(t) || Cuidado.ehSom(t)) principal.post { if (meu == pedidoAtual) status?.text = "Olhando o celular" }; Cuidado.atender(this, t) }
+      val cuidado = if (mostrarComo != null) "" else { if (Cuidado.ehPedido(t) || Cuidado.ehSom(t)) principal.post { if (meu == pedidoAtual) status?.text = "Olhando o celular" }; Cuidado.atender(this, t).ifEmpty { Aparelho.virar(this, t, Config.ehNoCelular(t, Config.noCelular(this), true)) } }
       if (cuidado.isNotEmpty()) {
         principal.post { principal.removeCallbacks(ilha); ilha(false); if (meu == pedidoAtual) { icone?.energia = 0f; status?.text = ""; mostrar(cuidado); base?.let { falar(it, token, cuidado, meu) } } }
         return@execute

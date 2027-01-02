@@ -9,6 +9,7 @@ import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useS
 import { paletaViva } from '../widgets/icones';
 import { useMidiaDoCelular, type MidiaCel, type OpMidia } from '../lib/midiaCelular';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useOcioso } from '../lib/ritmo';
 import { minutos } from '../lib/tempoDaFaixa';
 import { TrilhaDeTempo } from '../components/TrilhaDeTempo';
 import { Pairing } from '../lib/pairing';
@@ -30,12 +31,12 @@ const POLL_MS = 5000;
  * enquanto toca (só transform, na thread de UI; pausada, para).
  */
 function CapaViva({ uri, tocando, raio, sombra }: { uri: string; tocando: boolean; raio: number; sombra: string }) {
-  const e = useSharedValue(1);
+  const e = useSharedValue(1), viva = !useOcioso() && tocando;
   useEffect(() => {
-    if (!tocando) { cancelAnimation(e); e.value = withTiming(1, { duration: 400 }); return; }
+    if (!viva) { cancelAnimation(e); e.value = withTiming(1, { duration: 400 }); return; }
     e.value = withRepeat(withTiming(1.035, { duration: 2600, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.System }), -1, true);
     return () => cancelAnimation(e);
-  }, [tocando, e]);
+  }, [viva, e]);
   const estilo = useAnimatedStyle(() => ({ transform: [{ scale: e.value }] }));
   return (
     <Animated.View style={[{ width: '100%', aspectRatio: 1, borderRadius: raio, shadowColor: sombra, shadowOpacity: 0.6, shadowRadius: 24, elevation: 18 }, estilo]}>

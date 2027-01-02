@@ -418,7 +418,11 @@ function AppInner() {
     if (status !== 'online' || !pairing) return;
     let cancelled = false;
     // 10/12: o que a Ely do celular anotou sem o PC sobe, e a cópia da memória se atualiza.
-    void subirLembrancas(pairing).then(() => copiarMemoriaDoPc(pairing)).catch((e) => diagTela(`subir lembranças: ${erroCurto(e)}`));
+    // 02/01: na abertura tudo pede junto e esta estourava o prazo; vai depois, e tenta de novo uma vez.
+    const lembrancas = () => subirLembrancas(pairing).then(() => copiarMemoriaDoPc(pairing));
+    const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    void espera(4000).then(() => (cancelled ? undefined : lembrancas().catch(() => espera(15_000).then(() => (cancelled ? undefined : lembrancas())))))
+      .catch((e) => diagTela(`subir lembranças: ${erroCurto(e)}`));
     // 13/12: lembretes criados sem o PC sobem para ele (e a notificação local sai).
     void subirLembretesLocais(pairing).catch((e) => diagTela(`subir lembretes: ${erroCurto(e)}`));
     // 14/12: planos montados sem o PC sobem também.
