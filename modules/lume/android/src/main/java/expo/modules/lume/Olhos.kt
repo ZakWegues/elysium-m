@@ -145,6 +145,12 @@ internal object Apps {
     return pacote to rotulo
   }
 
+  /** O nome do ícone que é igual ao dito, ou null: "abre a conversa da Ana no WhatsApp" não é abrir o WhatsApp. */
+  fun exato(c: Context, dito: String): String? {
+    val j = junto(APELIDOS[dito] ?: dito)
+    return nomes(c).firstOrNull { junto(it) == j }
+  }
+
   fun achar(c: Context, dito: String, pacotes: List<String> = emptyList()): Pair<String, String>? {
     val limpo = Bloqueio.norm(dito).trim().removePrefix("app ").removePrefix("o ").removePrefix("a ").trim().let { APELIDOS[it] ?: it }
     if (limpo.length < 2) return null

@@ -29,4 +29,10 @@ describe("chaves do celular sem PC e sem IA", () => {
     expect(desliga.test("desliga o wifi")).toBe(true); expect(desliga.test("liga o wifi")).toBe(false);
     expect(pegar("DO_PC").test("liga o wifi do pc")).toBe(true);
   });
+  it("timer e alarme saem daqui, com a hora certa", () => {
+    const timer = inteira(pegar("TIMER")), alarme = inteira(pegar("ALARME"));
+    expect(timer.exec("bota um timer de 10 minutos")?.slice(1, 3)).toEqual(["10", "min"]); expect(timer.exec("timer de 1 hora meia")?.slice(1, 4)).toEqual(["1", "hora", " meia"]);
+    expect(alarme.exec("me acorda as 7:30")?.slice(1, 3)).toEqual(["7", "30"]); expect(alarme.exec("coloca um alarme pras 8 da noite")?.[3]).toBe("noite");
+    for (const t of ["alarme do carro", "timer", "me acorda quando chegar", "apaga o alarme as 7"]) expect(timer.test(t) || alarme.test(t), t).toBe(false);
+  });
 });

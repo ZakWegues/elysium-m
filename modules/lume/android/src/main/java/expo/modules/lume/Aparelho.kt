@@ -37,7 +37,8 @@ internal object Aparelho {
 
   /** As chaves pedidas, feitas aqui e conferidas. Devolve o que contar. "" = o pedido é outra coisa. Fora da linha principal. */
   fun virar(c: Context, pedido: String, aqui: Boolean = false): String {
-    val l = Chaves.entender(pedido, aqui); if (l.isEmpty()) return ""
+    val l = Chaves.entender(pedido, aqui); 
+    if (l.isEmpty()) return Chaves.app(pedido, aqui).takeIf { it.isNotEmpty() }?.let { n -> runCatching { Apps.exato(c, n)?.let { Apps.abrir(c, it, emptyList()) } }.getOrNull() }?.let { "Abri o ${it.second}." }.orEmpty()
     return l.joinToString(" ") { k ->
       if (if (k.acao.startsWith("chave_")) Shizu.virar(c, k.acao.removePrefix("chave_"), daqui = true) else fazer(c, k.acao)) return@joinToString k.fala
       if (k.pagina.isEmpty()) return@joinToString "Não consegui mexer em ${k.nome}."
