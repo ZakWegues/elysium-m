@@ -16,7 +16,9 @@ describe('a tarefa do Lume nos apps do celular', () => {
     // Na linha principal, apagaria um Parar já dado e a lista de apps bloqueados.
     const montar = /internal fun montar[\s\S]*?\n  }\n/.exec(ACESSO)![0];
     expect(montar).not.toMatch(/interrompido = null|bloqueados = /);
-    expect(ACESSO.match(/interrompido = null/g)).toHaveLength(1);
+    expect(ACESSO.match(/interrompido = null/g)).toHaveLength(2);
+    // A outra é ele ter deixado continuar depois de encostar na tela: o Parar nunca sai assim.
+    expect(ACESSO).toContain('if (cmd == "comecar" && interrompido?.motivo == "toque") interrompido = null');
   });
   it('a primeira ordem só depois da pílula na tela; sem ela, não mexe', () => {
     emOrdem(TAREFA, 'mao.montar(', 'pronta.await(', 'a.camada == null', 'while (fim.isEmpty())');

@@ -32,6 +32,8 @@ internal object Olhos {
       if (no.isVisibleToUser) {
         val r = Rect(); no.getBoundsInScreen(r)
         val cabe = r.intersect(tela) && r.width() > 3 && r.height() > 3
+        // A página dentro do navegador: o motor separa os botões dela dos botões do próprio navegador.
+        if (cabe && no.className?.endsWith("WebView") == true) sai += item(no, "Document", "página", Rect(r))
         val tocavel = no.isClickable || no.isCheckable || no.isEditable || no.isLongClickable && !no.isScrollable
         if (cabe && tocavel) {
           val nome = nomeDe(no)

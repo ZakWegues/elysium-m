@@ -95,6 +95,8 @@ class LumeAcesso : AccessibilityService() {
   // ── as ordens (fio da tarefa) ────────────────────────────────────────────
 
   internal fun fazer(cmd: String, d: JSONObject): JSONObject {
+    // Ele encostou na tela e depois disse que pode seguir: o PC manda começar de novo.
+    if (cmd == "comecar" && interrompido?.motivo == "toque") interrompido = null
     if (cmd != "terminar" && cmd != "parar") interrompido?.let { throw it }
     return when (cmd) {
       "comecar" -> {
