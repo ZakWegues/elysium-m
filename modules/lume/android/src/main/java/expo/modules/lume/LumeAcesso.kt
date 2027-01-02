@@ -113,6 +113,7 @@ class LumeAcesso : AccessibilityService() {
       "endereco" -> endereco()
       "ponto" -> ponto(d.optInt("x"), d.optInt("y"))
       "clicar" -> { clicar(d); JSONObject() }
+      "ajustar" -> ajustar(d)
       "mover" -> { levar(d.optInt("x"), d.optInt("y"), d.optLong("ms", 300)); JSONObject() }
       "arrastar" -> { arrastar(d); JSONObject() }
       "escrever" -> { escrever(d.optString("texto"), d.optLong("ritmo", 20)); JSONObject() }
@@ -339,6 +340,20 @@ class LumeAcesso : AccessibilityService() {
     return foi && ok
   }
   private fun toque(x: Int, y: Int) = Path().apply { moveTo(x.toFloat(), y.toFloat()); lineTo(x + 1f, y.toFloat()) }
+
+  /** Põe uma barra de ajuste num número, sem arrastar o dedo. */
+  private fun ajustar(d: JSONObject): JSONObject {
+    val x = d.optInt("x"); val y = d.optInt("y")
+    levar(x, y, min(300, d.optLong("ms", 300)))
+    livre()
+    val no = raiz()?.let { r -> Olhos.ler(r, tela()).firstOrNull { it.tipo == "Slider" && it.r.contains(x, y) }?.no } ?: throw Falha("não achei a barra nesse lugar")
+    val faixa = no.rangeInfo ?: throw Falha("essa barra só mostra, não dá para mexer nela")
+    val certo = d.optDouble("valor").toFloat().coerceIn(faixa.min, faixa.max)
+    val dados = android.os.Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, certo) }
+    if (!no.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, dados)) throw Falha("a barra não aceitou. Arraste o botão dela")
+    dormir(150); no.refresh()
+    return JSONObject().put("valor", Olhos.valorDaBarra(no))
+  }
 
   private fun clicar(d: JSONObject) {
     val x = d.optInt("x"); val y = d.optInt("y")

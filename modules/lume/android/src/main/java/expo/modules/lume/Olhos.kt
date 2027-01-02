@@ -34,11 +34,12 @@ internal object Olhos {
         val cabe = r.intersect(tela) && r.width() > 3 && r.height() > 3
         // A página dentro do navegador: o motor separa os botões dela dos botões do próprio navegador.
         if (cabe && no.className?.endsWith("WebView") == true) sai += item(no, "Document", "página", Rect(r))
-        val tocavel = no.isClickable || no.isCheckable || no.isEditable || no.isLongClickable && !no.isScrollable
+        val tocavel = ehBarra(no) || no.isClickable || no.isCheckable || no.isEditable || no.isLongClickable && !no.isScrollable
         if (cabe && tocavel) {
           val nome = nomeDe(no)
           // Um fundo tocável do tamanho da tela não é botão.
           val fundoDaTela = r.width() >= tela.width() * 0.95 && r.height() >= tela.height() * 0.7
+          if (ehBarra(no)) { sai += item(no, "Slider", nome.ifEmpty { "barra de ajuste" }, r); aqui = true } else
           // Ícone sem nome entra do mesmo jeito: o motor diz ao cérebro o que há escrito perto dele. Grande e mudo é moldura, não botão.
           if (!no.isEditable && (nome.isEmpty() || fundoDaTela)) { if (!fundoDaTela && (no.childCount == 0 || r.width() < tela.width() * 0.35 && r.height() < tela.height() * 0.2)) { sai += item(no, "Button", "botão sem nome", r); aqui = true } }
           else { sai += item(no, tipoDe(no), nome, r); if (!no.isEditable) aqui = true }
@@ -59,8 +60,15 @@ internal object Olhos {
       if (no.isSelected) "selecionado" else null, if (!no.isEnabled) "desativado" else null,
     ).joinToString(", ")
     val senha = no.isPassword
-    val valor = if (no.isEditable && !senha && !no.isShowingHintText) no.text?.toString().orEmpty().take(300) else ""
+    val valor = if (tipo == "Slider") valorDaBarra(no) else if (no.isEditable && !senha && !no.isShowingHintText) no.text?.toString().orEmpty().take(300) else ""
     return Item(no, tipo, nome.ifEmpty { if (no.isEditable) "campo de texto" else "" }, valor, estado, no.isFocused, senha, r)
+  }
+
+  /** Barra que se arrasta (volume, brilho). A de progresso só mostra: fica de fora. */
+  fun ehBarra(no: AccessibilityNodeInfo) = no.rangeInfo != null && no.isEnabled && no.actionList.any { it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id }
+  fun valorDaBarra(no: AccessibilityNodeInfo): String {
+    fun n(v: Float) = if (v == v.toInt().toFloat()) v.toInt().toString() else String.format(java.util.Locale.US, "%.2f", v)
+    return no.rangeInfo?.let { "${n(it.current)} de ${n(it.min)} a ${n(it.max)}" }.orEmpty()
   }
 
   private fun tipoDe(no: AccessibilityNodeInfo): String {
