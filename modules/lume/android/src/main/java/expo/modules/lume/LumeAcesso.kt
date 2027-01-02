@@ -416,6 +416,10 @@ class LumeAcesso : AccessibilityService() {
       acao.startsWith("chave_") -> Shizu.virar(this, acao.removePrefix("chave_"))
       acao == "inicio" -> performGlobalAction(GLOBAL_ACTION_HOME)
       acao == "recentes" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+      acao == "dividir" -> performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+      acao == "energia" -> performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
+      // Recentes duas vezes é o gesto do Android para voltar ao app de antes.
+      acao == "app_anterior" -> performGlobalAction(GLOBAL_ACTION_RECENTS) && run { Thread.sleep(350); performGlobalAction(GLOBAL_ACTION_RECENTS) }
       acao == "notificacoes" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
       acao == "rapidos" -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
       acao == "bloquear" -> Build.VERSION.SDK_INT >= 28 && performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)

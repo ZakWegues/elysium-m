@@ -4,6 +4,8 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <!-- 02/01: "alarme pras 7" e "timer de 10 minutos" no Relógio do aparelho. -->
+  <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
   <!-- 13/12: "Último print" da bolha (a foto mais recente da galeria). -->
   <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
   <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />

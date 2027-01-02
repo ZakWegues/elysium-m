@@ -62,6 +62,10 @@ internal object Chaves {
       VOLUME.matchEntire(p)?.let { val n = quanto(it.groupValues[1], 0); return Chave("volume_$n", "Volume em $n%.", "", "o volume") }
       if (Regex("(?:aument|sob)\\w* (?:o )?(?:volume|som)").matches(p)) return Chave("volume_mais", "Aumentei o volume.", "", "o volume")
       if (Regex("(?:diminu|abaix|baix)\\w* (?:o )?(?:volume|som)").matches(p)) return Chave("volume_menos", "Abaixei o volume.", "", "o volume")
+      if (Regex("(?:paus|par)\\w* (?:a |o )?(?:musica|video|audio|som|podcast)|paus\\w*").matches(p)) return Chave("midia_pausar", "Pausei.", "", "o que está tocando")
+      if (Regex("(?:continu|solt|retom|desp)\\w* (?:a |o )?(?:musica|video|audio|podcast)").matches(p)) return Chave("midia_tocar", "Voltou a tocar.", "", "o que está tocando")
+      if (Regex("(?:pass|pul)\\w* (?:a |essa |de )?musica|(?:(?:pass|pul|toc)\\w* (?:pra |para )?(?:a )?)?proxima musica").matches(p)) return Chave("midia_proxima", "Passei a música.", "", "a música")
+      if (Regex("volt\\w* (?:a )?musica|musica anterior").matches(p)) return Chave("midia_anterior", "Voltei a música.", "", "a música")
     }
     val sim: Boolean; val alvo: String
     if (verbo != null) { sim = verbo; alvo = p }
